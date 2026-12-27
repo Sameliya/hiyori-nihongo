@@ -1,1 +1,1 @@
-{"name":"日和日语 · 百日巡礼","short_name":"日和日语","description":"从假名到 N1 的百日学习地图","display":"standalone","start_url":"./","theme_color":"#f6f7f4","background_color":"#f6f7f4","icons":[{"src":"./hiyori.svg","sizes":"any","type":"image/svg+xml"}],"scope":"./"}
+{"name":"日和日语 · 百日巡礼","short_name":"日和日语","description":"从五十音开始的日语语法与精读练习","display":"standalone","start_url":"./","scope":"./","theme_color":"#f6f7f4","background_color":"#f6f7f4","icons":[{"src":"./hiyori.svg","sizes":"any","type":"image/svg+xml"}]}

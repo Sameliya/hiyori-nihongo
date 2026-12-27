@@ -199,7 +199,10 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 
 补充词典 public/dictionary.json 单独遵循 CC BY-SA 4.0
 https://creativecommons.org/licenses/by-sa/4.0/
-来源为中文维基词典贡献者 (Wiktionary contributors)，按词条可查看具体作者与历史
+教学区 3,000 个词头与 54 条补充用法由日和编写或从本项目课程选编。高频词顺序结合本课程和 Tatoeba 贡献者的日文语料统计，不包含该站的例句或录音。语料来源及署名许可如下。
+https://tatoeba.org/en/downloads
+https://creativecommons.org/licenses/by/2.0/fr/
+扩展部分来自中文维基词典贡献者 (Wiktionary contributors)，按词条可查看具体作者与历史
 https://zh.wiktionary.org/wiki/词条名?action=history
 由 Tatu Ylonen 等的 Wiktextract 经 Kaikki.org 结构化
 https://kaikki.org/zhwiktionary/日語/index.html
@@ -207,6 +210,11 @@ https://kaikki.org/zhwiktionary/日語/index.html
 高低音专项的「雨が・飴が・箸が・橋が・端が」用 Praat / Parselmouth 调整三拍基频，供对比下降位置。其余日语合成音频保留合成器语调。调型参考东京外国语大学论文与东京大学 OJAD 教材。
 https://www.tufs.ac.jp/ts/personal/kazama/shigen/18/Ishiyama.pdf
 https://www.gavo.t.u-tokyo.ac.jp/~mine/OJAD/lecture/KOBE/OJAD_IND_4up_light.pdf
+
+音读工坊的规则及反例由本项目编写。古代入声与日本汉字音参照国立国语研究所和日本汉字音研究资料。普通话韵尾和声旁仅用于提出假设。
+https://kotoba.ninjal.ac.jp/qa/yokuaru/qa-58/
+https://japanknowledge.com/introduction/keyword.html?i=993
+https://bunkyo.repo.nii.ac.jp/record/1178/files/BKK0001198.pdf
 
 第三方运行库许可
 

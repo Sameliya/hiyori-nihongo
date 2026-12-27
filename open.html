@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>打开日和日语</title>
+    <link rel="icon" href="./hiyori.svg" />
+    <style>
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        min-height: 95vh;
+        display: grid;
+        place-items: center;
+        padding: 24px;
+        background: #f6f7f4;
+        color: #1e3237;
+        font:
+          16px/1.7 'Noto Sans SC',
+          'Microsoft YaHei',
+          sans-serif;
+      }
+      main {
+        max-width: 26em;
+        text-align: center;
+      }
+      h1 {
+        font-size: 22px;
+        margin: 12px 0;
+        font-weight: 600;
+      }
+      p {
+        margin: 0;
+        color: #455658;
+      }
+      button {
+        font: inherit;
+        cursor: pointer;
+        background: #bd3e27;
+        color: #fff;
+        border: none;
+        border-radius: 8px;
+        padding: 8px 20px;
+        margin-top: 16px;
+      }
+    </style>
+    <script src="./open.js" defer></script>
+  </head>
+  <body>
+    <main hidden>
+      <img src="./hiyori.svg" width="48" height="45" alt="" />
+      <h1>正在更新离线课程</h1>
+      <p aria-live="polite">请稍等，更新后会自动打开地图。学习进度会保留。</p>
+      <button type="button" hidden>重新检查</button>
+    </main>
+    <noscript>请在浏览器中启用 JavaScript 再打开日和日语。</noscript>
+  </body>
+</html>
