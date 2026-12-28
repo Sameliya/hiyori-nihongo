@@ -68,6 +68,6 @@ python -B scripts/example-voices.py --verify
 
 Python 环境见[编辑说明](authoring.md)。仅在自行提供匹配版本的词典源文件后，使用 `python -B scripts/dictionary.py .scratch/ja.jsonl --output .scratch/dictionary-check.json` 另存重建结果。频次快照和第三方导出的 SHA-256 保证可识别输入版本。公开下载会定期更新，采用新版后要重新核对计数与调型。重新提取频率可用 `scripts/lexicon_frequency.py <日语语料.bz2> --output <独立目录>`。复跑课程注音和假名后，先用 `scripts/teaching-voices.py --align-existing` 校正旧合成输入并补齐缺键，再用 `scripts/voice.py` 生成受影响的包和 teaching 包，最后重新打包站点。本轮使用 pyopenjtalk-plus 0.4.1.post11、NumPy 2.5.5、SoundFile 0.14.0、jaconv 0.5.0 和 opencc-python-reimplemented 0.1.7。
 
-在已启动的站点上，用 `node scripts/test-lexicon.mjs http://127.0.0.1:5188/ .scratch/sensei/ui-check` 复跑界面检查。端口按本机实际情况替换。脚本核对六个样本的浏览器播放时长和已解码文件时长，允许 2 毫秒的差异。
+在已启动的站点上，用 `node scripts/test-lexicon.mjs http://127.0.0.1:5188/ .scratch/sensei/ui-check` 复跑界面检查。端口按本机实际情况替换。脚本依次检查 15 个查询、2 张课内词卡、4 个假名和 7 次播放，其中「喫茶店」在词典和第 08 课均需显示「0 型（也读 3 型）」。六个样本的浏览器播放时长与已解码文件时长须相差不到 2 毫秒。
 
 断网回放要求浏览器已取得相应的音频分片。可在断网前使用应用中的「离线课件」预先下载。

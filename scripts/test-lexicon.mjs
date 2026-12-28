@@ -57,27 +57,27 @@ try {
   const input = dialog.getByLabel('查词内容')
   const first = dialog.locator('.word-card').first()
   for (const [q, w, read, accent, meaning] of [
-    ['はし', '橋', 'はし', 2, '桥'],
-    ['hashi', '橋', 'はし', 2, '桥'],
-    ['かわ', '川', 'かわ', 2, '河'],
-    ['kawa', '川', 'かわ', 2, '河'],
-    ['三', '三', 'さん', 0, '三'],
-    ['手紙', '手紙', 'てがみ', 0, '信'],
+    ['はし', '橋', 'はし', '2 型', '桥'],
+    ['hashi', '橋', 'はし', '2 型', '桥'],
+    ['かわ', '川', 'かわ', '2 型', '河'],
+    ['kawa', '川', 'かわ', '2 型', '河'],
+    ['三', '三', 'さん', '0 型', '三'],
+    ['手紙', '手紙', 'てがみ', '0 型', '信'],
     ['い', 'い', 'い', null, '平假名'],
     ['わ', 'わ', 'わ', null, '平假名'],
-    ['結婚式', '結婚式', 'けっこんしき', 3, '婚礼'],
-    ['何', '何', 'なに', 1, '什么'],
-    ['開く', '開く', 'あく', 0, '打开'],
-    ['市場', '市場', 'いちば', 1, '市'],
-    ['今日', '今日', 'きょう', 1, '今天'],
-    ['喫茶店', '喫茶店', 'きっさてん', 0, '咖啡馆'],
-    ['見つける', '見つける', 'みつける', 0, '找到'],
+    ['結婚式', '結婚式', 'けっこんしき', '3 型', '婚礼'],
+    ['何', '何', 'なに', '1 型', '什么'],
+    ['開く', '開く', 'あく', '0 型', '打开'],
+    ['市場', '市場', 'いちば', '1 型', '市'],
+    ['今日', '今日', 'きょう', '1 型', '今天'],
+    ['喫茶店', '喫茶店', 'きっさてん', '0 型（也读 3 型）', '咖啡馆'],
+    ['見つける', '見つける', 'みつける', '0 型', '找到'],
   ]) {
     await input.fill(q)
     await expect(first.locator('.word-heading button').first()).toHaveAttribute('aria-label', '朗读' + w)
     if (accent != null) {
       await expect(first.locator('.pitch>span')).toHaveText(read)
-      await expect(first.locator('.pitch b')).toHaveText(accent + ' 型')
+      await expect(first.locator('.pitch b')).toHaveText(accent)
     } else await expect(first.locator('.word-term')).toContainText('假名字音')
     await expect(first.locator('.word-detail')).toContainText(meaning)
     const top = await first.innerText()
@@ -98,8 +98,8 @@ try {
   await page.keyboard.press('Escape')
   await button('开始学习').click()
   for (const [day, w, read, a] of [
-    [8, '喫茶店', 'きっさてん', 0],
-    [34, 'おっしゃる', 'おっしゃる', 3],
+    [8, '喫茶店', 'きっさてん', '0 型（也读 3 型）'],
+    [34, 'おっしゃる', 'おっしゃる', '3 型'],
   ]) {
     await page.getByLabel('跳转课程').selectOption(String(day))
     await expect(page.getByLabel('跳转课程')).toHaveValue(String(day))
@@ -111,7 +111,7 @@ try {
       .filter({ has: button('朗读' + w) })
       .first()
     await expect(card.locator('.pitch>span')).toHaveText(read)
-    await expect(card.locator('.pitch b')).toHaveText(a + ' 型')
+    await expect(card.locator('.pitch b')).toHaveText(a)
     await card.scrollIntoViewIfNeeded()
     result.cards.push({ day, dom: await card.innerText() })
     if (day === 8) await snap('day8')

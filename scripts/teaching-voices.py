@@ -74,11 +74,15 @@ def main():
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--align-existing',action='store_true',
                         help='also repair legacy word pronunciations before regenerating packs')
+    parser.add_argument('--align-only', action='store_true',
+                        help='repair word pronunciations before the first set of indexes exists')
     options=parser.parse_args()
     count = load(ROOT / 'src/data/lexicon-meta.json')['core']
     rows = load(ROOT / 'public/dictionary.json')[:count]
-    if options.align_existing:
+    if options.align_existing or options.align_only:
         align_existing(rows)
+    if options.align_only:
+        return
     existing = set()
     for manifest in (ROOT/'src/data').glob('voice-*.json'):
         if manifest.stem != 'voice-teaching':

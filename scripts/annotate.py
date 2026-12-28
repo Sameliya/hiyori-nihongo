@@ -1,12 +1,45 @@
 """Offline authoring step. Align the Japanese text, lemma boundaries, accent and narration."""
+import argparse
+import hashlib
 import json,re,collections
+import subprocess
 from pathlib import Path
 import fugashi,jaconv,pyopenjtalk as jt
 from sudachipy import dictionary
 from functools import lru_cache
 
 def read(p):return json.loads(Path(p).read_text(encoding='utf-8-sig'))
-def write(p,d):Path(p).write_text(json.dumps(d,ensure_ascii=False,separators=(',',':'))+'\n',encoding='utf8')
+def write(p,d):
+    file = Path(p)
+    newline = '\r\n' if file.exists() and file.read_bytes().endswith(b'\r\n') else '\n'
+    file.write_text(json.dumps(d,ensure_ascii=False,separators=(',',':'))+'\n',
+                    encoding='utf8', newline=newline)
+
+
+def glossary_reference(current):
+    # The published supplementary glossary predates the main word-card revisions.
+    # Only this glossary may use the historical fallback. Course cards always
+    # use the current dictionary, including the reviewed 喫茶店 and おっしゃる.
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--release-glossary', action='store_true',
+                        help='use the archived fallback for the original supplementary glossary (full Git clone)')
+    if not parser.parse_args().release_glossary:
+        return current
+    rev = 'ed2d5ff94d6c7838d4049aed1f3fbfeba7cf7722'
+    try:
+        raw = subprocess.check_output(['git', 'show', rev + ':dictionary.json'],
+                                      stderr=subprocess.PIPE,
+                                      creationflags=getattr(subprocess, 'CREATE_NO_WINDOW', 0))
+    except (OSError, subprocess.CalledProcessError):
+        parser.error('The original dictionary requires a full Git clone. See docs/authoring.md.')
+    if hashlib.sha256(raw).hexdigest() != '45f89187feed42b05669415a2d90e8bf60ce9f66c996f35afc653f8f663b09f5':
+        parser.error('Archived pronunciation reference failed its SHA-256 check.')
+    print('Replaying supplementary glossary using', rev + ':dictionary.json')
+    return json.loads(raw)
+
+
+reference = read('public/dictionary.json')
+glossary_source = glossary_reference(reference)
 hira=jaconv.kata2hira
 uni=fugashi.Tagger()
 suda=dictionary.Dictionary().tokenizer()
@@ -37,14 +70,17 @@ def chosen(m):
     if key=='十分':return 'じゅっぷん'
     return exceptions[key]
 has_kanji=re.compile('[一-龯々]')
-pitch_ref={(w,r):a for w,r,_,_,_,a in read('public/dictionary.json') if a is not None}
+def accent_lookup(rows):
+    return {(w,r):a for w,r,_,_,_,a in rows if a is not None}
+pitch_ref = accent_lookup(reference)
+glossary_ref = pitch_ref if glossary_source is reference else accent_lookup(glossary_source)
 all_words=collections.defaultdict(set)
 pitch_log=[]
 for d in lib['courses']:
     for w in d['words']:all_words[w['term']].add(w['reading'])
 kanji_terms={w:next(iter(rs)) for w,rs in all_words.items() if len(rs)==1 and len(w)>=2 and has_kanji.search(w)}
 @lru_cache(None)
-def word_accent(term,yomi):
+def word_accent(term,yomi,*,supplement=False):
     if term in cfg['accent']:return cfg['accent'][term],'editor'
     tokens=uni(term)
     if len(tokens)==1:
@@ -56,7 +92,8 @@ def word_accent(term,yomi):
             feat=opt[0].feature
             if feat.kana and yomi==hira(feat.kana) and feat.aType and feat.aType.split(',')[0].isdigit():
                 return int(feat.aType.split(',')[0]),'uni-alt'
-    if (term,yomi) in pitch_ref:return pitch_ref[(term,yomi)],'reference'
+    fallback = glossary_ref if supplement else pitch_ref
+    if (term,yomi) in fallback:return fallback[(term,yomi)],'reference'
     jp=jt.run_frontend(term)
     if jp and ''.join(hira(n['read']) for n in jp)==yomi and not any(n['chain_flag']==0 for n in jp[1:]):return jp[0]['acc'],'compound'
     return None,'phrase'
@@ -188,7 +225,7 @@ for d in lib['courses']:
 write('public/library.json',lib)
 write('public/furigana.json',parts)
 for (term,yomi),w in explainer.items():
-    acc,source=word_accent(term,yomi)
+    acc,source=word_accent(term,yomi,supplement=True)
     if acc is not None and not re.search('助詞|助词|助动|接尾|接头|接续|缩约|形式名词',w['pos']) and acc<=len(re.sub('[ゃゅょぁぃぅぇぉゎ]','',yomi)):
         w['accent']=acc
 terms=collections.defaultdict(list)

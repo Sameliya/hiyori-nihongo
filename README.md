@@ -71,6 +71,8 @@ npm start
 | 修改本机服务 | [静态服务](scripts/serve.mjs)、[AI 转发](scripts/relay.mjs)、[协议测试](tests/relay.test.mjs) |
 | 补充自动化回归 | [单元测试](tests)、[浏览器用例](tests/core)、[Playwright 配置](playwright.config.ts) |
 
+若要从文字原稿重建课件，见[教学内容的编写和复核](docs/authoring.md)。配好 Python 环境后，`python -B scripts/check-authoring.py` 会在临时目录复核教学内容及五组示例音频。要从头重建全部音频，可加 `--full-audio`。
+
 ### 验证改动
 
 ```powershell
