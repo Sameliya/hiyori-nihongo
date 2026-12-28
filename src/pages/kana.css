@@ -1,0 +1,537 @@
+.kana-page {
+  display: grid;
+  grid-template-columns: minmax(315px, 0.9fr) minmax(0, 1.4fr);
+  gap: 24px;
+  max-width: 1140px;
+  margin: auto;
+  align-items: start;
+}
+.kana-page .page-title {
+  grid-column: 1/-1;
+}
+.kana-work,
+.kana-index {
+  padding: 24px;
+}
+.kana-work {
+  grid-column: 2;
+  position: sticky;
+  top: 84px;
+  scroll-margin-top: 80px;
+}
+.kana-index {
+  grid-row: 2;
+  grid-column: 1;
+}
+.kana-index progress {
+  margin: 12px 0 17px;
+}
+.kana-work > .row button.icon {
+  border: 1px solid var(--line);
+}
+.kana-work .subtabs {
+  margin: 8px auto 18px;
+}
+.kana-work .subtabs button {
+  flex: 1;
+  padding: 10px 5px;
+  white-space: nowrap;
+}
+.kana-card {
+  display: grid;
+  grid-template-columns: 42% 1fr;
+  gap: 24px;
+  min-height: 267px;
+}
+.kana-face,
+.kana-how {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: flex-start;
+}
+.kana-face {
+  align-items: center;
+  gap: 12px;
+  background: var(--wash);
+  border-radius: 10px;
+  position: relative;
+  padding: 16px 8px;
+  text-align: center;
+}
+.kana-face > span {
+  font: 500 clamp(72px, 8vw, 124px)/1.3 var(--ja);
+  width: 100%;
+}
+.kana-face b {
+  font-size: 22px;
+}
+.kana-how .eyebrow {
+  margin: 12px 0 4px;
+  color: var(--secondary);
+  font-size: 13px;
+  font-weight: 500;
+}
+.kana-how .link {
+  margin-top: 8px;
+}
+.kana-context {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin-top: 16px;
+  background: var(--wash);
+  border-radius: 12px;
+  padding: 13px 16px;
+}
+.kana-context p {
+  font-size: 13px;
+  color: #5d6765;
+}
+.kana-footer {
+  margin: 22px auto 2px;
+  flex-wrap: wrap;
+  padding-top: 18px;
+  border-top: 1px solid var(--line);
+}
+.kana-rows {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.kana-rows > div {
+  display: grid;
+  gap: 6px;
+  grid-template-columns: repeat(5, 1fr);
+}
+.kana-rows .compact {
+  grid-template-columns: repeat(3, 1fr);
+}
+.kana-rows button {
+  position: relative;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--paper);
+  display: grid;
+  padding: 5px;
+  place-items: center;
+}
+.kana-rows button span {
+  font: 500 23px/1.3 var(--ja);
+}
+.kana-rows button small {
+  font-size: 11px;
+  color: var(--faint);
+}
+.kana-rows button:hover {
+  background: var(--wash);
+}
+.kana-rows button[aria-pressed='true'] {
+  background: #fff6f3;
+  border-color: var(--red);
+  color: var(--red);
+}
+.kana-rows button svg {
+  position: absolute;
+  right: 3px;
+  top: 4px;
+  color: var(--teal);
+  width: 12px;
+  height: 12px;
+}
+.cat-tabs {
+  margin: 12px 0;
+  gap: 4px;
+}
+.cat-tabs button {
+  font-size: 13px;
+  padding: 6px 7px;
+  border-radius: 6px;
+}
+.cat-tabs button[aria-pressed='true'] {
+  color: var(--red2);
+  background: #fbede8;
+  font-weight: 600;
+}
+.ink-area {
+  max-width: 500px;
+  margin: auto;
+  text-align: center;
+}
+.ink {
+  position: relative;
+  margin: 12px auto;
+  background: #fffbf2;
+  outline: 1px solid #ddd5c3;
+  border-radius: 6px;
+}
+.ink canvas,
+.ink svg {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  touch-action: none;
+  user-select: none;
+}
+.ink canvas {
+  cursor: crosshair;
+}
+.ink-demo {
+  animation: stroke 0.95s ease-out both;
+}
+@keyframes stroke {
+  from {
+    stroke-dashoffset: 1;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+.kana-quiz {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  min-height: 320px;
+  justify-content: center;
+  gap: 15px;
+  text-align: center;
+}
+.kana-quiz h2 {
+  font: 700 24px/1.55 var(--serif);
+}
+.kana-quiz h2[lang='ja'] {
+  font-family: var(--jserif);
+}
+.kana-choices {
+  display: flex;
+  justify-content: center;
+  gap: 10px;
+  width: 100%;
+  flex-wrap: wrap;
+}
+.kana-choices button {
+  font: 600 27px/1.4 var(--jserif);
+  padding: 14px;
+  flex: 1;
+  min-width: 60px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+}
+.kana-choices.context button {
+  font: inherit;
+  min-width: 120px;
+}
+.kana-choices button:hover:not(:disabled) {
+  border-color: var(--teal);
+}
+.kana-choices .right,
+.kana-choices .wrong {
+  opacity: 1;
+  color: var(--teal);
+  border-color: currentColor;
+  background: #edf9f3;
+}
+.kana-choices .wrong {
+  color: var(--red);
+  background: #faefea;
+}
+@media (max-width: 980px) {
+  .kana-page {
+    gap: 12px;
+  }
+  .kana-work,
+  .kana-index {
+    padding: 16px;
+  }
+  .kana-card {
+    grid-template-columns: 39% 1fr;
+    gap: 12px;
+  }
+  .kana-work .subtabs button svg {
+    display: none;
+  }
+}
+@media (max-width: 849px) {
+  .kana-page {
+    display: flex;
+    flex-direction: column;
+    max-width: 650px;
+    align-items: stretch;
+  }
+  .kana-work {
+    position: static;
+  }
+  .kana-card {
+    grid-template-columns: minmax(104px, 32%) 1fr;
+  }
+  .kana-face > span {
+    font-size: clamp(44px, 12vw, 84px);
+  }
+  .kana-face b {
+    font-size: 17px;
+  }
+  .kana-work .subtabs {
+    margin-bottom: 8px;
+  }
+  .kana-how .link {
+    font-size: 12px;
+  }
+  .kana-choices button {
+    font-size: 22px;
+    padding: 12px 6px;
+  }
+  .kana-context {
+    padding: 12px;
+  }
+  .kana-footer {
+    margin-top: 14px;
+    padding-top: 14px;
+  }
+}
+@media (max-height: 735px) {
+  .kana-work {
+    position: static;
+  }
+}
+@media (max-width: 390px) {
+  .kana-card {
+    display: block;
+  }
+  .kana-face {
+    flex-direction: row;
+    flex-wrap: wrap;
+  }
+  .kana-face > span {
+    font-size: 47px;
+  }
+  .kana-how p {
+    font-size: 13px;
+  }
+  .kana-page .page-title .btn {
+    font-size: 12px;
+    padding: 7px;
+    min-height: 36px;
+  }
+}
+.kana-work .kana-card {
+  gap: 22px;
+  grid-template-columns: minmax(140px, 37%) minmax(0, 1fr);
+  min-height: 285px;
+}
+.kana-work .kana-face {
+  background-color: #fbf7eb;
+  background-image:
+    linear-gradient(90deg, transparent calc(50% - 0.5px), #a5824a22 50%, transparent calc(50% + 0.5px)),
+    linear-gradient(#efe7d44d 1px, transparent 1px);
+  background-size:
+    100% 100%,
+    100% 38px;
+  border: 1px solid #eae0ca;
+  color: #233936;
+}
+.kana-how {
+  gap: 13px;
+  padding: 3px 0;
+  align-items: stretch;
+}
+.kana-how > div {
+  display: grid;
+  gap: 4px;
+  align-content: start;
+}
+.kana-how > div + div {
+  border-top: 1px solid #e9e6da;
+  padding-top: 12px;
+}
+.kana-how .eyebrow {
+  margin: 0;
+  color: #8a542d;
+  font-size: 12px;
+  line-height: 1.4;
+  font-weight: 650;
+  letter-spacing: 0.06em;
+}
+.kana-how strong {
+  color: #283f3c;
+  font: 600 17px/1.5 var(--serif);
+}
+.kana-how p {
+  line-height: 1.75;
+  text-wrap: pretty;
+}
+.kana-how .link {
+  margin: 0;
+  min-height: 32px;
+  font-size: 14px;
+}
+.kana-context {
+  background: #f4f3e9;
+  border: 1px solid #eeead9;
+  text-wrap: pretty;
+}
+.kana-context b {
+  font-size: 18px;
+}
+.kana-context p {
+  color: var(--secondary);
+  margin-top: 3px;
+}
+.rhythm .kana-rows {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+.rhythm .kana-rows > div {
+  grid-template-columns: minmax(0, 1fr);
+}
+.rhythm .kana-rows button {
+  grid-template-columns: auto auto;
+  justify-content: center;
+  gap: 12px;
+  padding: 12px;
+}
+.rhythm .kana-rows button small {
+  font-size: 13px;
+}
+.rhythm-sheet {
+  margin-top: 24px;
+  border-top: 1px solid var(--line);
+  padding-top: 18px;
+}
+.rhythm-sheet p {
+  font-size: 14px;
+  color: var(--secondary);
+  line-height: 1.75;
+  margin: 5px 0 12px;
+}
+.rhythm-word {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 12px 0;
+  border-top: 1px solid var(--line);
+}
+.rhythm-word > div:first-child {
+  margin-right: auto;
+}
+.rhythm-word small {
+  display: block;
+  font-size: 12px;
+  color: var(--faint);
+}
+.beat-grid {
+  display: flex;
+  gap: 3px;
+}
+.beat-grid span {
+  background: #f6f4eb;
+  min-width: 24px;
+  display: grid;
+  place-items: center;
+  padding: 4px 3px;
+  border-radius: 3px;
+}
+.beat-grid span.pulse {
+  background: #fbe6d5;
+  color: #992f22;
+}
+.rhythm-sheet .link {
+  margin-top: 12px;
+  min-height: 40px;
+}
+@media (max-width: 849px) {
+  .kana-page .kana-card {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+  }
+  .kana-work {
+    scroll-margin-top: 62px;
+  }
+  .kana-face {
+    flex-direction: row;
+    flex-wrap: wrap;
+    gap: 10px;
+    justify-content: center;
+    padding: 12px;
+    min-height: 120px;
+  }
+  .kana-face > span {
+    font-size: clamp(52px, 16vw, 72px);
+    width: auto;
+    min-width: 70px;
+  }
+  .kana-face .row {
+    gap: 6px;
+  }
+  .kana-face .link {
+    font-size: 13px;
+  }
+  .kana-how {
+    gap: 10px;
+  }
+  .kana-how > div {
+    grid-template-columns: 3.5em minmax(0, 1fr);
+    gap: 10px;
+    align-items: baseline;
+  }
+  .kana-how > div + div {
+    padding-top: 10px;
+  }
+  .kana-how p {
+    font-size: 14px;
+  }
+  .kana-how strong {
+    font-size: 16px;
+  }
+  .kana-footer {
+    gap: 8px;
+  }
+  .kana-footer .btn {
+    padding-inline: 12px;
+  }
+  .ink-practice .ink:not(.paired) {
+    width: min(100%, calc(100dvh - 158px));
+    min-width: 110px;
+  }
+  .ink-practice .ink.paired {
+    width: min(100%, calc(200dvh - 300px));
+  }
+}
+@media (max-width: 375px) {
+  .rhythm-word {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 40px;
+    gap: 6px;
+  }
+  .rhythm-word > div:first-child {
+    grid-column: 1/-1;
+    display: flex;
+    align-items: baseline;
+    gap: 10px;
+  }
+  .kana-work .subtabs button {
+    font-size: 13px;
+    padding: 9px 4px;
+  }
+  .kana-page .page-title h1 {
+    font-size: 21px;
+  }
+  .kana-page .page-title {
+    gap: 6px;
+  }
+  .kana-footer .btn {
+    font-size: 14px;
+    padding-inline: 10px;
+    gap: 5px;
+  }
+  .kana-face {
+    min-height: 96px;
+  }
+  .kana-how > div {
+    grid-template-columns: 3em minmax(0, 1fr);
+    gap: 7px;
+  }
+}

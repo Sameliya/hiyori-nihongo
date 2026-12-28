@@ -1,0 +1,602 @@
+{
+  "passed": true,
+  "total": 11,
+  "vertices": 1631184,
+  "bytes": 5836870,
+  "images": 0,
+  "blender": "5.2.6 LTS",
+  "scenes": [
+    {
+      "file": "kyushu.webp",
+      "meshVertices": 247302,
+      "props": 89,
+      "materials": 209,
+      "camera": "ORTHO",
+      "resolution": [
+        2160,
+        1200
+      ],
+      "samples": 32,
+      "sha256": "69992adfea3f14c7ab195efc3aeb43ebf5ee05467d090331817fc18b52f25539",
+      "blendSHA256": "d10491953094d205bf1a756dfdf20ed05365c006e900439ff9fd9befb4224a92",
+      "elapsed": 81.635,
+      "blender": "5.2.6 LTS",
+      "imageTextures": 0,
+      "plate": "wide",
+      "siteChecks": 199,
+      "stops": [
+        [
+          14,
+          63
+        ],
+        [
+          27,
+          46
+        ],
+        [
+          41,
+          52
+        ],
+        [
+          52,
+          66
+        ],
+        [
+          66,
+          62
+        ],
+        [
+          80,
+          50
+        ],
+        [
+          89,
+          31
+        ],
+        [
+          79,
+          15
+        ]
+      ],
+      "verifiedInBlender": "5.2.6 LTS",
+      "meshObjects": 503,
+      "externalOrPackedImages": 0,
+      "bytes": 652538
+    },
+    {
+      "file": "kyushu-square.webp",
+      "meshVertices": 150394,
+      "props": 49,
+      "materials": 188,
+      "camera": "ORTHO",
+      "resolution": [
+        1440,
+        1440
+      ],
+      "samples": 32,
+      "sha256": "a04b3c5e4f2ad17f3b2986abdac735835809593ae7118de031f7e5df66251a1d",
+      "blendSHA256": "e2156597eaf3267a8018f2d84b7c19b300995b54716d77fbea9da98ded36f817",
+      "elapsed": 60.94,
+      "blender": "5.2.6 LTS",
+      "imageTextures": 0,
+      "plate": "square",
+      "siteChecks": 95,
+      "stops": [
+        [
+          14,
+          68
+        ],
+        [
+          38,
+          56
+        ],
+        [
+          62,
+          67
+        ],
+        [
+          86,
+          56
+        ],
+        [
+          86,
+          25
+        ],
+        [
+          62,
+          35
+        ],
+        [
+          38,
+          24
+        ],
+        [
+          14,
+          34
+        ]
+      ],
+      "verifiedInBlender": "5.2.6 LTS",
+      "meshObjects": 311,
+      "externalOrPackedImages": 0,
+      "bytes": 473316
+    },
+    {
+      "file": "kansai.webp",
+      "meshVertices": 167626,
+      "props": 64,
+      "materials": 175,
+      "camera": "ORTHO",
+      "resolution": [
+        2160,
+        1200
+      ],
+      "samples": 32,
+      "sha256": "d6531893a95ce1cff262fbf049e884f090182430ed5b47f2c3cbb4e7507d8312",
+      "blendSHA256": "e83384e5a28b8c7196711695c8c7a5be2e031ea139e9f5b63cd3331ce40ba925",
+      "elapsed": 83.257,
+      "blender": "5.2.6 LTS",
+      "imageTextures": 0,
+      "plate": "wide",
+      "siteChecks": 168,
+      "stops": [
+        [
+          12,
+          52
+        ],
+        [
+          25,
+          68
+        ],
+        [
+          40,
+          58
+        ],
+        [
+          48,
+          39
+        ],
+        [
+          61,
+          34
+        ],
+        [
+          72,
+          53
+        ],
+        [
+          85,
+          61
+        ],
+        [
+          93,
+          41
+        ]
+      ],
+      "verifiedInBlender": "5.2.6 LTS",
+      "meshObjects": 464,
+      "externalOrPackedImages": 0,
+      "bytes": 595510
+    },
+    {
+      "file": "kansai-square.webp",
+      "meshVertices": 138324,
+      "props": 48,
+      "materials": 162,
+      "camera": "ORTHO",
+      "resolution": [
+        1440,
+        1440
+      ],
+      "samples": 32,
+      "sha256": "7fb5325dffbcb4bbf94dbbec9a05833f8ab7e8da8cf2c933a57e1cf400bea986",
+      "blendSHA256": "379e774104c212596bda13605d21f16b728bc4fe90867daf7610e4b473273453",
+      "elapsed": 61.124,
+      "blender": "5.2.6 LTS",
+      "imageTextures": 0,
+      "plate": "square",
+      "siteChecks": 128,
+      "stops": [
+        [
+          14,
+          68
+        ],
+        [
+          38,
+          56
+        ],
+        [
+          62,
+          67
+        ],
+        [
+          86,
+          56
+        ],
+        [
+          86,
+          25
+        ],
+        [
+          62,
+          35
+        ],
+        [
+          38,
+          24
+        ],
+        [
+          14,
+          34
+        ]
+      ],
+      "verifiedInBlender": "5.2.6 LTS",
+      "meshObjects": 342,
+      "externalOrPackedImages": 0,
+      "bytes": 496190
+    },
+    {
+      "file": "chubu.webp",
+      "meshVertices": 149088,
+      "props": 59,
+      "materials": 145,
+      "camera": "ORTHO",
+      "resolution": [
+        2160,
+        1200
+      ],
+      "samples": 32,
+      "sha256": "3003c9d16e76936c80641b6590ed4bd7776f0c55836a879624aa6d525d7b74f0",
+      "blendSHA256": "b789a280df98a7e1a9ccf469f92cdf3dcfd396e351def82c0dcf541724ce3a86",
+      "elapsed": 97.715,
+      "blender": "5.2.6 LTS",
+      "imageTextures": 0,
+      "plate": "wide",
+      "siteChecks": 187,
+      "stops": [
+        [
+          14,
+          65
+        ],
+        [
+          27,
+          47
+        ],
+        [
+          40,
+          49
+        ],
+        [
+          54,
+          65
+        ],
+        [
+          69,
+          61
+        ],
+        [
+          83,
+          45
+        ],
+        [
+          74,
+          26
+        ],
+        [
+          59,
+          22
+        ]
+      ],
+      "verifiedInBlender": "5.2.6 LTS",
+      "meshObjects": 435,
+      "externalOrPackedImages": 0,
+      "bytes": 662708
+    },
+    {
+      "file": "chubu-square.webp",
+      "meshVertices": 134900,
+      "props": 48,
+      "materials": 131,
+      "camera": "ORTHO",
+      "resolution": [
+        1440,
+        1440
+      ],
+      "samples": 32,
+      "sha256": "818417cffd093e8470cd82c6189d96bd3a668e43e0468d36edc3a3c569f9577a",
+      "blendSHA256": "7fb03795dd9b9f2c9a77e1a3ed950928166f2a1dd332553f3dd01fe1232b65eb",
+      "elapsed": 74.025,
+      "blender": "5.2.6 LTS",
+      "imageTextures": 0,
+      "plate": "square",
+      "siteChecks": 143,
+      "stops": [
+        [
+          14,
+          68
+        ],
+        [
+          38,
+          56
+        ],
+        [
+          62,
+          67
+        ],
+        [
+          86,
+          56
+        ],
+        [
+          86,
+          25
+        ],
+        [
+          62,
+          35
+        ],
+        [
+          38,
+          24
+        ],
+        [
+          14,
+          34
+        ]
+      ],
+      "verifiedInBlender": "5.2.6 LTS",
+      "meshObjects": 329,
+      "externalOrPackedImages": 0,
+      "bytes": 536788
+    },
+    {
+      "file": "kanto.webp",
+      "meshVertices": 142014,
+      "props": 52,
+      "materials": 188,
+      "camera": "ORTHO",
+      "resolution": [
+        2160,
+        1200
+      ],
+      "samples": 32,
+      "sha256": "edbd0630cdf9da16d38d25d9d17c8016a5ac3e1e5de99627562b91a5eb164a23",
+      "blendSHA256": "8590cbe5bd29ad8c02c00aaf7e4841ca8ce0c444997ae5e4972112e0d409b7cd",
+      "elapsed": 77.01,
+      "blender": "5.2.6 LTS",
+      "imageTextures": 0,
+      "plate": "wide",
+      "siteChecks": 138,
+      "stops": [
+        [
+          15,
+          55
+        ],
+        [
+          29,
+          42
+        ],
+        [
+          44,
+          55
+        ],
+        [
+          53,
+          70
+        ],
+        [
+          67,
+          67
+        ],
+        [
+          80,
+          49
+        ],
+        [
+          75,
+          30
+        ],
+        [
+          88,
+          22
+        ]
+      ],
+      "verifiedInBlender": "5.2.6 LTS",
+      "meshObjects": 350,
+      "externalOrPackedImages": 0,
+      "bytes": 576044
+    },
+    {
+      "file": "kanto-square.webp",
+      "meshVertices": 122848,
+      "props": 40,
+      "materials": 167,
+      "camera": "ORTHO",
+      "resolution": [
+        1440,
+        1440
+      ],
+      "samples": 32,
+      "sha256": "4c8987a9da47478af32e12b93f2068f04a311eb9ebcfd73a9654748e938cc937",
+      "blendSHA256": "2bf360749276f7586dd22a8135ee1da58b09263096eea115718d207eb23e1388",
+      "elapsed": 57.556,
+      "blender": "5.2.6 LTS",
+      "imageTextures": 0,
+      "plate": "square",
+      "siteChecks": 81,
+      "stops": [
+        [
+          14,
+          68
+        ],
+        [
+          38,
+          56
+        ],
+        [
+          62,
+          67
+        ],
+        [
+          86,
+          56
+        ],
+        [
+          86,
+          25
+        ],
+        [
+          62,
+          35
+        ],
+        [
+          38,
+          24
+        ],
+        [
+          14,
+          34
+        ]
+      ],
+      "verifiedInBlender": "5.2.6 LTS",
+      "meshObjects": 274,
+      "externalOrPackedImages": 0,
+      "bytes": 466028
+    },
+    {
+      "file": "tokyo.webp",
+      "meshVertices": 191432,
+      "props": 131,
+      "materials": 178,
+      "camera": "ORTHO",
+      "resolution": [
+        2160,
+        1200
+      ],
+      "samples": 32,
+      "sha256": "4c737c3e0e026130127fa3c805120b1b247df56e9a267959d4291dbc5d4a81bc",
+      "blendSHA256": "dec760c786cfa15657295d980e648f0aa677485820ae12fc49530326e92beff7",
+      "elapsed": 103.798,
+      "blender": "5.2.6 LTS",
+      "imageTextures": 0,
+      "plate": "wide",
+      "siteChecks": 233,
+      "stops": [
+        [
+          11,
+          62
+        ],
+        [
+          25,
+          70
+        ],
+        [
+          37,
+          52
+        ],
+        [
+          48,
+          37
+        ],
+        [
+          61,
+          49
+        ],
+        [
+          71,
+          66
+        ],
+        [
+          84,
+          54
+        ],
+        [
+          91,
+          33
+        ]
+      ],
+      "verifiedInBlender": "5.2.6 LTS",
+      "meshObjects": 778,
+      "externalOrPackedImages": 0,
+      "bytes": 741292
+    },
+    {
+      "file": "tokyo-square.webp",
+      "meshVertices": 154894,
+      "props": 96,
+      "materials": 159,
+      "camera": "ORTHO",
+      "resolution": [
+        1440,
+        1440
+      ],
+      "samples": 32,
+      "sha256": "383810adcc23bd66fcbc61c9f6d8746c55e1882d233a2e55c64bc4cd0e3b315a",
+      "blendSHA256": "b6e2e2facc9ba2ad57be56cf68dc46fe6e8eb502a19de6288800665911998069",
+      "elapsed": 86.406,
+      "blender": "5.2.6 LTS",
+      "imageTextures": 0,
+      "plate": "square",
+      "siteChecks": 185,
+      "stops": [
+        [
+          14,
+          68
+        ],
+        [
+          38,
+          56
+        ],
+        [
+          62,
+          67
+        ],
+        [
+          86,
+          56
+        ],
+        [
+          86,
+          25
+        ],
+        [
+          62,
+          35
+        ],
+        [
+          38,
+          24
+        ],
+        [
+          14,
+          34
+        ]
+      ],
+      "verifiedInBlender": "5.2.6 LTS",
+      "meshObjects": 542,
+      "externalOrPackedImages": 0,
+      "bytes": 582288
+    },
+    {
+      "file": "haru.webp",
+      "meshVertices": 32362,
+      "props": 2,
+      "materials": 23,
+      "camera": "ORTHO",
+      "resolution": [
+        768,
+        768
+      ],
+      "samples": 32,
+      "sha256": "55a80f8434c023fa5aa759261a762f9da4a0176bee3da6cb79ebbb82dc5b84f5",
+      "blendSHA256": "5bb3610870871fcf8a2020f583fa5988a698aaa5e0ec0600776aeb36b970b08e",
+      "elapsed": 4.8,
+      "blender": "5.2.6 LTS",
+      "imageTextures": 0,
+      "plate": "companion",
+      "verifiedInBlender": "5.2.6 LTS",
+      "meshObjects": 7,
+      "externalOrPackedImages": 0,
+      "bytes": 54168
+    }
+  ]
+}

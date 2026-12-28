@@ -1,0 +1,63 @@
+{
+  "name": "hiyori-journey",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "tsx scripts/parts.mjs --dev && vite --host 127.0.0.1 --port 5187 --strictPort",
+    "typecheck": "tsc -b --pretty false",
+    "build": "npm run typecheck && vite build && tsx scripts/offline.mjs",
+    "start": "node scripts/serve.mjs",
+    "audit-content": "tsx scripts/audit-content.ts --report && tsx scripts/audit-lexicon.ts docs/rework/lexicon.json",
+    "test": "tsx --test tests/*.test.ts tests/*.test.mjs",
+    "e2e": "playwright test --project=journey --project=exams",
+    "check": "npm run audit-content && npm test && npm run build && npm run audit:maps && npm run e2e && npm run test:timing && npm run test:network",
+    "test:tabs": "node scripts/tabs.mjs",
+    "test:journey": "node scripts/endurance.mjs",
+    "test:timing": "node scripts/timing.mjs",
+    "test:network": "tsx scripts/audit-delivery.mjs && node scripts/measure-start.mjs && node scripts/measure-start.mjs --resume && tsx scripts/test-update.mjs",
+    "test:screens": "node scripts/screens.mjs",
+    "clean:build": "node scripts/clean-build.mjs --apply",
+    "test:bias": "tsx scripts/answer-bias.ts",
+    "test:a11y": "node scripts/accessibility.mjs docs/rework/a11y",
+    "make:package": "node scripts/package.mjs",
+    "format:check": "prettier --check \"src/**/*.{ts,tsx,css}\" \"tests/core/*.ts\" \"tests/*.test.*\" tests/observe.ts \"scripts/*.{mjs,ts}\" scripts/worker.js public/open.js index.html vite.config.ts playwright.config.ts",
+    "e2e:historical": "node scripts/history.mjs",
+    "test:clean": "node scripts/clean-check.mjs",
+    "audit:delivery": "tsx scripts/audit-delivery.mjs",
+    "test:pages": "node scripts/measure-pages.mjs",
+    "content:compile": "tsx scripts/compile.ts",
+    "audit:maps": "node scripts/audit-maps.mjs --snapshot",
+    "maps:sync": "node scripts/audit-maps.mjs --sync",
+    "stage:pages": "node scripts/stage-pages.mjs --apply"
+  },
+  "engines": {
+    "node": ">=22.13"
+  },
+  "dependencies": {
+    "fflate": "^0.8.4",
+    "idb": "^8.0.4",
+    "immer": "^10.1.3",
+    "lucide-react": "^1.96.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "ts-fsrs": "^5.4.2",
+    "wanakana": "^5.3.1",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@axe-core/playwright": "^4.14.1",
+    "@ffmpeg-installer/ffmpeg": "1.1.0",
+    "@playwright/test": "^1.66.1",
+    "@types/node": "^22.20.8",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^5.2.0",
+    "esbuild": "0.28.2",
+    "prettier": "^3.10.3",
+    "source-map-js": "1.3.0",
+    "tsx": "^4.23.16",
+    "typescript": "5.9",
+    "vite": "^7.3.8"
+  }
+}

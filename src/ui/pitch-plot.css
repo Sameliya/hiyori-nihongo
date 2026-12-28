@@ -1,0 +1,186 @@
+.recorder .pitch-card {
+  border-radius: 10px;
+  background: var(--paper);
+  color: var(--ink);
+  padding: 10px 14px;
+  min-width: 0;
+}
+.pitch-key {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 3px 18px;
+}
+.pitch-key small {
+  margin-left: auto;
+  font-size: 12px;
+}
+.pitch-key button {
+  display: inline-flex;
+  min-height: 30px;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  color: var(--ink);
+  font-weight: 500;
+}
+.pitch-key button:disabled {
+  opacity: 1;
+}
+.pitch-key button:not(:disabled):hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.pitch-key button[aria-pressed='false'] {
+  opacity: 0.6;
+  text-decoration: line-through;
+}
+.pitch-key button span {
+  color: var(--faint);
+  font-weight: 400;
+  font-size: 12px;
+}
+.pitch-key i {
+  display: inline-block;
+  width: 18px;
+  border-top: 3px solid #bc4229;
+}
+.pitch-guide i {
+  border-top: 3px dashed #167663;
+}
+.pitch-timer,
+.pitch-now {
+  color: var(--red2);
+  font-variant-numeric: tabular-nums;
+}
+.pitch-chart {
+  display: grid;
+  grid-template-columns: 18px minmax(0, 1fr);
+  align-items: start;
+  gap: 4px;
+  margin-block: 4px 6px;
+}
+.pitch-scale,
+.pitch-visual > svg {
+  height: 112px;
+}
+.pitch-scale {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding-block: 9px;
+  font-size: 12px;
+  color: var(--faint);
+}
+.pitch-visual {
+  position: relative;
+  overflow: hidden;
+}
+.pitch-visual > svg,
+.pitch-visual canvas {
+  display: block;
+  width: 100%;
+  max-width: 100%;
+}
+.pitch-visual canvas {
+  height: 26px;
+  border-top: 1px solid var(--line);
+}
+.pitch-visual canvas[hidden] {
+  display: none;
+}
+.pitch-visual path,
+.pitch-visual line {
+  fill: none;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+  vector-effect: non-scaling-stroke;
+}
+.pitch-visual .pitch-lines {
+  stroke: #d9e1de;
+  stroke-width: 1;
+}
+.pitch-visual .draw-guide {
+  stroke: #167663;
+  stroke-dasharray: 6 3;
+  stroke-width: 2.6;
+}
+.pitch-visual .draw-self {
+  stroke: #bc4229;
+  stroke-width: 2.2;
+}
+.pitch-visual .pitch-playhead {
+  stroke: #435558;
+  stroke-width: 1.5;
+}
+.pitch-placeholder,
+.pitch-now {
+  position: absolute;
+  font-size: 12px;
+  padding: 2px 6px;
+  background: var(--paper);
+  line-height: 1.5;
+}
+.pitch-placeholder {
+  top: 56px;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  text-align: center;
+  width: max-content;
+  max-width: 100%;
+  color: var(--faint);
+}
+.pitch-now {
+  right: 0;
+  bottom: 0;
+  background: var(--paper);
+}
+.pitch-note {
+  margin-bottom: 6px;
+}
+.pitch-help {
+  font-size: 13px;
+  color: var(--secondary);
+}
+.pitch-help summary {
+  cursor: pointer;
+  padding-block: 4px;
+  color: var(--teal);
+  font-weight: 500;
+}
+.pitch-help p {
+  margin-block: 4px 6px;
+}
+@media (max-width: 520px) {
+  .recorder .pitch-card {
+    padding: 8px 10px;
+  }
+  .pitch-key {
+    gap: 0 12px;
+  }
+  .pitch-key button {
+    font-size: 12px;
+    gap: 4px;
+  }
+  .pitch-key i {
+    width: 14px;
+  }
+  .pitch-key .pitch-timer {
+    margin-left: 0;
+    flex: 1 0 100%;
+  }
+}
+@media (max-width: 355px) {
+  .pitch-key small:not(.pitch-timer) {
+    display: none;
+  }
+  .pitch-key button span {
+    font-size: 11px;
+  }
+  .pitch-key {
+    gap: 0 9px;
+  }
+  .pitch-chart {
+    grid-template-columns: 13px minmax(0, 1fr);
+  }
+}

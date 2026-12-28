@@ -1,0 +1,16 @@
+import { test, expect, record } from '../../observe'
+test('E 相同题目在日课与小测间交错作答，不应留下一边已对另一边仍错的状态', async ({ page }) => {
+  await page.goto('/#lesson/1/3')
+  await page.locator('.answer').filter({ hasText: '旅舍经理' }).click()
+  await expect(page.locator('.question-card .feedback')).toContainText('再辨一遍')
+  await page.locator('.lesson-path').getByText('过关小测').click()
+  await page.locator('.answer').filter({ hasText: '留学生' }).first().click()
+  await expect(page.locator('.question-card .feedback')).toContainText('回答正确')
+  await page.locator('.lesson-path').getByText('分级精读').click()
+  await page.reload()
+  await page.locator('.question-card').waitFor()
+  const text = await page.locator('.question-card').innerText()
+  await record(page, 'E6-cross-answer', { text })
+  expect.soft(text).not.toContain('再辨一遍')
+  expect.soft(text).toContain('回答正确')
+})

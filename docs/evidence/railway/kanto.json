@@ -1,0 +1,53 @@
+{
+  "file": "kanto.webp",
+  "meshVertices": 142014,
+  "props": 52,
+  "materials": 188,
+  "camera": "ORTHO",
+  "resolution": [
+    2160,
+    1200
+  ],
+  "samples": 32,
+  "sha256": "edbd0630cdf9da16d38d25d9d17c8016a5ac3e1e5de99627562b91a5eb164a23",
+  "blendSHA256": "8590cbe5bd29ad8c02c00aaf7e4841ca8ce0c444997ae5e4972112e0d409b7cd",
+  "elapsed": 77.01,
+  "blender": "5.2.6 LTS",
+  "imageTextures": 0,
+  "plate": "wide",
+  "siteChecks": 138,
+  "stops": [
+    [
+      15,
+      55
+    ],
+    [
+      29,
+      42
+    ],
+    [
+      44,
+      55
+    ],
+    [
+      53,
+      70
+    ],
+    [
+      67,
+      67
+    ],
+    [
+      80,
+      49
+    ],
+    [
+      75,
+      30
+    ],
+    [
+      88,
+      22
+    ]
+  ]
+}

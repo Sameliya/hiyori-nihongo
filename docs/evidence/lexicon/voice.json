@@ -1,0 +1,88 @@
+{
+  "uniqueHeadwords": 3000,
+  "decodedWordClips": 3004,
+  "decodedKana": 421,
+  "examples": {
+    "喫茶店・きっさてん": {
+      "group": "day1",
+      "seconds": 0.9268,
+      "ttsInput": "喫茶店",
+      "pronounced": "キッサテン",
+      "phrases": 1,
+      "accent": 0,
+      "sha256": "ff928823bd15e68771d6d7e47f766811dc42817d0485a565ac2a5bc6ce5753aa"
+    },
+    "おっしゃる・おっしゃる": {
+      "group": "day4",
+      "seconds": 0.7627,
+      "ttsInput": "オッシャル",
+      "pronounced": "オッシャル",
+      "phrases": 1,
+      "accent": 3,
+      "sha256": "048460606659d2e9952f4285bbad44cae4d06566ee70dfcbf23cb43a8ff4948e"
+    },
+    "点検・てんけん": {
+      "group": "day5",
+      "seconds": 0.8339,
+      "ttsInput": "点検",
+      "pronounced": "テンケン",
+      "phrases": 1,
+      "accent": 0,
+      "sha256": "848c9eec7e88e9880d55223721073a3853f520589553e3d5b953aad67740a635"
+    },
+    "ところ・ところ": {
+      "group": "gloss",
+      "seconds": 0.8598,
+      "ttsInput": "トコロ",
+      "pronounced": "トコロ",
+      "phrases": 1,
+      "accent": 3,
+      "sha256": "4e51daae10aea6e94b0f25c8f29ef208288c13564cb9026323168b02519f93c4"
+    },
+    "何・なに": {
+      "group": "gloss",
+      "seconds": 0.6156,
+      "ttsInput": "ナニ",
+      "pronounced": "ナニ",
+      "phrases": 1,
+      "accent": 1,
+      "sha256": "13460af092d8a2c776943e500743af65c22b13c6dcee77df8828478734a9a74f"
+    },
+    "結婚式・けっこんしき": {
+      "group": "gloss",
+      "seconds": 1.0651,
+      "ttsInput": "ケッコンシキ",
+      "pronounced": "ケッコンシキ",
+      "phrases": 1,
+      "accent": 3,
+      "sha256": "9c915f146f4f446df51941fc1fc8c1388f0cd325371a367512bcae0c7c1ea945"
+    },
+    "カップ": {
+      "group": "kana",
+      "seconds": 0.7476,
+      "ttsInput": "カップ",
+      "pronounced": "カップ",
+      "phrases": 1,
+      "accent": null,
+      "sha256": "351c553f0f51ee041785e3895d9b30d38ef2d5faca85c77f1e7acfcee4d27bd5"
+    },
+    "カップを洗う": {
+      "group": "kana",
+      "seconds": 1.1242,
+      "ttsInput": "カップを洗う",
+      "pronounced": "カップヲアラウ",
+      "phrases": 2,
+      "accent": null,
+      "sha256": "18b7cc5d29e2d3de03620e31b7aeb51f8d6b0f49744215f4261c1fd2f11cb7be"
+    },
+    "見つける・みつける": {
+      "group": "teaching",
+      "seconds": 0.899,
+      "ttsInput": "見つける",
+      "pronounced": "ミツケル",
+      "phrases": 1,
+      "accent": 0,
+      "sha256": "f339e30b3d23b87c5aa54b071d2e9d40d5ba67d1b141f41a5fe23b1184cdaacc"
+    }
+  }
+}

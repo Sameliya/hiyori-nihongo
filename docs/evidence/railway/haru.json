@@ -1,0 +1,18 @@
+{
+  "file": "haru.webp",
+  "meshVertices": 32362,
+  "props": 2,
+  "materials": 23,
+  "camera": "ORTHO",
+  "resolution": [
+    768,
+    768
+  ],
+  "samples": 32,
+  "sha256": "55a80f8434c023fa5aa759261a762f9da4a0176bee3da6cb79ebbb82dc5b84f5",
+  "blendSHA256": "5bb3610870871fcf8a2020f583fa5988a698aaa5e0ec0600776aeb36b970b08e",
+  "elapsed": 4.8,
+  "blender": "5.2.6 LTS",
+  "imageTextures": 0,
+  "plate": "companion"
+}

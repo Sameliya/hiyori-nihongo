@@ -1,0 +1,53 @@
+{
+  "file": "kansai.webp",
+  "meshVertices": 167626,
+  "props": 64,
+  "materials": 175,
+  "camera": "ORTHO",
+  "resolution": [
+    2160,
+    1200
+  ],
+  "samples": 32,
+  "sha256": "d6531893a95ce1cff262fbf049e884f090182430ed5b47f2c3cbb4e7507d8312",
+  "blendSHA256": "e83384e5a28b8c7196711695c8c7a5be2e031ea139e9f5b63cd3331ce40ba925",
+  "elapsed": 83.257,
+  "blender": "5.2.6 LTS",
+  "imageTextures": 0,
+  "plate": "wide",
+  "siteChecks": 168,
+  "stops": [
+    [
+      12,
+      52
+    ],
+    [
+      25,
+      68
+    ],
+    [
+      40,
+      58
+    ],
+    [
+      48,
+      39
+    ],
+    [
+      61,
+      34
+    ],
+    [
+      72,
+      53
+    ],
+    [
+      85,
+      61
+    ],
+    [
+      93,
+      41
+    ]
+  ]
+}

@@ -1,0 +1,42 @@
+.downloads {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+}
+.downloads.compact {
+  margin: 14px 2px 0;
+  gap: 3px;
+  max-width: 100%;
+}
+.download-line {
+  display: flex;
+  align-items: center;
+  gap: 6px 14px;
+  flex-wrap: wrap;
+}
+.downloads.compact .download-line {
+  justify-content: space-between;
+}
+.download-line .link {
+  font-size: 13px;
+  min-height: 38px;
+  color: var(--secondary);
+  gap: 7px;
+}
+.download-line svg {
+  width: 16px;
+  height: 16px;
+}
+.downloads progress {
+  width: 100%;
+  accent-color: var(--teal);
+}
+.download-line .muted {
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.downloads select {
+  margin-top: 6px;
+  width: 100%;
+  display: block;
+}

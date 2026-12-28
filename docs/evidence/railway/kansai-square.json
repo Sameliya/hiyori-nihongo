@@ -1,0 +1,53 @@
+{
+  "file": "kansai-square.webp",
+  "meshVertices": 138324,
+  "props": 48,
+  "materials": 162,
+  "camera": "ORTHO",
+  "resolution": [
+    1440,
+    1440
+  ],
+  "samples": 32,
+  "sha256": "7fb5325dffbcb4bbf94dbbec9a05833f8ab7e8da8cf2c933a57e1cf400bea986",
+  "blendSHA256": "379e774104c212596bda13605d21f16b728bc4fe90867daf7610e4b473273453",
+  "elapsed": 61.124,
+  "blender": "5.2.6 LTS",
+  "imageTextures": 0,
+  "plate": "square",
+  "siteChecks": 128,
+  "stops": [
+    [
+      14,
+      68
+    ],
+    [
+      38,
+      56
+    ],
+    [
+      62,
+      67
+    ],
+    [
+      86,
+      56
+    ],
+    [
+      86,
+      25
+    ],
+    [
+      62,
+      35
+    ],
+    [
+      38,
+      24
+    ],
+    [
+      14,
+      34
+    ]
+  ]
+}

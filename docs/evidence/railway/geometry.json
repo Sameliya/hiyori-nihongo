@@ -1,0 +1,95 @@
+{
+  "blender": "5.2.6 LTS",
+  "checked": 11,
+  "same": 11,
+  "scenes": [
+    {
+      "name": "kyushu",
+      "original": "78268b2354df1f7fd5995eaab9377936e37400b29762f8f7c2402b3af34c7eee",
+      "rebuilt": "78268b2354df1f7fd5995eaab9377936e37400b29762f8f7c2402b3af34c7eee",
+      "originalMeshes": 503,
+      "builtMeshes": 503,
+      "match": true
+    },
+    {
+      "name": "kyushu-square",
+      "original": "b6eb6943baa62ce6d381ad3d565a427ce3f9d0da0f8154e8c715cd2627de5570",
+      "rebuilt": "b6eb6943baa62ce6d381ad3d565a427ce3f9d0da0f8154e8c715cd2627de5570",
+      "originalMeshes": 311,
+      "builtMeshes": 311,
+      "match": true
+    },
+    {
+      "name": "kansai",
+      "original": "06adba813006a55a17c7ae40cffb06612a900b354db8180a204478fb65782152",
+      "rebuilt": "06adba813006a55a17c7ae40cffb06612a900b354db8180a204478fb65782152",
+      "originalMeshes": 464,
+      "builtMeshes": 464,
+      "match": true
+    },
+    {
+      "name": "kansai-square",
+      "original": "e6d65ddb43b3022ad3569f62e1c7a89289a425e70c656afc128d8d30138ad126",
+      "rebuilt": "e6d65ddb43b3022ad3569f62e1c7a89289a425e70c656afc128d8d30138ad126",
+      "originalMeshes": 342,
+      "builtMeshes": 342,
+      "match": true
+    },
+    {
+      "name": "chubu",
+      "original": "462db539f350968c41aafaa4f134565a8b497f50eb8470ac845781946883bafb",
+      "rebuilt": "462db539f350968c41aafaa4f134565a8b497f50eb8470ac845781946883bafb",
+      "originalMeshes": 435,
+      "builtMeshes": 435,
+      "match": true
+    },
+    {
+      "name": "chubu-square",
+      "original": "d687017e1dae83c8476dbb7b0f4ca5abba375146bfe1131d974a632717987a89",
+      "rebuilt": "d687017e1dae83c8476dbb7b0f4ca5abba375146bfe1131d974a632717987a89",
+      "originalMeshes": 329,
+      "builtMeshes": 329,
+      "match": true
+    },
+    {
+      "name": "kanto",
+      "original": "4df0688d6603f008eac1dba78987cd5dc8aae496fac1da0efb8e0a8b4ac7ec0b",
+      "rebuilt": "4df0688d6603f008eac1dba78987cd5dc8aae496fac1da0efb8e0a8b4ac7ec0b",
+      "originalMeshes": 350,
+      "builtMeshes": 350,
+      "match": true
+    },
+    {
+      "name": "kanto-square",
+      "original": "2a37cadb2abd0f049cfd9628cafca5ec5c18e9613367d84f30e616986e6aeeb4",
+      "rebuilt": "2a37cadb2abd0f049cfd9628cafca5ec5c18e9613367d84f30e616986e6aeeb4",
+      "originalMeshes": 274,
+      "builtMeshes": 274,
+      "match": true
+    },
+    {
+      "name": "tokyo",
+      "original": "378bcc72f3db94984bea15859eeaa5641fd55653883f29bfb7b1c70560041ddc",
+      "rebuilt": "378bcc72f3db94984bea15859eeaa5641fd55653883f29bfb7b1c70560041ddc",
+      "originalMeshes": 778,
+      "builtMeshes": 778,
+      "match": true
+    },
+    {
+      "name": "tokyo-square",
+      "original": "2848049e98fa074a9561dea2a0ec5af191009779e8b55828f00b664b4250b44d",
+      "rebuilt": "2848049e98fa074a9561dea2a0ec5af191009779e8b55828f00b664b4250b44d",
+      "originalMeshes": 542,
+      "builtMeshes": 542,
+      "match": true
+    },
+    {
+      "name": "haru",
+      "original": "d2c00e1666ae6ea990310370a07ec72c045ba3d5aeef8dfcef4d97b8aec710c4",
+      "rebuilt": "d2c00e1666ae6ea990310370a07ec72c045ba3d5aeef8dfcef4d97b8aec710c4",
+      "originalMeshes": 7,
+      "builtMeshes": 7,
+      "match": true
+    }
+  ]
+}

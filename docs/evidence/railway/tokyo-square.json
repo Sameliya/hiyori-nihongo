@@ -1,0 +1,53 @@
+{
+  "file": "tokyo-square.webp",
+  "meshVertices": 154894,
+  "props": 96,
+  "materials": 159,
+  "camera": "ORTHO",
+  "resolution": [
+    1440,
+    1440
+  ],
+  "samples": 32,
+  "sha256": "383810adcc23bd66fcbc61c9f6d8746c55e1882d233a2e55c64bc4cd0e3b315a",
+  "blendSHA256": "b6e2e2facc9ba2ad57be56cf68dc46fe6e8eb502a19de6288800665911998069",
+  "elapsed": 86.406,
+  "blender": "5.2.6 LTS",
+  "imageTextures": 0,
+  "plate": "square",
+  "siteChecks": 185,
+  "stops": [
+    [
+      14,
+      68
+    ],
+    [
+      38,
+      56
+    ],
+    [
+      62,
+      67
+    ],
+    [
+      86,
+      56
+    ],
+    [
+      86,
+      25
+    ],
+    [
+      62,
+      35
+    ],
+    [
+      38,
+      24
+    ],
+    [
+      14,
+      34
+    ]
+  ]
+}

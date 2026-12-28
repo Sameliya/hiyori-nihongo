@@ -1,0 +1,12 @@
+numpy==2.5.5
+fugashi==1.5.2
+pyopenjtalk-plus==0.4.1.post11
+unidic-lite==1.0.8
+soundfile==0.14.0
+jaconv==0.5.0
+opencc-python-reimplemented==0.1.7
+praat-parselmouth==0.4.7
+imageio-ffmpeg==0.8.2
+SudachiPy==0.7.0
+sudachidict-core==20261015
+fonttools[woff]==4.69.1

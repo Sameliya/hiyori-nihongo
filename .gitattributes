@@ -1,0 +1,14 @@
+# Preserve the byte representation used by the authoring and release manifests.
+* -text
+*.pack binary
+*.webp binary
+*.woff2 binary
+*.mp3 binary
+*.blend binary
+*.png binary
+*.jpg binary
+*.map -diff
+sourcemaps/** linguist-generated=true
+src/data/voice-*.json linguist-generated=true
+public/*.json linguist-generated=true
+public/voice/** linguist-generated=true

@@ -1,0 +1,18 @@
+{
+  "publicSource": "https://downloads.tatoeba.org/exports/per_language/jpn/jpn_sentences_detailed.tsv.bz2",
+  "attribution": "Tatoeba contributors, https://tatoeba.org/en/downloads, CC BY 2.0 France. Derived aggregate counts only.",
+  "sourceSha256": "0311de1f82865fc26616bc440c66e2a186f012491eb5eafc6e70ee004b5f5986",
+  "publicSentences": 249030,
+  "publicTokens": 1290983,
+  "courseFields": 2262,
+  "courseTokens": 21904,
+  "courseFieldDefinition": "W/G examples, L, R, P/T/E model answers. No duplicate counting of sentence breakdowns.",
+  "combinedKeys": 40956,
+  "snapshotSha256": "35c4871e4198fdbdc3079ecc753bd6562b5ef79068f57213d02e3cbb15c5e80e",
+  "versions": {
+    "fugashi": "1.5.2",
+    "unidic-lite": "1.0.8",
+    "SudachiPy": "0.7.0",
+    "SudachiDict-core": "20261015"
+  }
+}

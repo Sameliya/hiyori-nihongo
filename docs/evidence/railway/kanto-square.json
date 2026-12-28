@@ -1,0 +1,53 @@
+{
+  "file": "kanto-square.webp",
+  "meshVertices": 122848,
+  "props": 40,
+  "materials": 167,
+  "camera": "ORTHO",
+  "resolution": [
+    1440,
+    1440
+  ],
+  "samples": 32,
+  "sha256": "4c8987a9da47478af32e12b93f2068f04a311eb9ebcfd73a9654748e938cc937",
+  "blendSHA256": "2bf360749276f7586dd22a8135ee1da58b09263096eea115718d207eb23e1388",
+  "elapsed": 57.556,
+  "blender": "5.2.6 LTS",
+  "imageTextures": 0,
+  "plate": "square",
+  "siteChecks": 81,
+  "stops": [
+    [
+      14,
+      68
+    ],
+    [
+      38,
+      56
+    ],
+    [
+      62,
+      67
+    ],
+    [
+      86,
+      56
+    ],
+    [
+      86,
+      25
+    ],
+    [
+      62,
+      35
+    ],
+    [
+      38,
+      24
+    ],
+    [
+      14,
+      34
+    ]
+  ]
+}

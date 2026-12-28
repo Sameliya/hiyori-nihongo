@@ -1,0 +1,53 @@
+{
+  "file": "kyushu-square.webp",
+  "meshVertices": 150394,
+  "props": 49,
+  "materials": 188,
+  "camera": "ORTHO",
+  "resolution": [
+    1440,
+    1440
+  ],
+  "samples": 32,
+  "sha256": "a04b3c5e4f2ad17f3b2986abdac735835809593ae7118de031f7e5df66251a1d",
+  "blendSHA256": "e2156597eaf3267a8018f2d84b7c19b300995b54716d77fbea9da98ded36f817",
+  "elapsed": 60.94,
+  "blender": "5.2.6 LTS",
+  "imageTextures": 0,
+  "plate": "square",
+  "siteChecks": 95,
+  "stops": [
+    [
+      14,
+      68
+    ],
+    [
+      38,
+      56
+    ],
+    [
+      62,
+      67
+    ],
+    [
+      86,
+      56
+    ],
+    [
+      86,
+      25
+    ],
+    [
+      62,
+      35
+    ],
+    [
+      38,
+      24
+    ],
+    [
+      14,
+      34
+    ]
+  ]
+}

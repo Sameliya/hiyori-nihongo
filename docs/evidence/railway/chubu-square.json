@@ -1,0 +1,53 @@
+{
+  "file": "chubu-square.webp",
+  "meshVertices": 134900,
+  "props": 48,
+  "materials": 131,
+  "camera": "ORTHO",
+  "resolution": [
+    1440,
+    1440
+  ],
+  "samples": 32,
+  "sha256": "818417cffd093e8470cd82c6189d96bd3a668e43e0468d36edc3a3c569f9577a",
+  "blendSHA256": "7fb03795dd9b9f2c9a77e1a3ed950928166f2a1dd332553f3dd01fe1232b65eb",
+  "elapsed": 74.025,
+  "blender": "5.2.6 LTS",
+  "imageTextures": 0,
+  "plate": "square",
+  "siteChecks": 143,
+  "stops": [
+    [
+      14,
+      68
+    ],
+    [
+      38,
+      56
+    ],
+    [
+      62,
+      67
+    ],
+    [
+      86,
+      56
+    ],
+    [
+      86,
+      25
+    ],
+    [
+      62,
+      35
+    ],
+    [
+      38,
+      24
+    ],
+    [
+      14,
+      34
+    ]
+  ]
+}

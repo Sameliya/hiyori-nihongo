@@ -1,0 +1,55 @@
+.ink-practice .ink-modes {
+  width: min(100%, 252px);
+  margin: 0 auto 12px;
+}
+.ink-practice .ink-progress {
+  min-height: 38px;
+}
+.ink-practice .ink.paired::before {
+  content: '';
+  height: 100%;
+  position: absolute;
+  left: 50%;
+  border-left: 1px dashed #c6bcac;
+}
+.ink-practice .ink-comp {
+  pointer-events: none;
+}
+.ink-practice .ink-actions {
+  gap: 6px 18px;
+}
+.ink-practice .ink-actions button {
+  min-height: 40px;
+  padding-block: 6px;
+}
+.ink-practice p {
+  margin-top: 4px;
+  line-height: 1.65;
+  font-size: 14px;
+}
+.kana-work:has(.ink-practice) .kana-card,
+.kana-page:has(.ink-practice[data-mode='blind']) .kana-rows {
+  display: none;
+}
+.kana-page:has(.ink-practice[data-mode='blind']) .kana-index::after {
+  content: '盲写时暂时收起字表。切回描红就能查看。';
+  display: block;
+  margin-top: 16px;
+  border-radius: 9px;
+  padding: 14px;
+  color: var(--secondary);
+  background: var(--wash);
+  font-size: 14px;
+  text-align: left;
+}
+@media (max-width: 380px) {
+  .ink-practice .ink-actions {
+    gap: 6px 12px;
+  }
+  .ink-practice .ink-actions .btn {
+    padding-inline: 10px;
+  }
+  .ink-practice .ink-progress strong {
+    font-size: 13px;
+  }
+}

@@ -1,0 +1,53 @@
+{
+  "file": "kyushu.webp",
+  "meshVertices": 247302,
+  "props": 89,
+  "materials": 209,
+  "camera": "ORTHO",
+  "resolution": [
+    2160,
+    1200
+  ],
+  "samples": 32,
+  "sha256": "69992adfea3f14c7ab195efc3aeb43ebf5ee05467d090331817fc18b52f25539",
+  "blendSHA256": "d10491953094d205bf1a756dfdf20ed05365c006e900439ff9fd9befb4224a92",
+  "elapsed": 81.635,
+  "blender": "5.2.6 LTS",
+  "imageTextures": 0,
+  "plate": "wide",
+  "siteChecks": 199,
+  "stops": [
+    [
+      14,
+      63
+    ],
+    [
+      27,
+      46
+    ],
+    [
+      41,
+      52
+    ],
+    [
+      52,
+      66
+    ],
+    [
+      66,
+      62
+    ],
+    [
+      80,
+      50
+    ],
+    [
+      89,
+      31
+    ],
+    [
+      79,
+      15
+    ]
+  ]
+}
