@@ -1,0 +1,20 @@
+日和日语 · 假名笔顺数据 / Kana stroke paths
+
+文件  strokes.json
+来源  KanjiVG, © 2009–2011 Ulrich Apel and contributors
+项目  https://kanjivg.tagaini.net/
+原始 SVG  https://github.com/KanjiVG/kanjivg/tree/master/kanji
+
+我们从 KanjiVG 的假名 SVG 提取路径，按 Unicode 字符和书写顺序整理为 JSON。
+演示中按书写位置组合、缩放路径以展示组合假名。部分字形有不同的手写习惯。
+数据文件与据此改编的笔顺图沿用 CC BY-SA 3.0 Unported。
+
+These ordered SVG paths are an adaptation of KanjiVG, indexed by glyph and
+arranged for kana writing practice. The stroke data and adapted diagrams
+are distributed under Creative Commons Attribution-ShareAlike 3.0 Unported.
+You may copy and adapt them under the terms at the following URLs.
+https://creativecommons.org/licenses/by-sa/3.0/
+https://creativecommons.org/licenses/by-sa/3.0/legalcode.en
+
+独立数据可通过「设置与 AI → 假名笔顺数据」下载，或在源码 src/data/strokes.json 取得。
+其他教材、字典、字体和音频的来源与许可请分别参阅 credits.txt。

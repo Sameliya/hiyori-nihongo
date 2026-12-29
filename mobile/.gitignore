@@ -1,0 +1,15 @@
+node_modules/
+www/
+.build/
+capacitor.config.json
+ios/
+android/
+*.local
+.env*
+*.jks
+*.keystore
+*.p8
+*.p12
+*.mobileprovision
+GoogleService-Info.plist
+google-services.json

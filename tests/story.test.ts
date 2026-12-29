@@ -1,3 +1,4 @@
+import { readRecord } from '../src/lib/domains'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { existsSync } from 'node:fs'
@@ -26,7 +27,7 @@ import {
 import { backup, restore } from '../src/lib/storage'
 
 function move(p: Profile, ch: Chapter, action: Move) {
-  sendMove(p, ch, p.drafts[letterKey(ch)], action)
+  sendMove(p, ch, readRecord(p, letterKey(ch)), action)
 }
 
 function pick(p: Profile, ch: Chapter, ...indices: number[]) {
@@ -195,12 +196,12 @@ test('双标签页中，过期的提交不能替另一页寄出新选项', () =>
     ch,
     postOrder(ch).find((k) => k !== answer)!,
   )
-  const previous = p.drafts[letterKey(ch)]
+  const previous = readRecord(p, letterKey(ch))
   pick(p, ch, answer)
   sendMove(p, ch, previous, { kind: 'check' })
   assert.equal(postState(p, ch).sent, false)
   assert.equal(p.log.length, 0)
-  const selected = p.drafts[letterKey(ch)]
+  const selected = readRecord(p, letterKey(ch))
   move(p, ch, { kind: 'check' })
   sendMove(p, ch, selected, { kind: 'check' })
   assert.equal(p.log.length, 1)
@@ -251,7 +252,7 @@ test('旧档保留六环节、笔记、写作草稿及复习排期，跨章回�
   assert.deepEqual(reopened.cards, legacy.cards)
   assert.deepEqual(reopened.steps, legacy.steps)
   assert.equal(reopened.day, legacy.day)
-  for (const [key, value] of Object.entries(legacy.drafts)) assert.equal(reopened.drafts[key], value)
+  for (const [key, value] of Object.entries(legacy.drafts)) assert.equal(readRecord(reopened, key), value)
 })
 
 test('损坏的来信草稿、伪造的已寄标记和非法索引只影响该封信', () => {

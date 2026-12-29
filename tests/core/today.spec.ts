@@ -1,3 +1,4 @@
+import { readRecord } from '../../src/lib/domains'
 import { readFileSync } from 'node:fs'
 import type { Page } from '@playwright/test'
 import { expect, test } from '../observe'
@@ -109,7 +110,7 @@ function handoff(p: Profile) {
   const q = JSON.parse(readFileSync('content/duty/hakata.json', 'utf8')) as Assignment
   const send = (stage: 0 | 1, ...actions: DutyAction[]) => {
     for (const action of actions)
-      expect(changeDuty(p, q, stage, p.drafts[dutyKey(q.id)], action, yesterday)).toBe(true)
+      expect(changeDuty(p, q, stage, readRecord(p, dutyKey(q.id)), action, yesterday)).toBe(true)
   }
   send(
     0,
@@ -169,10 +170,10 @@ test('已有清单在断网时跳过未缓存的回电，定点回访不跳相�
   await tap(page, '收下回信')
   await done(page)
   const saved = await read(page)
-  const result = readDuty(saved.drafts[dutyKey(q.id)], q)
+  const result = readDuty(readRecord(saved, dutyKey(q.id)), q)
   expect(result?.cards[2].first?.right).toBe(true)
   expect(credit(result?.cards[2])).toBe(false)
-  expect(readStamps(saved.drafts[memoryKey(3)])[0]).toMatchObject({ closed: true, firstHit: true })
+  expect(readStamps(readRecord(saved, memoryKey(3)))[0]).toMatchObject({ closed: true, firstHit: true })
   expect(saved.steps).toEqual({})
   expect(saved.scores).toEqual([])
   expect(saved.cards).toEqual({})
@@ -202,12 +203,12 @@ test('进入今日回投直接从写读音开始，词袋与同一张卡不会�
   // Check that the second pass is committed before restarting the page.
   const words = page.locator('.office-rack button')
   await expect(words).toHaveCount(3)
-  const midway = readOffice((await read(page)).drafts[key], bag)?.round
+  const midway = readOffice(readRecord(await read(page), key), bag)?.round
   expect(midway?.results).toHaveLength(1)
   expect(midway?.mode).toBe('return')
   await page.reload()
   await expect(words).toHaveCount(3)
-  expect(readOffice((await read(page)).drafts[key], bag)?.round).toEqual(midway)
+  expect(readOffice(readRecord(await read(page), key), bag)?.round).toEqual(midway)
   await tap(page, '看假名')
   await page
     .locator('.office-rack button')
@@ -216,7 +217,7 @@ test('进入今日回投直接从写读音开始，词袋与同一张卡不会�
   await tap(page, '发车')
   await done(page)
   const saved = await read(page)
-  expect(readOffice(saved.drafts[key], bag)?.ledger[id]).toMatchObject({ visits: 2, retained: 0 })
+  expect(readOffice(readRecord(saved, key), bag)?.ledger[id]).toMatchObject({ visits: 2, retained: 0 })
   expect(saved.cards[cue.id].memory.reps).toBe(0)
   expect(saved.log.map((e) => e.id)).toEqual(['office:1:2'])
 })
@@ -228,13 +229,13 @@ test('当天主动换到小报，重载后留在所选页，读完三封后接�
   const key = issueKey(issue.day)
   for (const n of issue.notes.keys()) {
     for (const action of [{ type: 'answer', value: 0 }, { type: 'advance' }] as const)
-      expect(editIssue(p, issue, p.drafts[key], 'proof', n, action, yesterday)).toBe(true)
+      expect(editIssue(p, issue, readRecord(p, key), 'proof', n, action, yesterday)).toBe(true)
   }
   const tray = buildCabinets()[0].trays[0]
   const drawer = drawerKey(tray.day, tray.index)
   const type = (action: TypeAction) => {
-    expect(work(p, tray, p.drafts[drawer], action, yesterday - 1)).toBe(true)
-    return loadCase(p.drafts[drawer], tray)!
+    expect(work(p, tray, readRecord(p, drawer), action, yesterday - 1)).toBe(true)
+    return loadCase(readRecord(p, drawer), tray)!
   }
   let r = type({ type: 'begin', seed: 350 })
   for (const _ of tray.sorts) {
@@ -257,20 +258,20 @@ test('当天主动换到小报，重载后留在所选页，读完三封后接�
     await tap(page, n === 2 ? '收好回信' : '下一封信')
   }
   for (let i = 0; i < 4; i++) {
-    const s = loadCase((await read(page)).drafts[drawer], tray)!
+    const s = loadCase(readRecord(await read(page), drawer), tray)!
     const w = promptAt(tray, s).word
     await page.locator('.today-work #spelling').fill(w.reading)
     await tap(page, '核对读音')
     await tap(page, i === 3 ? '收好字盘' : '下一枚')
     await expect
-      .poll(async () => loadCase((await read(page)).drafts[drawer])?.completed.length)
+      .poll(async () => loadCase(readRecord(await read(page), drawer))?.completed.length)
       .toBe(5 + i)
   }
   await done(page)
   const saved = await read(page)
-  expect(readIssue(saved.drafts[key]).news.done).toHaveLength(3)
+  expect(readIssue(readRecord(saved, key)).news.done).toHaveLength(3)
   expect(
-    loadCase(saved.drafts[drawer], tray)
+    loadCase(readRecord(saved, drawer), tray)
       ?.completed.slice(4)
       .every((it) => it.firstHit),
   ).toBe(true)
@@ -304,7 +305,7 @@ test('七天纸条排在一般任务前面，读过后能回看且未直接完�
   const saved = await read(page)
   expect(saved.transfer?.['3'].first?.pick).toBe(slip.key)
   expect(saved.today).toBeUndefined()
-  expect(saved.drafts[memoryKey(3)]).toBeUndefined()
+  expect(readRecord(saved, memoryKey(3))).toBeUndefined()
   expect(currentXp(saved)).toBe(0)
 })
 
@@ -346,7 +347,7 @@ test('在线标志先恢复、课件却仍不可用时，重试次数有界且�
   await expect(page.locator('.load-failure')).toHaveCount(0)
   const before = await read(page)
   expect(before.today).toEqual(p.today)
-  expect(before.drafts[dutyKey(q.id)]).toEqual(p.drafts[dutyKey(q.id)])
+  expect(readRecord(before, dutyKey(q.id))).toEqual(readRecord(p, dutyKey(q.id)))
   await tap(page, '重新加载课件')
   await expect(page.locator('.today-work .duty-fill')).toBeVisible()
   await tap(page, '看原文')

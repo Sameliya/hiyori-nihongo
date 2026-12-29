@@ -1,3 +1,4 @@
+import { readRecord } from '../lib/domains'
 import { useEffect, useRef, useState } from 'react'
 import {
   ArrowLeft,
@@ -58,7 +59,7 @@ function Directory() {
           <strong>N1 独立短卷</strong>
           <span>
             每套 20 题 · 还剩{' '}
-            {catalog.trials.filter((t) => p.drafts[trialKey(t.id)] === undefined).length} 套新材料
+            {catalog.trials.filter((t) => readRecord(p, trialKey(t.id)) === undefined).length} 套新材料
           </span>
         </div>
         <ChevronRight size={20} />
@@ -565,7 +566,31 @@ function ExamRun({
               >
                 回去检查
               </button>
-              <button className="btn primary" onClick={submit}>
+              <button
+                className="btn primary"
+                onClick={(e) => {
+                  // A fast burst can outlive the modal and reach the header
+                  // or a link under it while React replaces the exam page.
+                  if (e.detail !== 0) {
+                    const { clientX, clientY } = e
+                    const start = performance.now()
+                    const guard = (event: MouseEvent) => {
+                      if (
+                        event.detail === 0 ||
+                        Math.hypot(clientX - event.clientX, clientY - event.clientY) > 16
+                      )
+                        return
+                      if (event.detail > 1 || performance.now() - start < 240) {
+                        event.preventDefault()
+                        event.stopPropagation()
+                      }
+                    }
+                    window.addEventListener('click', guard, true)
+                    window.setTimeout(() => window.removeEventListener('click', guard, true), 600)
+                  }
+                  void submit()
+                }}
+              >
                 确认交卷
               </button>
             </div>

@@ -1,0 +1,75 @@
+.pair-page .pair-reader,
+.pair-page .pair-task,
+.pair-sources,
+.pair-notes,
+.read-again {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.pair-reader > .link,
+.pair-task .row > .link {
+  min-height: 42px;
+}
+.pair-sources,
+.pair-numbers {
+  scroll-margin-block-start: calc(var(--header-height, 60px) + 16px);
+}
+.pair-switch,
+.pair-numbers,
+.pair-totals {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+.pair-switch {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  margin-bottom: 16px;
+}
+.pair-switch button,
+.pair-numbers button {
+  font-size: 14px;
+  line-height: 1.6;
+  text-align: center;
+  min-height: 48px;
+  min-width: 0;
+  padding: 6px;
+  color: var(--ink-2);
+  border: 1px solid var(--hairline);
+  border-radius: 10px;
+}
+.pair-switch b,
+.pair-totals b,
+.pair-numbers small,
+.reading-review small {
+  display: block;
+}
+.pair-switch [aria-pressed='true'],
+.pair-numbers [aria-pressed='true'] {
+  color: var(--ink);
+  border-color: var(--accent);
+  background: var(--paper);
+  box-shadow: inset 0 -3px var(--accent);
+}
+.pair-sources .ed-text {
+  white-space: pre-line;
+  line-break: strict;
+  font-size: 1.08rem;
+  line-height: 2;
+}
+.pair-totals span {
+  text-align: center;
+  font-size: 13px;
+  color: var(--ink-2);
+}
+.pair-totals b {
+  font-size: 1.15rem;
+  color: var(--ink);
+}
+.edition .pair-task .ed-options button,
+.edition.read-again .ed-options button {
+  min-width: 0;
+  align-items: start;
+}
+.read-again .ed-quotes button {
+  line-height: 1.75;
+}

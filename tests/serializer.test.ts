@@ -3,6 +3,9 @@ import { test, type TestContext } from 'node:test'
 import { freeze, produce } from 'immer'
 import { fresh, logEvent, mistake, profileSchema, type Profile, type Sitting } from '../src/lib/profile'
 import { createSerializer } from '../src/lib/serialize'
+import { begin as beginRegional } from '../src/regional/engine'
+import { readFileSync } from 'node:fs'
+import { applyKnowledge } from '../src/knowledge/engine'
 import { start as beginShift } from '../src/finale/engine'
 
 const ledgers = ['cards', 'log', 'items', 'mistakes', 'awards'] as const
@@ -24,6 +27,22 @@ function sample(second = false): Profile {
   p.drafts['2'] = '二'
   p.drafts['1'] = '一'
   p.finale = { 7: beginShift(7, n) }
+  p.sound = { mode: 'off', level: n, foley: false, touch: second, chosen: second }
+  const day = second ? 20 : 15
+  const file = second ? 'kobe' : 'naha'
+  const mission = JSON.parse(readFileSync('content/regional/' + file + '.json', 'utf8'))
+  p.regional = { [mission.day]: beginRegional(mission, p) }
+  p.features = { 1: { start: at, rev: 1, position: n, answers: [n, -1, -1] } }
+  p.domains = { version: 1, clue: { [day]: { marked: false, selected: n } } }
+  p.changes = [{ id: crypto.randomUUID(), revision: n, at, changes: ['clue'] }]
+  p.bonds = { version: 1, rin: { memories: [{ day: 3, side: second ? 1 : 0, firstAt: at }] } }
+  applyKnowledge(p, { id: word, type: 'grammar', day, at, label: word, rating: 3, eventId: 'g' + n })
+  const article = second ? 'science-01' : 'society-01'
+  p.edition = {
+    version: 1,
+    last: article,
+    entries: { [article]: { rev: 1, started: at, listens: 0, heard: 0, text: false, pencil: n } },
+  }
   p.encounters = {
     repairs: { '3.0': { key: word, version: n + 1, tries: 0, found: false, hint: second } },
   }

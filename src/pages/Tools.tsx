@@ -1,3 +1,6 @@
+import { useAccount } from '../services/api'
+import { importLocal } from '../services/sync'
+import { CloudPanel } from '../services/Cloud'
 import { useEffect, useMemo, useRef, useState, type ChangeEvent } from 'react'
 import {
   type LucideIcon,
@@ -135,6 +138,7 @@ const toolGroups: ToolGroup[] = [
       ['备考', 'N1 备考记录', ClipboardCheck, '看首答和考后练习', 'readiness'],
       ['周测', '周测纪念章', Stamp, '每七课一场，共十四枚', 'exam/weekly'],
       ['短卷', 'N1 独立短卷', Files, '试做二十道题', 'trial'],
+      ['编辑部', '第二季 · 东京编辑部', Newspaper, 'N2 到 N1，阅读、核稿与回访', 'edition'],
       ['模考', '阶段模拟考', Trophy, '各级试卷和三套 N1 整卷', 'exam'],
       ['进阶', 'N1 词汇加练', BookOpen, '辨用法，读短文', 'advanced'],
     ],
@@ -1006,7 +1010,9 @@ function Phonetics() {
           set(e.target.value)
         }}
       />
-      <p className="small muted">输入课内原句可对照范读。自己写的句子也能录下、回放，文字留在本机。</p>
+      <p className="small muted">
+        输入课内原句可对照范读。自己写的句子也能录下、回放。跟读默认留在本机。
+      </p>
       {value.trim() && <Recorder key={value} standard={value.trim()} />}
       <div className="soft stack short">
         <div className="row split">
@@ -1047,6 +1053,8 @@ function Phonetics() {
   )
 }
 function Backup() {
+  const { ready: accountReady, signedIn } = useAccount()
+  const [expected, remember] = useState<number>()
   const { p, replace, locked, close } = useApp()
   const [pass, setPass] = useState('')
   const [busy, setBusy] = useState(false)
@@ -1071,6 +1079,7 @@ function Backup() {
     if (!file || busy) return
     setBusy(true)
     setCandidate(null)
+    remember(locked ? undefined : p.revision)
     text('')
     try {
       if (file.size > 60000000) throw Error('存档文件过大。当前数据未变。')
@@ -1085,12 +1094,17 @@ function Backup() {
   async function accept() {
     if (busy || !candidate) return
     setBusy(true)
-    if (await replace(candidate)) {
-      close()
-      location.hash = 'map/' + candidate.day
-      notify('已恢复进度与设置。')
-    } else text('恢复未能写入。请检查本机可用存储空间后再试。')
-    setBusy(false)
+    try {
+      if (await importLocal(() => replace(candidate, expected))) {
+        close()
+        location.hash = 'map/' + candidate.day
+        notify(signedIn ? '已恢复本机进度。自动同步已暂停。' : '已恢复进度与设置。')
+      } else text('本机进度已变化或无法写入，请重新选择备份并核对可用空间。')
+    } catch {
+      text('未能完成同步检查，请核对当前进度后重试。')
+    } finally {
+      setBusy(false)
+    }
   }
   return (
     <div className="stack">
@@ -1106,8 +1120,9 @@ function Backup() {
           {Object.keys(p.mistakes).length} 道错题 · {Object.keys(p.cards).length} 张复习卡
         </p>
       </div>
+      <CloudPanel />
       <p>
-        存档保存在当前浏览器。换浏览器、清理站点数据或换设备前请导出完整
+        本机进度保存在当前浏览器。换浏览器、清理站点数据或换设备前请导出完整
         JSON。包含草稿、错题、复习排期、AI 配置和文本会话，不包含临时录音。
       </p>
       <label className="stack short">
@@ -1152,11 +1167,18 @@ function Backup() {
             {candidate.vault ? '含加密密钥' : '无密钥'}
           </p>
           <p>当前进度将被覆盖。如需保留，请先导出当前存档。</p>
+          {signedIn && (
+            <p>恢复前会暂停这台设备的自动同步。下次同步时请核对两份进度，云端不会自动被替换。</p>
+          )}
           <div className="row wrap">
             <button className="btn secondary" onClick={() => setCandidate(null)}>
               取消
             </button>
-            <button className="btn primary" disabled={busy} onClick={() => void accept()}>
+            <button
+              className="btn primary"
+              disabled={busy || !accountReady}
+              onClick={() => void accept()}
+            >
               确认恢复
             </button>
           </div>

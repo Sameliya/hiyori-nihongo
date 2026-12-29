@@ -1,3 +1,4 @@
+import { writeRecord, readRecord } from './domains'
 import { type Course } from './course'
 import { fix, finishStep, logEvent, mistake, type Profile } from './profile'
 import { paragraphStarts } from './typesetting'
@@ -8,8 +9,8 @@ export const clueKey = (day: number) => 'clue:v1:' + day
 type Choice = { selected?: number; first?: number; marked: boolean }
 const inRange = (value: unknown): value is number =>
   typeof value === 'number' && Number.isInteger(value) && value >= 0 && value < 4
-export function readClue(p: Pick<Profile, 'drafts'>, d: Course): Choice {
-  const raw = p.drafts[clueKey(d.day)]
+export function readClue(p: Pick<Profile, 'drafts' | 'domains'>, d: Course): Choice {
+  const raw = readRecord(p, clueKey(d.day))
   const empty = { marked: false }
   if (!raw) return empty
   try {
@@ -23,14 +24,14 @@ export function readClue(p: Pick<Profile, 'drafts'>, d: Course): Choice {
     return empty
   }
 }
-export function submitted(p: Pick<Profile, 'drafts'>, d: Course) {
+export function submitted(p: Pick<Profile, 'drafts' | 'domains'>, d: Course) {
   const v = readClue(p, d)
   return v.marked && v.selected === d.clue.correct
 }
 type Action = { type: 'select'; n: number } | { type: 'grade' | 'retry' }
 export function clip(p: Profile, d: Course, before: string | undefined, action: Action) {
   const key = clueKey(d.day)
-  if (p.drafts[key] !== before) return false
+  if (readRecord(p, key) !== before) return false
   const v = readClue(p, d)
   const { correct, choices, prompt, why } = d.clue
   switch (action.type) {
@@ -69,14 +70,14 @@ export function clip(p: Profile, d: Course, before: string | undefined, action: 
     default:
       return false
   }
-  p.drafts[key] = JSON.stringify(v)
+  writeRecord(p, key, v)
   return true
 }
 export function repairedClue(p: Profile, d: Course, id: string) {
   if (id !== clueKey(d.day)) return
   const v = readClue(p, d)
   if (v.first == null) return
-  p.drafts[id] = JSON.stringify({ ...v, marked: true, selected: d.clue.correct })
+  writeRecord(p, id, { ...v, marked: true, selected: d.clue.correct })
   finishStep(p, d, '精读')
 }
 

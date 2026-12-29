@@ -1,3 +1,4 @@
+import { readRecord } from '../lib/domains'
 import { resume, sessionKey } from '../adventure/session'
 import type { Attempt, FinaleBook, Receipt, Shift } from './schema'
 import {
@@ -16,7 +17,12 @@ import {
   discrepancy,
 } from './rules'
 
-export type Ledger = { created: number; finale?: FinaleBook; drafts?: Record<string, string> }
+export type Ledger = {
+  created: number
+  finale?: FinaleBook
+  drafts?: Record<string, string>
+  domains?: import('../lib/domains').Domains
+}
 
 function arrival(kind: Kind): Attempt {
   return { board: blankBoard(kind), listens: 0, heard: 0, text: false, misses: 0, checking: false }
@@ -31,7 +37,7 @@ export function currentShift(p: Ledger, day: End): Shift {
   const saved = p.finale?.[chapterKey(day)]
   if (saved) return saved
   if (day === 11) {
-    const raw = p.drafts?.[sessionKey(inn)]
+    const raw = readRecord(p, sessionKey(inn))
     const route = raw && resume(inn, raw, 0).firstRun?.[2].last
     if (route === '替林圈条小路') return { ...start(day, 1), walk: 'trail' }
     if (route === '给照片印题签') return { ...start(day, 0), walk: 'direct' }

@@ -3,6 +3,7 @@ import { cx } from '../lib/app'
 import { shuffle } from '../lib/exam'
 import { arrangement, entryValue, legalBoard, type Beat } from './boards'
 import type { Action, Session } from './session'
+import { useBoardResubmit } from '../encounter/resubmit'
 import './board.css'
 import { ObjectBoard, objectGuide } from './Objects'
 
@@ -21,7 +22,7 @@ export function Board({
   day,
   disabled,
   s,
-  send,
+  send: dispatch,
 }: {
   b: Beat
   day?: number
@@ -29,9 +30,11 @@ export function Board({
   s: Session
   send: (a: Action) => void
 }) {
+  const { allowed, dialog, send } = useBoardResubmit(day, s, b, dispatch)
   const seed = s.seed + s.history.length * 97
   const ink = arrangement(b, s.current.ink)
-  const locked = disabled || !legalBoard(b, ink, true) || entryValue(b, ink) === s.current.last
+  const locked =
+    disabled || !legalBoard(b, ink, true) || (!allowed && entryValue(b, ink) === s.current.last)
   const [standard, verb] = modes[b.mode]
   const { mode } = b
   const guide = objectGuide(day, mode)
@@ -45,30 +48,40 @@ export function Board({
         disabled={disabled}
         ink={ink}
         last={s.current.last}
+        allowRepeat={allowed}
         seed={seed}
         send={send}
       />
     ) : null
-  if (objects && mode === 'pick') return objects
+  if (objects && mode === 'pick')
+    return (
+      <>
+        {objects}
+        {dialog}
+      </>
+    )
   if (mode === 'pick' || mode === 'quote')
     return (
-      <div
-        role="group"
-        aria-label={instruction}
-        className={cx('decisions', mode === 'quote' && 'quotations')}
-      >
-        {shuffle(b.items.length, seed).map((i) => (
-          <button
-            key={i}
-            lang={language(b.items[i])}
-            disabled={disabled || b.items[i] === s.current.last}
-            className={cx('decision', b.items[i] === s.current.last && 'tried')}
-            onClick={() => send({ type: 'answer', value: b.items[i] })}
-          >
-            {b.items[i]}
-          </button>
-        ))}
-      </div>
+      <>
+        <div
+          role="group"
+          aria-label={instruction}
+          className={cx('decisions', mode === 'quote' && 'quotations')}
+        >
+          {shuffle(b.items.length, seed).map((i) => (
+            <button
+              key={i}
+              lang={language(b.items[i])}
+              disabled={disabled || (!allowed && b.items[i] === s.current.last)}
+              className={cx('decision', b.items[i] === s.current.last && 'tried')}
+              onClick={() => send({ type: 'answer', value: b.items[i] })}
+            >
+              {b.items[i]}
+            </button>
+          ))}
+        </div>
+        {dialog}
+      </>
     )
   const capacity =
     (mode === 'order' || mode === 'say' || mode === 'match') && ink.length >= b.answer.length
@@ -190,6 +203,7 @@ export function Board({
       >
         {verb} <ArrowRight size={18} />
       </button>
+      {dialog}
     </section>
   )
 }

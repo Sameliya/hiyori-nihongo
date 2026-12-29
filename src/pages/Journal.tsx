@@ -1,8 +1,10 @@
+import { readRecord } from '../lib/domains'
 import { useEffect, useMemo, useState } from 'react'
+import { EditionLink } from '../edition'
+import { handoffStatus, SeasonFork } from '../regional'
 import { chapterFor, chapterNumber, letterPath, pageArt } from '../story/chapters'
 import { CastFace } from '../cast/CastFace'
 import { greeting, firstMark } from '../cast/replies'
-import { finaleStatus, finalePath } from '../finale'
 import { TodayLink } from '../today'
 import { feedback } from '../sound/mix'
 import { WeekReminder } from '../weekly/Pins'
@@ -64,18 +66,21 @@ export function Journal({ day, returnTo }: { day: number; returnTo?: string }) {
   const done = dayDone(p, day)
   const step = stepNames.findIndex((s) => !p.steps[day]?.includes(s))
   const mission = stopFor(day)
-  const record = mission ? resume(mission, p.drafts[sessionKey(mission)], 0) : null
+  const record = mission ? resume(mission, readRecord(p, sessionKey(mission)), 0) : null
   const playing =
-    !!mission && !!record && !!p.drafts[sessionKey(mission)] && record.history.length < mission.steps
+    !!mission && !!record && !!readRecord(p, sessionKey(mission)) && record.history.length < mission.steps
   const activeMission = mission && (playing || !record?.firstRun) ? mission : null
   const completedStory = afterword(lesson, record)
-  const readLetter = !letter.sent && day === chapter.end
+  const atEnd = day === chapter.end
+  const readLetter = !letter.sent && atEnd
+  const handoff = handoffStatus(p, chapter.end)
+  const chooseShift = atEnd && !activeMission && !!completedStory && !handoff.completed
+  const resumeShift = handoff.underway && !chooseShift
+  const keepOnward = chooseShift && letter.sent
+  const nearEdition = day === 61 || day === 100 || (day === 60 && !!completedStory)
   const nextMission =
     !activeMission && completedStory && !readLetter && day < 100 ? stopFor(day + 1) : null
   const finale = !!completedStory && day === 100 && letter.sent
-  const end = day === 7 || day === 11
-  const shift = finaleStatus(p, day)
-  const chooseShift = end && !activeMission && readLetter && !shift.completed
   const guest = greeting(day, !!completedStory)
   const imprint = record ? firstMark(p, day, record) : null
   const next = activeMission
@@ -85,12 +90,8 @@ export function Journal({ day, returnTo }: { day: number; returnTo?: string }) {
       }
     : chooseShift
       ? {
-          route: finalePath(day),
-          title: shift.started
-            ? '接着办 · ' + (shift.stage + 1) + '/3'
-            : day === 7
-              ? '照看三桌客人'
-              : '替千代守柜台',
+          route: handoff.route,
+          title: handoff.underway ? '接着办 · ' + (handoff.stage + 1) + '/3' : handoff.title,
         }
       : readLetter
         ? { route: letterPath(day), title: day === 100 ? '去迎新' : '回一封信' }
@@ -103,11 +104,11 @@ export function Journal({ day, returnTo }: { day: number; returnTo?: string }) {
     .filter((t) => t.day === day)
     .sort((a, b) => b.at - a.at)
   const activeNote = p.drafts['note:' + day] || saved.find((t) => t.kind === '笔记')?.back
-  const mail = readOffice(p.drafts[officeKey(day)])
+  const mail = readOffice(readRecord(p, officeKey(day)))
   const progress = mail?.round
   const posted = Object.keys(mail?.ledger ?? {}).length
   const completedDays = completed(p)
-  const { count, pending, all } = useMemo(() => recalls(p), [p.drafts])
+  const { count, pending, all } = useMemo(() => recalls(p), [p.drafts, p.domains])
   const group = visitPlan(pending, all, day)
   const excerpt = lesson.listen[0]
   const terms = (highlights[day] ?? [0, 1, 2]).map((i) => lesson.words[i]).filter(Boolean)
@@ -122,7 +123,7 @@ export function Journal({ day, returnTo }: { day: number; returnTo?: string }) {
         .querySelector('.leaf-content .journal-progress')
         ?.scrollIntoView({ block: 'end', behavior: 'instant' })
   }, [returnTo, opened])
-  const bookmark = useMemo(() => currentWork(p, catalog.trials), [p.attempts, p.drafts])
+  const bookmark = useMemo(() => currentWork(p, catalog.trials), [p.attempts, p.drafts, p.domains])
   const [now, setNow] = useState(Date.now)
   useEffect(() => {
     if (!bookmark?.deadline) return
@@ -137,7 +138,7 @@ export function Journal({ day, returnTo }: { day: number; returnTo?: string }) {
       clearInterval(timer)
     }
   }, [bookmark?.deadline])
-  const guide = readGuide(p.drafts[guideKey])
+  const guide = readGuide(readRecord(p, guideKey))
   const picking = guide && !locate(guide)?.complete
   const title = journalHeading(day === 1 ? '今天，到博多！' : lesson.title)
 
@@ -209,16 +210,34 @@ export function Journal({ day, returnTo }: { day: number; returnTo?: string }) {
                     : beat)}
             </p>
           </div>
-          <div className="journal-action">
+          <div className="journal-action journal-routes">
             {next && (
               <button
-                className={cx('journal-start', !!nextMission && 'journal-onward')}
+                className={cx('journal-start', !!nextMission && !chooseShift && 'journal-onward')}
                 onClick={() => go(next.route)}
               >
                 {next.title}
                 <ArrowRight />
               </button>
             )}
+            {resumeShift && (
+              <button className="link journal-handoff" onClick={() => go(handoff.route)}>
+                继续本章交接单 · 已办 {handoff.stage}/3 <ChevronRight />
+              </button>
+            )}
+            {keepOnward ? (
+              <SeasonFork day={day}>
+                <button
+                  className="link journal-onward"
+                  onClick={() => go(nextMission ? adventurePath(nextMission) : 'keepsakes/100')}
+                >
+                  {nextMission ? '下一站 · ' + nextMission.task : '翻看整本手帐'}
+                  <ArrowRight />
+                </button>
+              </SeasonFork>
+            ) : nearEdition ? (
+              <EditionLink />
+            ) : null}
           </div>
           {bookmark ? (
             <button className="journal-recall journal-resume" onClick={() => go(bookmark.route)}>
@@ -264,6 +283,7 @@ export function Journal({ day, returnTo }: { day: number; returnTo?: string }) {
         <span>这一页的练习与笔记</span>
         <ChevronDown />
       </button>
+      {day >= 61 && !nearEdition && <EditionLink />}
       {opened && (
         <div id="extras" className="leaf-content">
           <section className="journal-intro leaf-side">

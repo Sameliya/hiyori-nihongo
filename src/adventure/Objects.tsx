@@ -88,6 +88,7 @@ type Props = {
   guide: string
   seed: number
   last?: string
+  allowRepeat: boolean
   ink: number[]
   disabled: boolean
   send: (action: Action) => void
@@ -607,6 +608,7 @@ function Handover({
   seed,
   disabled,
   last,
+  allowRepeat,
   send,
   grip,
   zone,
@@ -628,14 +630,14 @@ function Handover({
             <button
               key={i}
               lang={language(label)}
-              disabled={disabled || tried}
+              disabled={disabled || (tried && !allowRepeat)}
               className={cx('decision', tried && 'tried')}
               onClick={() => send(action)}
             >
               {grip(
                 piece(marks[day]?.pick?.[i] ?? Receiver),
                 (target) => (target === 'give' ? action : undefined),
-                !tried,
+                !tried || allowRepeat,
                 label,
               )}
               {label}
@@ -660,6 +662,7 @@ function Courtyard({
   guide,
   disabled,
   last,
+  allowRepeat,
   send,
   grip,
   zone,
@@ -672,7 +675,7 @@ function Courtyard({
       ? [(100 * (preview.x - bounds.x)) / bounds.width, (100 * (preview.y - bounds.y)) / bounds.height]
       : [14, 73]
   const aim: Drop = (target) => {
-    const i = items.findIndex((label, n) => target === 'light-' + n && label !== last)
+    const i = items.findIndex((label, n) => target === 'light-' + n && (allowRepeat || label !== last))
     if (i >= 0) return { type: 'answer', value: items[i] }
   }
   return (
@@ -698,7 +701,7 @@ function Courtyard({
             key={label}
             aria-label={label}
             {...zone('light-' + i)}
-            disabled={disabled || label === last}
+            disabled={disabled || (!allowRepeat && label === last)}
             className={cx('decision', label === last && 'tried')}
             style={{ left: positions[i][0] + '%', top: positions[i][1] + '%' }}
             onClick={() => send({ type: 'answer', value: label })}

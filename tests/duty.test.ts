@@ -1,3 +1,4 @@
+import { readRecord } from '../src/lib/domains'
 import assert from 'node:assert/strict'
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs'
 import { test } from 'node:test'
@@ -44,7 +45,7 @@ const write = (text: string) => ({ kind: 'submit', text }) as const
 
 // Read through the same serialized snapshot after every move, including reloads.
 function station(p: Profile, q = first) {
-  const raw = () => p.drafts[dutyKey(q.id)]
+  const raw = () => readRecord(p, dutyKey(q.id))
   const record = () => {
     const r = readDuty(raw(), q)
     assert.ok(r, q.id)
@@ -216,7 +217,11 @@ test('全部班次先听再读，满24小时才接回电，导出恢复后逐班
     result.scores,
     [0, 1, 2].map(() => ({ first: 17, right: 17 })),
   )
-  assert.deepEqual({ ...final, drafts: {} }, baseline)
+  assert.equal(Object.keys(final.domains!.duty!).length, shifts.length)
+  assert.deepEqual(final.drafts, {})
+  const { domains, ...rest } = final
+  assert.deepEqual(Object.keys(domains!).sort(), ['duty', 'version'])
+  assert.deepEqual(rest, baseline)
 })
 
 test('中断后恢复仍要听完，旧回调和过期的选择不能改变作答', async () => {
@@ -335,8 +340,9 @@ test('推荐先回到未读回执，再接隔日电话和未交班的便签，�
   const [a, b, c] = shifts
   const pick = (at: number) => progress(p, links, b.day, at).next?.v.id
   const ch = chapterFor(b.day)
-  for (const index of ch.task.answer) sendMove(p, ch, p.drafts[letterKey(ch)], { kind: 'pick', index })
-  sendMove(p, ch, p.drafts[letterKey(ch)], { kind: 'check' })
+  for (const index of ch.task.answer)
+    sendMove(p, ch, readRecord(p, letterKey(ch)), { kind: 'pick', index })
+  sendMove(p, ch, readRecord(p, letterKey(ch)), { kind: 'check' })
   assert.equal(pick(now), undefined)
   // Only chapter visitation matters for this recommendation. Supply an existing four-step receipt.
   const visit = { day: ch.end, title: '', task: '', steps: 4 as const }

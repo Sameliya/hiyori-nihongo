@@ -3,6 +3,14 @@ import { vertexVoices, vertexClocks } from './vertex-library.mjs'
 import { reservePaper, readAudio, verifyEdition } from './reserve.ts'
 import { reserves, fullPapers, recordingKeys } from '../src/lib/editions.ts'
 import { coaching } from '../content/repair/index.ts'
+import { society } from '../content/edition/society.ts'
+import { business } from '../content/edition/business.ts'
+import { science } from '../content/edition/science.ts'
+import { debate } from '../content/edition/debate.ts'
+import { society as sf } from '../content/features/society.ts'
+import { business as bf } from '../content/features/business.ts'
+import { science as tf } from '../content/features/science.ts'
+import { debate as df } from '../content/features/debate.ts'
 import { appIcons } from './app-icons.mjs'
 import { readFileSync, writeFileSync, readdirSync, statSync, mkdirSync } from 'node:fs'
 import { createHash } from 'node:crypto'
@@ -38,6 +46,7 @@ const shell = JSON.parse(table)
 const budget = Object.entries(shell).reduce((sum, [file, expected]) => {
   assert(
     appIcons.includes(file) ||
+      ['credits.txt', 'licenses/kanjivg/NOTICE.txt', 'licenses/kanjivg/strokes.json'].includes(file) ||
       /^(?:index\.html|hiyori\.svg|manifest\.webmanifest|assets\/[\w.-]+\.(?:js|css|woff2))$/.test(file),
     file,
   )
@@ -46,6 +55,13 @@ const budget = Object.entries(shell).reduce((sum, [file, expected]) => {
   return sum + b.length
 }, 0)
 assert(budget <= 3000000)
+for (const path of ['credits.txt', 'licenses/kanjivg/NOTICE.txt', 'licenses/kanjivg/strokes.json'])
+  assert(Object.hasOwn(shell, path))
+assert.deepEqual(delivery('licenses/kanjivg/strokes.json'), readFileSync('src/data/strokes.json'))
+assert.match(
+  delivery('licenses/kanjivg/NOTICE.txt').toString(),
+  /creativecommons.org\/licenses\/by-sa\/3\.0/,
+)
 const install = decode('manifest.webmanifest')
 for (const [i, path] of appIcons.entries()) {
   assert(Object.hasOwn(shell, path))
@@ -65,6 +81,37 @@ const meta = html.match(/content="\.\/(data\/catalog-[a-z0-9]+\.json)"/)[1]
 const app = decode(meta),
   lib = read('public/library.json')
 const lengths = Object.fromEntries(decode(app.all))
+const regional = chapters.slice(2)
+assert.equal(app.regional.length, regional.length)
+for (const chapter of regional) {
+  const file = app.regional.find((r) => r.day === chapter.end)
+  assert.deepEqual(decode(file.path), read('content/regional/' + chapter.id + '.json'))
+}
+const dispatches = [...society, ...science, ...business, ...debate]
+const features = [...sf, ...bf, ...tf, ...df]
+assert.equal(app.edition.length, 160)
+assert.equal(app.features.length, 10)
+assert.equal(app.edition.filter((e) => e.mode === 'listen').length, 40)
+for (const [entries, source] of [
+  [app.edition, dispatches],
+  [app.features, features],
+]) {
+  assert.equal(new Set(entries.map((e) => e.id)).size, entries.length)
+  for (const entry of entries) {
+    const row = source.find((s) => s.id === entry.id)
+    assert.deepEqual(row, decode(entry.path))
+    assert.equal(row.title, entry.title)
+    assert.equal(entry.desk, typeof row.id === 'string' ? row.id.split('-')[0] : row.desk)
+    if (typeof row.id === 'string') assert.equal(entry.recorded, false)
+    const bytes = delivery(entry.path).length
+    assert.equal(entry.download.bytes, bytes)
+    assert.deepEqual(decode(entry.download.path), [[entry.path, bytes]])
+    assert.equal(lengths[entry.path], bytes)
+    assert(lengths[entry.download.path])
+    assert(!JSON.stringify(entry).includes('passage'))
+    assert(!JSON.stringify(entry).includes('questions'))
+  }
+}
 const signed = files.filter((f) => /^(?:data|art|voice)\//.test(f))
 for (const file of signed) {
   const content = delivery(file)
@@ -324,6 +371,17 @@ for (const [ix, zone] of routes.entries()) {
   const stored = new Set(manifest.map(([path]) => path))
   const journey = decode(area.journey.path)
   const main = new Set(journey.map(([path]) => path))
+  for (const item of app.regional.filter((c) => c.day >= zone.start && c.day <= zone.end)) {
+    assert(main.has(item.path) && stored.has(item.path))
+    const mission = decode(item.path)
+    for (const round of mission.rounds)
+      for (const key of round.clips) {
+        assert(
+          main.has(pathFor(key)) && main.has(app.voice.paths[bucket(key)]),
+          'Missing offline chapter clip ' + mission.id,
+        )
+      }
+  }
   assert.equal(main.size, journey.length)
   assert.equal(stored.size, manifest.length)
   assert(stored.has(area.journey.path))
@@ -526,6 +584,12 @@ const summary = {
   releaseBytes: files.reduce((n, f) => n + size(f), 0),
   releaseFiles: files.length,
   verifiedResourceFingerprints: signed.length,
+  journeys: {
+    regional: app.regional.length,
+    rounds: app.regional.length * 3,
+    dispatches: app.edition.length,
+    readingPairs: app.features.length,
+  },
   shellBytes: budget,
   shell: Object.keys(shell).map((path) => ({ path, bytes: size(path) })),
   catalogBytes: size(meta),

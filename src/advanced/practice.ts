@@ -1,4 +1,5 @@
 import { shuffle } from '../lib/exam'
+import { supplementRow, saveSupplement } from '../records/answers'
 import { wordId } from '../lib/course'
 import { type Profile, type Cue } from '../lib/profile'
 import { bundles, type StudyWord } from './vocabulary'
@@ -37,16 +38,18 @@ export function kana(value: string) {
     .replace(/[ァ-ヶ]/gu, (c) => String.fromCharCode(c.charCodeAt(0) - 96))
 }
 export function progress(p: Profile, q: ReturnType<typeof problem>) {
-  const first = p.drafts[q.key]
+  const row = supplementRow(p, q.key)
+  const first = row?.first
   const correct = first === q.answer
-  const repaired = !correct && !!first && p.drafts[q.key + ':fixed'] === q.answer
+  const repaired = !correct && !!first && row?.fixed === q.answer
   return { first, correct, repaired, solved: correct || repaired }
 }
 export function record(p: Profile, q: ReturnType<typeof problem>, response: string) {
   if (!response.trim() || response.length > 64) return
   const saved = progress(p, q)
-  if (!saved.first) p.drafts[q.key] = response
-  else if (!saved.solved && response === q.answer) p.drafts[q.key + ':fixed'] = q.answer
+  if (!saved.first) saveSupplement(p, q.key, { first: response })
+  else if (!saved.solved && response === q.answer)
+    saveSupplement(p, q.key, { first: saved.first, fixed: q.answer })
 }
 export const practiceWords = bundles.flatMap(({ day, terms }) =>
   terms.map((w) => ({

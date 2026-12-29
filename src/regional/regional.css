@@ -1,0 +1,582 @@
+/* The interaction surfaces borrow the journal palette. No global overrides. */
+.regional {
+  max-width: 540px;
+  margin-inline: auto;
+  overflow-wrap: anywhere;
+  line-height: 1.65;
+}
+.regional button,
+.regional summary {
+  min-height: 44px;
+}
+.regional
+  :is(
+    .region-nav,
+    .region-nav button,
+    .region-heading,
+    .region-steps,
+    .region-speech,
+    .region-source,
+    .region-note small,
+    .region-work header,
+    .region-work header button,
+    .region-options button,
+    .region-stubs header
+  ) {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+.regional :is(.region-heading, .region-work header, .region-stubs header, .region-nav) {
+  justify-content: space-between;
+}
+.regional
+  :is(
+    .region-tip,
+    .region-nav,
+    .region-stubs p,
+    .region-previous,
+    .region-choice,
+    .region-memory,
+    .region-script small
+  ) {
+  font-size: 14px;
+  color: var(--ink-2);
+}
+.regional .region-page {
+  background: var(--surface);
+  border: 1px solid var(--hairline);
+  border-radius: var(--r-lg);
+  padding: clamp(11px, 3.5vw, 19px);
+}
+.regional .region-heading h1 {
+  font-size: clamp(20px, 5.6vw, 25px);
+  outline: none;
+}
+.regional .region-steps {
+  gap: 3px;
+}
+.regional .region-steps i {
+  display: grid;
+  place-items: center;
+  border: 1px solid var(--hairline-strong);
+  border-radius: 50%;
+  font: 500 13px/1 var(--ui);
+  width: 22px;
+  height: 22px;
+}
+.regional .region-steps .done {
+  color: var(--surface);
+  background: var(--ok);
+}
+.regional .region-steps .now {
+  color: var(--accent);
+  border-color: currentColor;
+}
+.regional .region-steps svg {
+  width: 14px;
+  height: 14px;
+}
+.regional .region-photo {
+  display: block;
+  width: 100%;
+  height: auto;
+  max-height: clamp(104px, 34vw, 171px);
+  object-fit: cover;
+  border-radius: var(--r-sm);
+  margin: 12px auto;
+}
+.regional .region-lead,
+.regional .region-speech,
+.regional .region-memory {
+  margin-block: 10px;
+}
+.regional .region-lead {
+  color: var(--ink-2);
+}
+.regional .region-source button {
+  flex: 1;
+  font-size: 15px;
+  padding-inline: 7px;
+}
+.regional .region-activity {
+  scroll-margin-top: calc(73px + env(safe-area-inset-top));
+}
+.regional
+  :is(.region-note, .region-script, .region-warning, .region-fact, .region-memory, .region-previous) {
+  background: var(--surface-2);
+  border-radius: var(--r-sm);
+  padding: 10px 12px;
+  margin-block: 10px;
+}
+.regional .region-note small {
+  gap: 5px;
+  color: var(--ink-2);
+}
+.regional .region-note svg {
+  width: 14px;
+  height: 14px;
+}
+.regional .region-warning {
+  color: var(--warn);
+  background: var(--warn-soft);
+}
+.regional .region-fact,
+.regional .region-memory {
+  color: var(--ok);
+  background: var(--ok-soft);
+}
+.regional .region-tip {
+  margin: 7px 0 9px;
+}
+.regional .region-note p,
+.regional .region-script p {
+  font-size: 16px;
+  line-height: 1.7;
+}
+.regional .region-script p + p {
+  margin-top: 6px;
+}
+.regional .region-script .link {
+  padding: 3px 0 0;
+}
+.regional .region-work {
+  margin-top: 8px;
+}
+.regional .region-work header button {
+  gap: 5px;
+  color: var(--ink-2);
+  font-size: 14px;
+}
+.regional .region-work .region-tip {
+  margin-top: 0;
+}
+.regional .region-surface {
+  position: relative;
+  isolation: isolate;
+  min-width: 0;
+}
+.regional .region-surface button {
+  touch-action: none;
+  -webkit-touch-callout: none;
+  user-select: none;
+  cursor: grab;
+}
+.regional .region-surface button:active {
+  transform: none;
+}
+.regional .region-surface :focus-visible {
+  outline-offset: -3px;
+}
+.regional .region-choice {
+  font-variant-numeric: tabular-nums;
+  color: var(--ok);
+  margin-block: 8px;
+}
+.regional .region-submit,
+.regional .region-proof,
+.regional .region-next,
+.regional .region-again {
+  width: 100%;
+  margin-top: 10px;
+  justify-content: center;
+}
+.regional .region-submit:disabled,
+.regional .region-proof:disabled {
+  background: var(--surface-2);
+  color: var(--ink-3);
+  opacity: 1;
+}
+.regional :is(.region-walk, .region-frame) .region-surface {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-rows: repeat(3, 1fr);
+  border-radius: var(--r-md);
+  min-height: clamp(222px, 65vw, 290px);
+  background: var(--surface-2);
+}
+.regional .region-lines {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  z-index: -1;
+  fill: none;
+  stroke: var(--hairline-strong);
+  stroke-width: 2;
+}
+.regional .region-lines polyline {
+  stroke: var(--accent);
+  stroke-width: 4;
+  stroke-linejoin: round;
+}
+.regional .region-lines path {
+  stroke-dasharray: 3 6;
+}
+.regional .region-plot {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  font-size: 14px;
+  padding-inline: 2px;
+  gap: 4px;
+}
+.regional .region-plot i {
+  margin-top: calc(17px - 11px);
+  display: grid;
+  place-items: center;
+  width: 23px;
+  height: 23px;
+  background: var(--surface);
+  border: 2px solid var(--ink-3);
+  border-radius: 50%;
+  font: 500 12px/1 var(--ui);
+}
+.regional .region-plot.visited i {
+  background: var(--accent);
+  color: white;
+  border-color: var(--accent);
+}
+.regional .region-plot.current i {
+  box-shadow:
+    0 0 0 3px var(--surface),
+    0 0 0 4px var(--accent);
+}
+.regional .region-plot span {
+  background: var(--surface-2);
+  line-height: 1.35;
+  padding: 1px 4px;
+}
+.regional .region-frame .region-surface {
+  background: var(--surface-3);
+  overflow: hidden;
+}
+.regional .region-frame .region-photo {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  max-height: none;
+  z-index: -2;
+}
+.regional .region-pane {
+  display: grid;
+  place-items: center;
+  text-align: center;
+  padding: 8px 4px;
+  font-size: 14px;
+  line-height: 1.35;
+  border: 1px solid var(--surface);
+  background: color-mix(in srgb, var(--surface-2) 84%, transparent);
+}
+.regional .region-pane.in {
+  color: var(--ink);
+  background: color-mix(in srgb, var(--surface) 64%, transparent);
+}
+.regional .region-viewfinder {
+  position: absolute;
+  width: 66.6667%;
+  height: 66.6667%;
+  border: 3px solid var(--accent);
+  box-shadow:
+    0 0 0 1px white,
+    inset 0 0 0 1px white;
+  pointer-events: none;
+}
+.regional .region-move {
+  position: absolute;
+  width: 50%;
+  height: 50%;
+}
+.regional .region-move[data-corner='0'] {
+  top: 0;
+  left: 0;
+}
+.regional .region-move[data-corner='1'] {
+  top: 0;
+  right: 0;
+}
+.regional .region-move[data-corner='3'] {
+  bottom: 0;
+  left: 0;
+}
+.regional .region-move[data-corner='4'] {
+  bottom: 0;
+  right: 0;
+}
+.regional .region-move svg {
+  position: absolute;
+  width: 14px;
+  height: 14px;
+  top: 6px;
+  left: 6px;
+  color: var(--ink-2);
+}
+.regional .region-move[aria-pressed='true'] svg {
+  color: var(--accent);
+}
+.regional .region-move:is([data-corner='1'], [data-corner='4']) svg {
+  left: auto;
+  right: 6px;
+}
+.regional .region-move:is([data-corner='3'], [data-corner='4']) svg {
+  top: auto;
+  bottom: 6px;
+}
+.regional .region-strip {
+  display: grid;
+  grid-template-columns: 44px 18px minmax(0, 1fr) 44px;
+  gap: 4px;
+  align-items: center;
+  border-bottom: 1px dashed var(--hairline-strong);
+  color: var(--ink-3);
+  background: var(--surface-2);
+}
+.regional .region-strip.kept {
+  color: var(--ink);
+  background: var(--ok-soft);
+}
+.regional .region-strip > span {
+  font-size: 15px;
+  line-height: 1.5;
+  padding-block: 6px;
+}
+.regional .region-strip button {
+  display: grid;
+  place-items: center;
+  align-self: stretch;
+  color: var(--ink-2);
+  border-inline: 1px solid var(--hairline);
+}
+.regional .region-strip button[aria-pressed='true'] {
+  color: var(--surface);
+  background: var(--ok);
+}
+.regional .region-beads .region-surface {
+  display: flex;
+  padding: 7px;
+  background: var(--surface-2);
+  border: 1px solid var(--hairline-strong);
+  border-radius: var(--r-md);
+  gap: 3px;
+}
+.regional .region-wire {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  text-align: center;
+  align-items: stretch;
+}
+.regional .region-wire b {
+  display: grid;
+  place-items: center;
+  font-size: 14px;
+  line-height: 1.32;
+  padding-inline: 2px;
+  min-height: 39px;
+  flex: 1;
+}
+.regional .region-wire output {
+  color: var(--accent);
+  font: 600 20px/1.5 var(--ui);
+  font-variant-numeric: tabular-nums;
+}
+.regional .region-bead {
+  position: relative;
+  display: grid;
+  place-items: center;
+  height: 44px;
+  margin: 0;
+}
+.regional .region-bead::before {
+  content: '';
+  position: absolute;
+  inset: 0 auto;
+  width: 4px;
+  height: 100%;
+  background: var(--ink-3);
+  z-index: -1;
+}
+.regional .region-bead i {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: min(75%, 70px);
+  height: 24px;
+  background: var(--surface);
+  border: 1px solid var(--hairline-strong);
+  border-radius: 30% / 50%;
+  transform: translateY(6px);
+  box-shadow: 0 2px var(--hairline-strong);
+  font: 500 13px/1 var(--ui);
+}
+.regional .region-bead.upper {
+  border-bottom: 4px solid var(--ink-2);
+}
+.regional .region-bead.upper i {
+  transform: translateY(-6px);
+}
+.regional .region-bead[aria-pressed='true'] i {
+  background: var(--ok);
+  color: white;
+  transform: translateY(-6px);
+}
+.regional .region-bead.upper[aria-pressed='true'] i {
+  background: var(--accent);
+  transform: translateY(6px);
+}
+.regional .region-wire .region-zero {
+  touch-action: manipulation;
+  margin-top: 6px;
+  font-size: 14px;
+  color: var(--ink-2);
+}
+.regional .region-zero[aria-pressed='true'] {
+  color: var(--accent);
+  font-weight: 600;
+}
+.regional .region-audit h2 {
+  margin-top: 12px;
+  font-size: 17px;
+}
+.regional .region-options {
+  display: grid;
+  gap: 7px;
+}
+.regional .region-options button {
+  padding: 9px;
+  text-align: left;
+  border: 1px solid var(--hairline-strong);
+  border-radius: var(--r-sm);
+}
+.regional .region-options button[aria-pressed='true'] {
+  border-color: var(--ok);
+  background: var(--ok-soft);
+}
+.regional .region-options button > small,
+.regional .region-options button > svg {
+  flex-shrink: 0;
+  color: var(--ink-2);
+}
+.regional .region-options button svg {
+  margin-left: auto;
+}
+.regional .region-options [lang='ja'] {
+  line-height: 1.6;
+}
+.regional .region-stubs {
+  border-block: 1px solid var(--hairline-strong);
+  margin-block: 12px;
+}
+.regional .region-stubs article {
+  padding-block: 10px;
+}
+.regional .region-stubs article + article {
+  border-top: 1px dashed var(--hairline-strong);
+}
+.regional .region-stubs header {
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.regional .region-stubs header span {
+  color: var(--ok);
+  font-size: 13px;
+}
+.regional .region-stubs summary {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--accent);
+  cursor: pointer;
+  font-size: 14px;
+}
+.regional .region-stubs summary::before {
+  content: '＋';
+}
+.regional .region-stubs details[open] summary::before {
+  content: '−';
+}
+.regional .region-stubs [lang='ja'] {
+  font-size: 16px;
+  color: var(--ink);
+}
+.regional .region-stubs p {
+  margin-top: 5px;
+}
+.regional .region-stamp {
+  color: var(--accent);
+  margin-block: 10px;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .regional .region-bead i {
+    transition:
+      transform 0.17s var(--ease),
+      background-color 0.17s var(--ease);
+  }
+  .regional .region-viewfinder {
+    transition:
+      top 0.14s var(--ease),
+      left 0.14s var(--ease);
+  }
+}
+@media (max-width: 359px) {
+  .regional .region-page {
+    padding-inline: 10px;
+  }
+  .regional .region-speech p {
+    font-size: 14px;
+  }
+  .regional .region-nav {
+    font-size: 13px;
+  }
+  .regional .region-strip {
+    grid-template-columns: 44px 14px minmax(0, 1fr) 44px;
+    gap: 3px;
+  }
+}
+
+/* Shared chapter exits. Keep the original journey action and the second
+   season within a single mobile-width group, including longer station names. */
+.season-fork {
+  display: grid;
+  gap: 8px;
+  margin: 10px 0 4px;
+  width: 100%;
+  min-width: 0;
+}
+.season-fork > small {
+  color: var(--ink-2);
+  line-height: 1.55;
+  font-size: 14px;
+  text-wrap: pretty;
+}
+.season-actions {
+  display: grid;
+  gap: 8px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.season-actions > button,
+.letter-page .season-actions > .link {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 48px;
+  min-width: 0;
+  padding: 8px;
+  margin: 0;
+  text-align: center;
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+  font: 500 14px/1.4 var(--ui);
+}
+.season-actions > button svg {
+  display: none;
+}
+.season-actions .season-edition {
+  color: var(--accent);
+  background: var(--accent-soft);
+  border-color: transparent;
+}

@@ -1,5 +1,6 @@
 import type { Page, Locator } from '@playwright/test'
 import { expect, test } from '../observe'
+import { fileSlip } from '../encounter-helper'
 import type { Session } from '../../src/adventure/session'
 
 test.use({
@@ -14,9 +15,9 @@ const source = (page: Page, id: string) => page.locator('[data-hand-source="' + 
 const zone = (page: Page, id: string) => page.locator('[data-hand-zone="' + id + '"]')
 const draft = (page: Page) =>
   page.evaluate(() => {
-    const day = location.hash.split('/').pop()
-    const d = JSON.parse(localStorage.getItem('hiyori.v1')!).drafts['adventure:v1:' + day]
-    return (JSON.parse(d) as Session).current
+    const day = location.hash.split('/').pop()!
+    const d = JSON.parse(localStorage.getItem('hiyori.v1')!).domains.adventure[day]
+    return (d as Session).current
   })
 async function start(page: Page, day: number) {
   await page.goto('/#adventure/' + day)
@@ -99,6 +100,48 @@ test('首站只显示车票名字，经过空座不提交，松手才交票', as
   } else await correct.press('Enter')
   await expect(page.locator('.scene-outcome .feedback.good')).toBeVisible()
   expect(await draft(page)).toMatchObject({ solved: true, misses: 0 })
+})
+
+test('首站先提醒，快速连点不算两次，取消重交后可重选，确认原样重交才找原句', async ({
+  page,
+  browserName,
+}) => {
+  await start(page, 1)
+  const tanaka = (await page.locator('.scene-script p').first().innerText()).includes('リンさん')
+  const teacher = (await page.locator('.scene-step h2').innerText()).includes('田中')
+  const good = tanaka === teacher ? '靠窗' : '靠走道'
+  const bad = tanaka === teacher ? '靠走道' : '靠窗'
+  const right = button(page, '交给' + good + '的旅客')
+  const wrong = button(page, '交给' + bad + '的旅客')
+  const desk = page.locator('.encounter-proof')
+  const confirm = page.getByRole('dialog', { name: '还按刚才那样交吗？' })
+  await wrong.click({ clickCount: 2, delay: 8 })
+  await expect.poll(async () => (await draft(page)).misses).toBe(1)
+  await expect(desk).toHaveCount(0)
+  await page.reload()
+  await expect(page.locator('.scene-outcome .warn')).toContainText('小晴')
+  await expect(page.locator('.scene-outcome .warn')).not.toContainText(/靠窗|靠走道|です|さん/)
+  await expect(right).toBeEnabled()
+  await expect(wrong).toBeEnabled()
+  await wrong.tap()
+  await expect(confirm).toBeVisible()
+  await confirm.getByRole('button', { name: '我再改改' }).tap()
+  await expect(confirm).toHaveCount(0)
+  await expect(desk).toHaveCount(0)
+  expect(await draft(page)).toMatchObject({ first: bad, last: bad, misses: 1 })
+  if (browserName === 'chromium') await drag(page, source(page, 'ticket'), wrong)
+  else await wrong.press('Enter')
+  await confirm.getByRole('button', { name: '按原样再交' }).tap()
+  await expect(desk).toBeVisible()
+  await expect(right).toBeDisabled()
+  await page.reload()
+  await expect(desk).toBeVisible()
+  await fileSlip(page, teacher ? '田中です。' : '私はリンです。')
+  await expect(wrong).toBeDisabled()
+  await expect(right).toBeEnabled()
+  await right.tap()
+  await expect(page.locator('.scene-outcome .feedback.good')).toBeVisible()
+  expect(await draft(page)).toMatchObject({ solved: true, misses: 2, first: bad, last: good })
 })
 
 test('直接从伞架交伞，手势取消和滑过另一把伞都不交付', async ({ page, browserName }) => {

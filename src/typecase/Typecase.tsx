@@ -1,3 +1,4 @@
+import { readRecord } from '../lib/domains'
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import {
   ArrowLeft,
@@ -113,7 +114,7 @@ export function Typecase({ source, index }: { source?: number; index?: number })
       window.removeEventListener('online', update)
     }
   }, [])
-  const progress = useMemo(() => inventory(p, catalog.cabinets, now), [p.drafts, now])
+  const progress = useMemo(() => inventory(p, catalog.cabinets, now), [p.drafts, p.domains, now])
   const set = progress.boxes[day - 1].trays
   const tray = index !== undefined && Number.isInteger(index) ? desk.trays[index] : undefined
   const result = findType(catalog.cabinets, search)
@@ -267,7 +268,7 @@ function Workbench({ tray, now, next }: { tray: Tray; now: number; next?: number
   const [busy, wait] = useState(false)
   const [problem, warn] = useState('')
   const { day, index } = tray
-  const raw = p.drafts[drawerKey(day, index)]
+  const raw = readRecord(p, drawerKey(day, index))
   const s = loadCase(raw, tray)
   const stage = s && phase(s, now)
   const blocked = busy || locked

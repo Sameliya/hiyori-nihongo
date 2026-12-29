@@ -1,3 +1,4 @@
+import { readRecord } from '../../src/lib/domains'
 import { readFileSync } from 'node:fs'
 import { expect, test } from '../observe'
 import { listenForMP3 } from '../media'
@@ -13,7 +14,7 @@ const option = (page: Page, text: string) =>
   page.locator('.duty-actions button').filter({ has: page.getByText(text, { exact: true }) })
 const read = async (page: Page, q: Assignment) => {
   const s = await page.evaluate(() => JSON.parse(localStorage.getItem('hiyori.v1') || '{}') as Profile)
-  return readDuty(s.drafts?.[dutyKey(q.id)], q)
+  return readDuty(readRecord(s, dutyKey(q.id)), q)
 }
 async function start(page: Page, q: Assignment) {
   await page.goto('/#duty/' + q.id)

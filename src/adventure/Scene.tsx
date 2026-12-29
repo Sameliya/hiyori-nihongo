@@ -1,7 +1,8 @@
 import { Umbrella, UserRound } from 'lucide-react'
 import { cx } from '../lib/app'
 import { type Course } from '../lib/course'
-import { selectedParts, type Session, type Task } from './session'
+import { canResubmit, selectedParts, type Session, type Task } from './session'
+import { useResubmit } from '../encounter/resubmit'
 import { orderTicket, umbrellaScene } from './scenes'
 import { KitchenHandoff, TicketHandoff, UmbrellaHandoff } from './HandoffBoard'
 import { Theater } from './Theater'
@@ -11,7 +12,7 @@ export type SceneProps = {
   session: Session
   task: Task
   disabled: boolean
-  submit: (value: string) => void
+  submit: (value: string, repeat?: boolean) => void
   edit: (field: number, value: string) => void
 }
 
@@ -58,7 +59,11 @@ function FillSlip({ disabled, submit, session, task, edit, course }: SceneProps)
       ))}
       <button
         className="btn primary"
-        disabled={disabled || !parts.every(Boolean) || result === session.current.last}
+        disabled={
+          disabled ||
+          !parts.every(Boolean) ||
+          (!canResubmit(course.day, session) && result === session.current.last)
+        }
         onClick={() => submit(result)}
       >
         {course.day === 1 ? '替林报身份' : food ? '向老板点餐' : '提交订票单'}
@@ -68,6 +73,18 @@ function FillSlip({ disabled, submit, session, task, edit, course }: SceneProps)
 }
 
 export function Scene(props: SceneProps) {
+  const gate = useResubmit(props.course.day, props.session)
+  return (
+    <>
+      <LiveScene
+        {...props}
+        submit={(value) => gate.submit(value, (repeat) => props.submit(value, repeat))}
+      />
+      {gate.dialog}
+    </>
+  )
+}
+function LiveScene(props: SceneProps) {
   const { course, session, task } = props
   const step = session.history.length
   const { owner, carrier, speaker } = umbrellaScene(session)
@@ -146,7 +163,10 @@ function Decisions({
           key={value}
           lang={/[ぁ-ヺ]/.test(value) || value === '最前列' || value === '最後列' ? 'ja' : undefined}
           className={cx('decision', session.current.last === value && 'tried')}
-          disabled={disabled}
+          disabled={
+            disabled ||
+            (course.day <= 11 && session.current.last === value && !canResubmit(course.day, session))
+          }
           onClick={() => submit(value)}
         >
           {marks?.has(value) && (

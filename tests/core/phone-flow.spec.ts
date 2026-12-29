@@ -70,3 +70,18 @@ test('短屏 · 课号与实际寄信地分开，直接进入第三十六站', a
   await page.locator('.postal-here').tap()
   await expect(page).toHaveURL(/#adventure\/36$/)
 })
+
+test('刷新启动中收到地图链接时，地址和实际页面一致', async ({ page }) => {
+  await page.goto('/#journal')
+  await expect(page.locator('.status-dot.ready')).toBeVisible()
+  for (const day of [1, 36, 85, 7, 11, 60, 61, 100]) {
+    await page.goto('/#journal')
+    await page.locator('.journal-photo').first().waitFor()
+    // Deliberately follow the deep link before waiting for React's passive effects.
+    await page.reload()
+    await page.goto('/#map/' + day)
+    await expect(page.locator('.main-wrap')).toHaveAttribute('data-page', 'map')
+    await expect(page.locator('.downloads.compact button').first()).toBeVisible()
+    await expect(page).toHaveURL(new RegExp('#map/' + day + '$'))
+  }
+})

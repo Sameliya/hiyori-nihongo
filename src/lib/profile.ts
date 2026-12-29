@@ -1,4 +1,13 @@
+import { domainSchema, eventSchema } from './domains'
+import { quizItem, repairAnswer, selection } from '../records/answers'
 import { finaleSchema } from '../finale/schema'
+import { soundSchema } from '../sound/schema'
+import { bondsSchema } from '../bonds/schema'
+import { regionalSchema } from '../regional/schema'
+import { knowledgeSchema } from '../knowledge/schema'
+import { featuresSchema } from '../edition/feature-schema'
+import { editionSchema } from '../edition/schema'
+import { scheduledCard, onePerTopic } from '../knowledge/schedule'
 import { encounterSchema } from '../encounter/schema'
 import { transferSchema } from '../pilot/schema'
 import { todaySchema } from '../today/schema'
@@ -68,6 +77,7 @@ const event = z.strictObject({
   skill,
   xp: integer,
   good: z.boolean(),
+  correction: z.literal(true).optional(),
   seconds: num,
   kind: z.enum(['练习', '温习', '过关', '考试', '假名']),
 })
@@ -130,6 +140,13 @@ const result = z.strictObject({
 })
 export const stepNames = ['新知', '听力', '口语', '精读', '写作', '小测'] as const
 export const profileSchema = z.strictObject({
+  sound: soundSchema.optional(),
+  domains: domainSchema.optional(),
+  regional: regionalSchema.optional(),
+  bonds: bondsSchema.optional(),
+  knowledge: knowledgeSchema.optional(),
+  edition: editionSchema.optional(),
+  features: featuresSchema.optional(),
   finale: finaleSchema.optional(),
   encounters: encounterSchema.optional(),
   transfer: transferSchema.optional(),
@@ -162,6 +179,7 @@ export const profileSchema = z.strictObject({
   conversations: dictionary(
     z.array(z.strictObject({ role: z.enum(['user', 'assistant']), content: text })).max(40),
   ),
+  changes: eventSchema.optional(),
 })
 export type Settings = z.infer<typeof profileFields>
 export type Profile = z.infer<typeof profileSchema>
@@ -247,12 +265,23 @@ export function logEvent(
   kind: Entry['kind'] = '练习',
   seconds = 0,
   at = Date.now(),
+  attempt: 'first' | 'retry' = 'first',
 ) {
   const amount = good && !Object.hasOwn(s.awards, key) ? xp : 0
   if (amount) s.awards[key] = amount
   const last = s.log.at(-1)
   if (last?.id === key && last.good === good && at - last.at < 550) return
-  s.log.push({ id: key, skill, good, xp: amount, day, kind, seconds: Math.max(0, seconds), at })
+  s.log.push({
+    id: key,
+    skill,
+    good,
+    xp: amount,
+    day,
+    kind,
+    seconds: Math.max(0, seconds),
+    at,
+    ...(attempt === 'retry' ? { correction: true as const } : {}),
+  })
 }
 const engine = fsrs({ enable_fuzz: false, request_retention: 0.9 })
 function serialize(c: Card): Flash['memory'] {
@@ -269,18 +298,21 @@ export function nextCard(card: Flash, rating: Grade, at = Date.now()) {
 }
 export function reviewCard(s: Profile, key: string, rating: Grade, seconds: number, at = Date.now()) {
   const c = s.cards[key]
-  c.memory = nextCard(c, rating, at)
+  c.memory = nextCard(scheduledCard(s, c), rating, at)
   logEvent(s, 'review:' + key + ':' + dateKey(at), c.skill, rating > 1, 3, c.day, '温习', seconds, at)
 }
 export const due = (s: Profile, at = Date.now()) =>
-  Object.values(s.cards)
-    .filter((c) => Date.parse(c.memory.due) <= at)
-    .sort(
-      (a, b) =>
-        Number(b.kind === '错题') - Number(a.kind === '错题') ||
-        Number(a.memory.state === 0) - Number(b.memory.state === 0) ||
-        a.memory.due.localeCompare(b.memory.due),
-    )
+  onePerTopic(
+    Object.values(s.cards)
+      .map((c) => scheduledCard(s, c))
+      .filter((c) => Date.parse(c.memory.due) <= at)
+      .sort(
+        (a, b) =>
+          Number(b.kind === '错题') - Number(a.kind === '错题') ||
+          Number(a.memory.state === 0) - Number(b.memory.state === 0) ||
+          a.memory.due.localeCompare(b.memory.due),
+      ),
+  )
 export function wordCue(w: Word, origin: number): Cue {
   return {
     id: 'word:' + wordId(w),
@@ -372,13 +404,13 @@ export function fix(s: Profile, key: string, at = Date.now()) {
 // A correction can finish an attempted quiz. Preserve old read:DAY entries
 // and previously completed steps, without granting an independent reading task.
 export function reconcileQuestion(s: Profile, d: Course, index: number, correct: boolean) {
-  const key = 'quiz:' + d.day + ':'
   if (!correct) return
   fix(s, d.quiz[index].id)
-  if (s.drafts[key + index] != null) {
-    s.drafts[key + index] = '0'
-    if (d.quiz.every((_, i) => s.drafts[key + i] === '0')) finishStep(s, d, '小测')
-  }
+  if (
+    repairAnswer(s, quizItem(d.day, index)) &&
+    d.quiz.every((_, i) => selection(s, quizItem(d.day, i)) === 0)
+  )
+    finishStep(s, d, '小测')
 }
 export function errors(s: Profile) {
   return Object.values(s.mistakes)
@@ -407,7 +439,7 @@ export function diagnostics(s: Profile) {
       const key = questionKey(e.id)
       // A retry can be the only surviving evidence of a prior attempt. Never
       // turn it (or a later repeat) into a guessed first result.
-      if (e.id.startsWith('retry:') || seen.has(key)) repeated++
+      if (e.correction || e.id.startsWith('retry:') || seen.has(key)) repeated++
       else first.push(e)
       seen.add(key)
     }

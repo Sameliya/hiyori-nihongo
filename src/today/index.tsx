@@ -1,3 +1,4 @@
+import { readRecord } from '../lib/domains'
 import { useEffect, useMemo, useState } from 'react'
 import {
   ArrowLeft,
@@ -23,6 +24,8 @@ import { transferPlan } from '../pilot/transfer'
 import { beginToday, resumeToday, todayPlan, type TodayPlan, type TodayRow } from './plan'
 import type { Ticket } from './schema'
 import { Work, useLocalRows } from './Work'
+import { KnowledgePage } from '../knowledge'
+import { KnowledgeReceipt, type ReviewResult } from '../knowledge/Drill'
 import './today.css'
 
 export { todayPlan } from './plan'
@@ -35,6 +38,7 @@ const clock = new Intl.DateTimeFormat('zh-CN', {
   hourCycle: 'h23',
 })
 const icons = {
+  knowledge: Stamp,
   cards: Inbox,
   duty: Phone,
   press: Newspaper,
@@ -44,6 +48,8 @@ const icons = {
 }
 function label(task: Ticket) {
   switch (task.kind) {
+    case 'knowledge':
+      return task.more ? '回想 ' + (task.more.length + 1) + ' 个知识点' : '回想一个知识点'
     case 'cards':
       return '翻看 ' + task.cards.length + ' 张卡'
     case 'duty':
@@ -67,6 +73,8 @@ function label(task: Ticket) {
 }
 function hint(task: Ticket) {
   switch (task.kind) {
+    case 'knowledge':
+      return '再试一次学过的题'
     case 'cards':
       return '先回想，再翻面'
     case 'duty':
@@ -86,7 +94,7 @@ function useToday() {
   const { p } = useApp()
   const [now, tick] = useState(Date.now)
   const plan = useMemo(() => todayPlan(p, now), [p, now])
-  const letters = useMemo(() => transferPlan(p, now), [p.drafts, p.transfer, now])
+  const letters = useMemo(() => transferPlan(p, now), [p.drafts, p.domains, p.transfer, now])
   const paused = plan.tasks.some((row) => row.status === 'waiting')
   useEffect(() => {
     const refresh = () => tick(Date.now())
@@ -192,7 +200,11 @@ function Row({ row, playable, open }: { row: TodayRow; playable: boolean; open?:
   )
 }
 
-export function TodayPage() {
+export function TodayPage({ knowledgeId }: { knowledgeId?: string } = {}) {
+  return knowledgeId ? <KnowledgePage key={knowledgeId} id={knowledgeId} /> : <TodayQueue />
+}
+function TodayQueue() {
+  const [receipt, report] = useState<ReviewResult>()
   const { p, go, locked, confirm, assessment } = useApp()
   const plan = useToday()
   const { tasks, next, started, complete } = plan
@@ -211,10 +223,14 @@ export function TodayPage() {
   const current = tasks.find((r) => r.task.kind === held && r.status === 'ready')
   const visible =
     current && (checking || available.includes(current)) ? current : checking ? undefined : chosen
-  const active = started && !menu && !assessment ? visible : undefined
+  const active = started && !menu && !assessment && !receipt ? visible : undefined
   const journal = 'journal/' + journalDay(p)
   const first =
-    !plan.nextAt && !tasks.length && p.day === 1 && !p.steps[1]?.length && !p.drafts['adventure:v1:1']
+    !plan.nextAt &&
+    !tasks.length &&
+    p.day === 1 &&
+    !p.steps[1]?.length &&
+    !readRecord(p, 'adventure:v1:1')
   const canStart = !started && !!next && !!chosen
   useEffect(() => {
     hold(active?.task.kind)
@@ -270,6 +286,8 @@ export function TodayPage() {
             继续作答 <ArrowRight />
           </button>
         </main>
+      ) : receipt ? (
+        <KnowledgeReceipt result={receipt} onContinue={() => report(undefined)} />
       ) : active ? (
         <>
           <div className="today-ribbon">
@@ -278,7 +296,7 @@ export function TodayPage() {
               已收好 {plan.done} / {tasks.length} 件
             </span>
           </div>
-          <Work key={plan.date + '-' + active.task.kind} row={active} />
+          <Work key={plan.date + '-' + active.task.kind} row={active} onResult={report} />
         </>
       ) : (
         <main className="today-paper stack">

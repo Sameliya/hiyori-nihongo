@@ -1,4 +1,6 @@
-import { z } from 'zod'
+import { writeRecord, readRecord } from '../lib/domains'
+import { choice, repair, type Repair } from '../records/repair'
+export type { Repair } from '../records/repair'
 import type { Profile } from '../lib/profile'
 import {
   type Document,
@@ -8,48 +10,11 @@ import {
   readTrial,
   totalCount,
   trialKey,
-  writtenCount,
 } from './engine'
 
 export const repairPath = (id: string) => 'trial/repair-' + id
 export const repairKey = (id: string) => 'trial-repair:v1:' + id
-const index = z.int().min(0).lt(totalCount)
-const choice = z.int().min(0).max(3)
-const answer = z.object({
-  index,
-  initial: choice,
-  last: choice,
-  tries: z.int().positive(),
-  fixed: z.boolean(),
-})
-const repair = z
-  .object({
-    ended: z.int().nonnegative(),
-    seed: z.int().nonnegative(),
-    total: z.int().min(1).max(totalCount),
-    group: z.array(index).min(1).max(3),
-    position: z.int().min(0).max(3),
-    heard: z.boolean(),
-    reveal: z.boolean(),
-    answers: z.array(answer).max(totalCount),
-  })
-  .refine((s) => {
-    const i = s.group[s.position]
-    const answered = s.answers.map((v) => v.index)
-    const done = new Set(s.answers.filter((v) => v.fixed).map((v) => v.index))
-    return (
-      new Set(s.group).size === s.group.length &&
-      new Set(answered).size === answered.length &&
-      new Set([...s.group, ...answered]).size <= s.total &&
-      s.position <= s.group.length &&
-      s.group.slice(0, s.position).every((n) => answered.includes(n)) &&
-      s.group.slice(s.position + Number(s.reveal)).every((n) => !done.has(n)) &&
-      (!s.reveal || (answered.includes(i) && (i < writtenCount || s.heard))) &&
-      (!s.heard || i >= writtenCount)
-    )
-  })
-export type Repair = z.infer<typeof repair>
-type Diary = Pick<Profile, 'drafts'>
+type Diary = Pick<Profile, 'drafts' | 'domains'>
 
 function initialCount(t: Trial) {
   const stats = t.firstStats
@@ -70,10 +35,10 @@ export function repairCounts(s: Repair) {
 }
 /** Summary for the journal. Does not load questions, scripts or answer keys. */
 export function repairSummary(p: Diary, id: string) {
-  const t = readTrial(p.drafts[trialKey(id)])
+  const t = readTrial(readRecord(p, trialKey(id)))
   if (!t?.first) return
   const total = initialCount(t)
-  const raw = p.drafts[repairKey(id)]
+  const raw = readRecord(p, repairKey(id))
   if (raw === undefined) return total === undefined ? undefined : { total, fixed: 0, pending: total }
   const s = parse(raw, t.first, total)
   return s && repairCounts(s)
@@ -146,12 +111,12 @@ export function changeRepair(
   p: Diary,
   id: string,
   qs: Document[],
-  paper: string,
+  paper: string | undefined,
   raw: string | undefined,
   action: PracticeAction,
 ) {
   const key = repairKey(id)
-  if (p.drafts[trialKey(id)] !== paper || p.drafts[key] !== raw) return false
+  if (readRecord(p, trialKey(id)) !== paper || readRecord(p, key) !== raw) return false
   const t = readTrial(paper)
   if (!t?.first) return false
   const s = repairSession(t, qs, raw)
@@ -188,6 +153,6 @@ export function changeRepair(
     s.heard = false
     s.reveal = false
   }
-  p.drafts[key] = JSON.stringify(s)
+  writeRecord(p, key, s)
   return true
 }

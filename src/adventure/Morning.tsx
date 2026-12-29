@@ -3,6 +3,7 @@ import { ArrowRight, BedSingle, CookingPot, DoorOpen, RotateCcw } from 'lucide-r
 import { cx } from '../lib/app'
 import { arrangement, entryValue, legalBoard, type Beat } from './boards'
 import type { Action, Session } from './session'
+import { useBoardResubmit } from '../encounter/resubmit'
 import './morning.css'
 
 const times: Record<string, number> = { 五点半: 330, 六点: 360, 六点半: 390, 七点: 420 }
@@ -160,7 +161,7 @@ function Alarm({
 export function Morning({
   b,
   s,
-  send,
+  send: dispatch,
   disabled,
 }: {
   b: Beat
@@ -168,9 +169,11 @@ export function Morning({
   send: (a: Action) => void
   disabled: boolean
 }) {
+  const { allowed, dialog, send } = useBoardResubmit(6, s, b, dispatch)
   if (b.mode !== 'dial') return null
   const ink = arrangement(b, s.current.ink)
-  const locked = disabled || !legalBoard(b, ink, true) || entryValue(b, ink) === s.current.last
+  const locked =
+    disabled || !legalBoard(b, ink, true) || (!allowed && entryValue(b, ink) === s.current.last)
   return (
     <section className="mission-board board-dial bedside" aria-label="三个早晨的闹钟">
       <div className="board-caption">
@@ -191,6 +194,7 @@ export function Morning({
       >
         把闹钟摆好 <ArrowRight size={18} />
       </button>
+      {dialog}
     </section>
   )
 }

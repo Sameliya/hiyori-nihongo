@@ -27,6 +27,7 @@ const types = {
   '.js': 'text/javascript; charset=utf-8',
   '.html': 'text/html; charset=utf-8',
   '.json': 'application/json',
+  '.txt': 'text/plain; charset=utf-8',
   '.css': 'text/css',
   '.webp': 'image/webp',
   '.svg': 'image/svg+xml',
@@ -114,6 +115,9 @@ try {
       const save = p.locator('.downloads.compact button')
       await save.tap()
       await expect(save).toBeDisabled({ timeout: 40000 })
+      await open('edition/society-01', '.ed-options')
+      await open('edition/file-3', '.pair-sources')
+      await p.waitForLoadState('networkidle')
       await open('postmap', '.archipelago img[src]')
       await open('exam/weekly', '.week-piece img[src]')
       await expect(p.locator('.week-piece img[src]')).toHaveCount(14)
@@ -159,6 +163,22 @@ try {
       await tap('加一盘')
       await tap('端上桌')
       await expect(p.locator('.scene-outcome .good')).toBeVisible()
+      await open('finale/15', '.region-photo[src]')
+      await tap('看日文')
+      await tap('去看便签')
+      await expect(p.locator('.region-work')).toBeVisible()
+      await open('edition/society-01', '.ed-options')
+      await p.reload()
+      await expect(p.locator('.ed-options button')).toHaveCount(4)
+      await open('edition/file-3', '.pair-sources')
+      await p.locator('.pair-switch button').last().tap()
+      await expect(p.locator('[data-source="B"]')).toBeVisible()
+      const paths = await p.evaluate(async () => {
+        const data = await (await fetch('./licenses/kanjivg/strokes.json')).json()
+        const note = await (await fetch('./licenses/kanjivg/NOTICE.txt')).text()
+        return { glyphs: Object.keys(data).length, credit: note.includes('CC BY-SA 3.0') }
+      })
+      assert.deepEqual(paths, { glyphs: 153, credit: true })
       await open('finale/11', '.final-view img[src]')
       await tap('看日文')
       await tap('回到柜台')
@@ -176,7 +196,7 @@ try {
         engine.name(),
         width,
         height,
-        'ZIP scope, service worker, silent sounds, main route, finale, journal, map and pins offline, one receipt after 8 clicks',
+        'ZIP scope, service worker, silent sounds, main route, finales, map, pins, editorial, paired reading and credits offline, one receipt after 8 clicks',
       )
     } finally {
       await browser.close()

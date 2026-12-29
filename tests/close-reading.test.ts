@@ -1,3 +1,4 @@
+import { readRecord } from '../src/lib/domains'
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { readSources } from '../scripts/parse'
@@ -26,16 +27,16 @@ test('百篇夹句原文逐字符无损，四处选段完整，每题独立判�
       assert.equal(clip(p, d, undefined, { type: 'grade' }), false)
       assert(clip(p, d, undefined, { type: 'select', n }))
       assert.equal(clip(p, d, undefined, { type: 'grade' }), false)
-      assert(clip(p, d, p.drafts[k], { type: 'grade' }))
-      assert.equal(clip(p, d, p.drafts[k], { type: 'grade' }), false)
+      assert(clip(p, d, readRecord(p, k), { type: 'grade' }))
+      assert.equal(clip(p, d, readRecord(p, k), { type: 'grade' }), false)
       assert.equal(submitted(p, d), correct === n)
       assert.equal(p.awards[k] ?? 0, correct === n ? 10 : 0)
       if (n !== correct) {
         assert.equal(p.mistakes[k].given, choices[n])
         assert.equal(p.mistakes[k].answer, choices[correct])
-        assert(clip(p, d, p.drafts[k], { type: 'retry' }))
-        assert(clip(p, d, p.drafts[k], { type: 'select', n: correct }))
-        assert(clip(p, d, p.drafts[k], { type: 'grade' }))
+        assert(clip(p, d, readRecord(p, k), { type: 'retry' }))
+        assert(clip(p, d, readRecord(p, k), { type: 'select', n: correct }))
+        assert(clip(p, d, readRecord(p, k), { type: 'grade' }))
         assert.equal(p.mistakes[k].solved, true)
         assert(p.cards['err:' + k])
       }
@@ -57,14 +58,15 @@ test('修正精读不替玩家填小测，修正小测不替玩家夹句，老�
   p.drafts[quiz] = '1'
   const miss = (d.clue.correct + 1) % 4
   clip(p, d, undefined, { type: 'select', n: miss })
-  clip(p, d, p.drafts[k], { type: 'grade' })
+  clip(p, d, readRecord(p, k), { type: 'grade' })
   reconcileQuestion(p, d, 0, true)
-  assert.equal(p.drafts[quiz], '0')
+  assert.equal(p.domains?.quiz?.[d.day + ':0'].answer, 0)
+  assert.equal(p.drafts[quiz], undefined)
   assert.equal(p.steps[d.day], undefined)
   assert.equal(submitted(p, d), false)
-  p.drafts[quiz] = '2'
+  const prior = structuredClone(p.domains?.quiz)
   repairedClue(p, d, k)
-  assert.equal(p.drafts[quiz], '2')
+  assert.deepEqual(p.domains?.quiz, prior)
   assert.equal(readClue(p, d).first, miss)
   assert.equal(submitted(p, d), true)
   assert.deepEqual(p.steps[d.day], ['精读'])
@@ -75,7 +77,7 @@ test('修正精读不替玩家填小测，修正小测不替玩家夹句，老�
   assert.equal(score?.right, 1)
   p.drafts[k] = '{"selected":-2,"marked":true}'
   assert.equal(readClue(p, d).selected, undefined)
-  assert.equal(clip(p, d, p.drafts[k], { type: 'select', n: 4 }), false)
+  assert.equal(clip(p, d, readRecord(p, k), { type: 'select', n: 4 }), false)
   assert.deepEqual(p.steps[d.day], ['精读'])
 })
 

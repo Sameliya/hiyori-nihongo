@@ -1,4 +1,6 @@
-import { z } from 'zod'
+import { writeRecord, readRecord } from '../lib/domains'
+import { check, type Update } from '../records/revisit'
+export type { Update } from '../records/revisit'
 import type { Bank, Question } from '../lib/course'
 import {
   firstPaper,
@@ -17,19 +19,8 @@ import type { ContrastExercise, Pointers } from '../../content/repair/types'
 export type FollowUp = ContrastExercise | Pointers
 export const remedialPath = (id: string, n: number) => 'revisit/' + id + '/' + n
 export const entryKey = (id: string, n: number) => 'revisit:v1:' + id + ':' + n
-const answer = z.int().min(0).max(2)
-const check = z.object({
-  first: answer.optional(),
-  picked: answer.optional(),
-  done: z.boolean(),
-  proposed: z.array(z.int().min(0).max(999)).max(4),
-  seen: z.boolean(),
-  heard: z.boolean(),
-  replay: z.boolean(),
-})
-export type Update = z.infer<typeof check>
 const base = (): Update => ({ done: false, proposed: [], seen: false, heard: false, replay: false })
-type StudyHistory = Pick<Profile, 'scores' | 'attempts' | 'drafts' | 'mistakes'>
+type StudyHistory = Pick<Profile, 'scores' | 'attempts' | 'drafts' | 'mistakes' | 'domains'>
 export function readEntry(raw?: string): Update {
   if (raw) {
     try {
@@ -78,7 +69,7 @@ export function fullSummary(p: StudyHistory, id: string) {
       const part = i < 25 ? 0 : i < 45 ? 1 : i < 71 ? 2 : 3
       if (answer !== 0 || (i >= 71 && !first?.sitting.played.includes(i))) {
         misses.push(i + 1)
-        if (!readEntry(p.drafts[entryKey(id, i + 1)]).done) todo.push(i + 1)
+        if (!readEntry(readRecord(p, entryKey(id, i + 1))).done) todo.push(i + 1)
       } else if (i < 71 || first?.sitting.played.includes(i)) hits[part]++
     })
   return {
@@ -99,7 +90,7 @@ export const sectionOf = (n: number): Bank =>
 export function overview(p: StudyHistory, shorts: { id: string; name: string }[]) {
   const trials = shorts.map((t) => ({
     ...t,
-    run: readTrial(p.drafts[trialKey(t.id)]),
+    run: readTrial(readRecord(p, trialKey(t.id))),
     repair: repairSummary(p, t.id),
   }))
   const exam = fullPapers.map((id) => fullSummary(p, id))
@@ -268,7 +259,7 @@ export function submitPractice(
   )
     return false
   const key = entryKey(id, n)
-  if (p.drafts[key] !== raw) return false
+  if (readRecord(p, key) !== raw) return false
   const s = readEntry(raw)
   if (s.done) return false
   if ('choices' in item) {
@@ -302,6 +293,6 @@ export function submitPractice(
     else if (action.type === 'finished' && s.seen) s.done = true
     else return false
   }
-  p.drafts[key] = JSON.stringify(s)
+  writeRecord(p, key, s)
   return true
 }

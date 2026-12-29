@@ -1,14 +1,32 @@
 import { useState } from 'react'
 import { ChevronDown, Download, Trash2 } from 'lucide-react'
 import { useApp } from '../lib/app'
+import type { Profile } from '../lib/profile'
+import { api, useServices } from '../services/api'
+import { resendLimit } from './records'
 import { download } from '../lib/storage'
-import { exportReport, since, type Group, type Pilot } from './metrics'
-import { currentReport, join, leave, useClock, useParticipation } from './journal'
+import { exportReport, expiresAt, since, type Group, type Pilot } from './metrics'
+import {
+  currentReport,
+  join,
+  leave,
+  retry,
+  useClock,
+  useParticipation,
+  usePilotObserver,
+  usePilotDelivery,
+} from './journal'
 export { TransferLink, TransferPage } from './NewNotes'
-export { usePilot, recordPilotTransfer, usePilotTransferEligible } from './journal'
+export { recordPilotTransfer, usePilotTransferEligible } from './journal'
 import './pilot.css'
 
-function Summary({ pilot }: { pilot: Pilot }) {
+export function usePilot(p: Profile, route: string) {
+  const services = useServices()
+  usePilotObserver(p, route)
+  usePilotDelivery(services.pilot, api)
+}
+
+function Summary({ pilot, service }: { pilot: Pilot; service: boolean }) {
   const now = useClock()
   const age = since(pilot, now)
   if (age < 0 || pilot.days.some((v) => v.day > age))
@@ -28,6 +46,33 @@ function Summary({ pilot }: { pilot: Pilot }) {
         {age >= 30 ? '30 天记录已结束。' : '加入当天算第 0 天，今天是第 ' + age + ' 天。'}已操作{' '}
         {report.days.filter((d) => d.active).length} 天。
       </p>
+      {pilot.upload ? (
+        <section className="pilot-mode">
+          <strong>自动回传</strong>
+          <p role="status">
+            {now >= expiresAt(pilot, 7)
+              ? '补传期已结束。'
+              : !service
+                ? '此处暂时连不上内测服务。'
+                : pilot.upload.failures >= resendLimit
+                  ? '已暂停回传，未送达的记录存在本机。'
+                  : pilot.upload.failures
+                    ? '暂未送达，稍后会自动补传。'
+                    : pilot.upload.ack === 0
+                      ? '等待联网登记。'
+                      : pilot.version === pilot.upload.ack
+                        ? '当前记录已回传。'
+                        : '已登记，最新操作等待回传。'}
+          </p>
+          {service && pilot.upload.failures > 0 && now < expiresAt(pilot, 7) && (
+            <button type="button" className="link" onClick={() => void retry()}>
+              重试回传
+            </button>
+          )}
+        </section>
+      ) : (
+        <p>仅在本机记录。以后即使能连接内测服务，也不会自动改为回传。</p>
+      )}
       <dl className="pilot-numbers">
         <div>
           <dt>首日第一站</dt>
@@ -84,21 +129,25 @@ function Summary({ pilot }: { pilot: Pilot }) {
 
 export function PilotSettings() {
   const { committed } = useApp()
-  const { pilot, failed } = useParticipation()
+  const service = useServices().pilot
+  const { pilot, failed, pending } = useParticipation()
   const [level, choose] = useState<Group>('other')
   const [message, tell] = useState('')
   const [ending, end] = useState(false)
   const [busy, setBusy] = useState(false)
-  async function update(remove: boolean) {
-    if (busy) return
+  async function update(mode: 'exit' | 'manual' | 'auto') {
+    if (busy || (mode === 'auto' && (!service || pending))) return
     setBusy(true)
     try {
-      const ok = remove ? await leave(pilot?.sample) : await join(committed, level)
+      const ok =
+        mode === 'exit' ? await leave(pilot?.sample) : await join(committed, level, mode === 'auto')
       tell(
         ok
-          ? remove
-            ? '内测记录已清除，学习进度已保留。'
-            : '已开始在本机记录。'
+          ? mode === 'exit'
+            ? '本机内测记录已清除，学习进度已保留。'
+            : mode === 'auto'
+              ? '已选择自动回传。'
+              : '已开始在本机记录。'
           : '无法保存更改，请检查本机存储。',
       )
       end(false)
@@ -110,26 +159,52 @@ export function PilotSettings() {
     const report = currentReport()
     if (!report || report.sample !== pilot?.sample) return tell('暂时无法导出，请核对本机日期和存储。')
     download('hiyori-pilot-' + report.sample.slice(0, 8) + '.json', JSON.stringify(report, null, 2))
-    tell('文件只下载到本机。是否分享，由你决定。')
+    tell('文件已下载，分享由你决定。请避免重复提交。')
   }
   return (
     <details className="pilot-settings">
       <summary>
-        内测记录 <span>{failed ? '不可读' : pilot ? '已加入' : '未加入'}</span>
+        内测记录{' '}
+        <span>
+          {failed
+            ? '不可读'
+            : pilot?.upload
+              ? '自动回传'
+              : pilot
+                ? '仅本机'
+                : pending
+                  ? '等待删除'
+                  : '未加入'}
+        </span>
         <ChevronDown />
       </summary>
       <div className="pilot-copy">
+        {pending && (
+          <section className="pilot-mode">
+            <strong>等待服务器确认删除</strong>
+            <p role="status">
+              已停止回传，只留一张删除回执。
+              {pending.failures >= resendLimit
+                ? '自动重试已暂停，请联网后点下方按钮。'
+                : '请联网后再打开这里，完成删除后回执会消失。'}
+              如清除浏览器数据，已送达的记录须等服务器到期清理。
+            </p>
+            {service && (
+              <button className="link" type="button" onClick={() => void retry()}>
+                重试删除
+              </button>
+            )}
+          </section>
+        )}
         <p>自愿参加，最长 30 天。不参加也能玩全部关卡和七日新题。</p>
         <p>
-          仅在本机记下学习起点、每天到过的页面、最后停留处、有无操作、首站进度和七日新题首答结果。每次加入生成一个随机编号，重复导出只算一份。
+          记下学习起点、每天到过的页面、最后停留处、有无操作、首站进度和七日新题的首答结果。用随机编号去重。
         </p>
-        <p>
-          不记姓名、设备信息、输入文字或录音。记录不随存档备份，不会自动上传。导出时隐去具体日期、时间和时区。
-        </p>
+        <p>不记姓名、设备标识、输入文字或录音。内测记录不随学习进度备份。</p>
         {failed ? (
-          <p role="status">无法读取这台设备的内测记录。请检查浏览器存储权限，或清除这份记录。</p>
+          <p role="status">无法读取本机内测记录。请检查浏览器存储权限，或清除本机记录。</p>
         ) : pilot ? (
-          <Summary pilot={pilot} />
+          <Summary pilot={pilot} service={service} />
         ) : (
           <>
             <label>
@@ -140,20 +215,51 @@ export function PilotSettings() {
                 <option value="advanced">N3 或 N2，准备 N1</option>
               </select>
             </label>
-            <button
-              type="button"
-              className="btn secondary"
-              disabled={busy}
-              onClick={() => void update(false)}
-            >
-              同意并开始本机记录
-            </button>
+            <section className="pilot-mode">
+              <strong>只留在本机</strong>
+              <p>不会自动发送。可以自行导出一份不含日期和时区的文件。</p>
+              <button
+                type="button"
+                className="btn secondary"
+                disabled={busy}
+                onClick={() => void update('manual')}
+              >
+                同意并开始本机记录
+              </button>
+            </section>
           </>
+        )}
+        {(!pilot || pilot.upload) && !failed && !pending && (service || pilot?.upload) && (
+          <section className="pilot-mode">
+            <strong>{pilot ? '回传范围' : '也可以选择自动回传'}</strong>
+            <p>
+              把上述记录及前两章委托每一步的停留秒数、重听、看稿、提示、尝试次数，分批送到本站内测服务。只传相对时间，不传姓名和作答内容。
+            </p>
+            <p>
+              用于统计回访和卡住的步骤。断网时在本机暂存，记录期后最多补传 7 天。记录期结束 15
+              天后到期清理，可提前退出并请求删除。
+            </p>
+            {!pilot && (
+              <button
+                type="button"
+                className="btn secondary"
+                disabled={busy}
+                onClick={() => void update('auto')}
+              >
+                加入并自动回传
+              </button>
+            )}
+          </section>
         )}
         {(pilot || failed) &&
           (ending ? (
             <>
-              <p>退出会清除本机内测记录，保留学习进度和七日新题的首答。已导出的文件仍会留在下载位置。</p>
+              <p>退出会清除本机内测记录，保留学习进度和七日新题的首答。已导出的文件仍由你管理。</p>
+              {pilot?.upload && (
+                <p>
+                  尚未发送的记录会丢弃。将同时请求删除已回传的记录。若当前离线，本机会暂存只能用于删除的回执，联网后重试。
+                </p>
+              )}
               <div className="row wrap">
                 <button
                   type="button"
@@ -167,7 +273,7 @@ export function PilotSettings() {
                   type="button"
                   className="btn primary"
                   disabled={busy}
-                  onClick={() => void update(true)}
+                  onClick={() => void update('exit')}
                 >
                   确认退出并清除
                 </button>

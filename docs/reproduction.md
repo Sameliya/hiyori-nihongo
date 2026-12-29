@@ -19,6 +19,7 @@ npm start
 
 - `npm run test:clean` 在已有一次构建后运行。它会在临时目录重新安装依赖、构建并启动应用，逐项比对发布文件。
 - `npm run test:network` 检查首次打开、继续学习、单词音频分片和样式改动后的缓存复用。
+- `npm run audit:delivery` 会运行[练习与试卷查重](../scripts/audit-practice.mjs)。有现成的 `dist/` 时也可单跑 `node scripts/audit-practice.mjs`。取 100 课的正文、主语法和单词例句、小测，以及第二季短稿、举证小问、句式例句和长读对读题，对照三套 N1 整卷、六套短卷的材料、题干与选项。听解比对文字稿。把全半角和字母大小写归一，去除标点、空白等非字母数字字符。分字段检查连续 20 个字符是否相同，另查打乱后完全相同的整组选项。命中时会列出题号，供编辑判断是否提前泄题。这是内容复用预警，不能认定等义改写、考点难度或正式考试效度。
 - `npm run test:screens` 需要本地服务。另开终端，设置 `$env:HIYORI_PORT='5188'` 后运行。截图默认保存在 `docs/rework/screens`。
 - 浏览器用例报告和本地测量数据不随源码提交。生产包存放在 `dist`，临时构建材料在 `.scratch`。可先运行 `node scripts/clean-build.mjs` 查看清单，再运行 `npm run clean:build` 清理可验证的重复文件。
 
@@ -39,7 +40,8 @@ macOS 和 Linux 可在同一个终端执行 `export HIYORI_MOBILE=1 HIYORI_QUIET
 | 命令 | 检查内容 |
 | --- | --- |
 | `npm run test:story` 和 `npm run test:story -- --width=320` | 390 和 320 像素宽度分别走互补分支。初始空存档，100 站、17 封信、到访章、封底和全部照片。沿途可看日文，不能据此认定听力能力 |
-| `npm run test:journey` | 独立存档下载后断网，练完假名和百课，导出，在另一浏览器环境里离线恢复后比较学习字段 |
+| `npm run test:journey` | 独立存档下载后断网，练完假名和百课。按词、字、语法和假名逐张核对备份，用到期时间与知识点去重核对复习页，最后在另一浏览器环境里离线恢复 |
+| `npm run test:editorial` 与 `npm run test:editorial -- --webkit` | 在 320 像素 Chromium 和 390 像素 WebKit 上从空档下载文字课件，断网完成 8 期 160 份稿件与 10 组对读，核对过半回信、终刊、引文、辅助记录和 150 个阅读复习项 |
 | `npm run test:weeks` 和 `npm run test:weeks -- --compact --webkit` | 分周下载，断网后通过触屏答完 196 题，模拟 28 次听力结束，展开课件解释，重开检查 14 枚章及复习卡。可用 `SCREEN_DIR` 指定压缩截图位置 |
 | `npm run test:duties -- --compact` | 17 班留言和书面判断，测试时钟跨过 24 小时，在离线状态完成回电。无声模式的结束事件只验证流程 |
 | `npm run test:gestures` | 手机端点按、拖动、缩放与旋转方向 |

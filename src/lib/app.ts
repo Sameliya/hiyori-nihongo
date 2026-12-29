@@ -26,7 +26,7 @@ export type App = {
   committed: Profile
   commit: Commit
   confirm: (change: Change) => Promise<boolean>
-  replace: (s: Profile) => Promise<boolean>
+  replace: (s: Profile, expectedRevision?: number) => Promise<boolean>
   go: (target: string) => void
   open: (panel: Panel, query?: string, source?: string, day?: number) => void
   close: () => void

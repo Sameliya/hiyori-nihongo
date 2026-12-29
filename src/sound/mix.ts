@@ -1,7 +1,9 @@
-// These preferences live in this page only. An old backup, reload, deep link,
-// notification or automatic test can never grant permission to make sound.
+// The profile stores preferences, not permission to use the mixer. These
+// runtime channels always start off, even with a previously saved choice.
 import { useSyncExternalStore } from 'react'
 import { catalog, resource } from '../lib/resources'
+import { quietStart, type SoundPreferences } from './schema'
+import { nativeImpact } from '../native/haptics'
 import {
   allowed,
   bedFor,
@@ -26,7 +28,7 @@ const initial: Options = {
   mode: 'off',
   foley: false,
   touch: false,
-  level: 0.38,
+  level: quietStart.level,
   error: '',
   playing: null,
 }
@@ -41,6 +43,7 @@ let returning = 0,
   revision = 0,
   cue = 0
 let effect: AudioBufferSourceNode | undefined
+let opening = 0
 const buffers = new Map<Track, Promise<AudioBuffer>>()
 const subscribers = new Set<() => void>()
 function set(patch: Partial<Options>) {
@@ -95,10 +98,10 @@ function blocked() {
 }
 const strength = (name: Bed) => state.level * (name === 'postcard' ? 0.61 : 0.52)
 async function update() {
-  const next = blocked() ? null : bedFor(state.mode, scene)
+  const next = blocked() || !state.level ? null : bedFor(state.mode, scene)
   const context = studio
   const epoch = ++revision
-  if (blocked()) endEffect()
+  if (blocked() || !state.level) endEffect()
   if (next && current?.name === next && context) {
     current.gain.gain.cancelScheduledValues(context.currentTime)
     current.gain.gain.setTargetAtTime(strength(next), context.currentTime, 0.06)
@@ -128,25 +131,44 @@ async function update() {
     if (epoch === revision) set({ error: '这段背景音还没存到本机。联网后可再试。' })
   }
 }
-// The context is constructed ONLY by a press on a sound control, never as
-// a side effect of going to a new place or showing the preferences dialog.
-export async function enableSound(patch: Partial<Pick<Options, 'mode' | 'foley'>>) {
-  set({ ...patch, error: '' })
-  if (!state.foley && state.mode === 'off') {
+export type Gesture = Pick<Event, 'isTrusted'>
+export function inForeground(gesture: Gesture) {
+  return gesture.isTrusted && !hidden && !document.hidden
+}
+
+// Opening a saved profile, changing a route or adjusting the level does
+// not create a context. Only a foreground press on an audio control can.
+export async function enableSound(patch: Partial<Pick<Options, 'mode' | 'foley'>>, gesture: Gesture) {
+  if (!inForeground(gesture)) return false
+  const attempt = ++opening
+  const mode = patch.mode ?? state.mode
+  const foley = patch.foley ?? state.foley
+  if (!foley && mode === 'off') {
     mute()
-    return
+    return true
   }
+  let candidate: AudioContext | undefined
   try {
     if (!studio || studio.state === 'closed') studio = new AudioContext()
-    const context = studio
-    if (context.state !== 'running') await context.resume()
-    if (studio !== context) return
-    if (!state.foley) endEffect()
-    else for (const name of effects) void load(name, context).catch(() => {})
+    candidate = studio
+    if (candidate.state !== 'running') await candidate.resume()
+    if (studio !== candidate || attempt !== opening) return false
+    if (hidden || document.hidden || candidate.state !== 'running') {
+      mute()
+      return false
+    }
+    set({ mode, foley, error: '' })
+    if (!foley) endEffect()
+    else if (state.level && !blocked())
+      for (const name of effects) void load(name, candidate).catch(() => {})
     void update()
+    return true
   } catch {
-    mute()
-    set({ error: '这台设备暂时无法开启旅途音效。' })
+    if (attempt === opening && studio === candidate) {
+      mute()
+      set({ error: '这台设备暂时无法开启旅途音效。' })
+    }
+    return false
   }
 }
 export function level(value: number) {
@@ -154,10 +176,11 @@ export function level(value: number) {
   set({ level: Math.min(1, Math.max(0, value)) })
   void update()
 }
-export function vibration(touch: boolean) {
-  set({ touch })
+export function vibration(touch: boolean, gesture: Gesture) {
+  if (!touch || inForeground(gesture)) set({ touch })
 }
 export function mute() {
+  opening++
   revision++
   cut(true)
   endEffect()
@@ -167,6 +190,24 @@ export function mute() {
   offsets.clear()
   if (prior && prior.state !== 'closed') void prior.close().catch(() => {})
   set({ mode: 'off', foley: false, playing: null, error: '' })
+}
+// Always revoke the current page's grants when replacing a profile. This
+// also invalidates in-flight starts and decodes from the previous session.
+export function resetSound(saved: SoundPreferences = quietStart) {
+  mute()
+  set({ level: saved.level, touch: false })
+}
+
+// A different tab may mute us, but its sound choices cannot start or
+// unmute anything here. Local controls have already applied their changes.
+export function syncSound(saved: SoundPreferences = quietStart) {
+  if (
+    state.level !== saved.level ||
+    (state.mode !== 'off' && saved.mode !== state.mode) ||
+    (state.foley && !saved.foley) ||
+    (state.touch && !saved.touch)
+  )
+    resetSound(saved)
 }
 export function sceneChanged(next: Rule) {
   const turn = scene.page === 'journal' && next.page === 'journal' && scene.day !== next.day
@@ -207,15 +248,16 @@ export function voiceActivity(value: boolean) {
 }
 export function feedback(name: Effect) {
   if (blocked()) return
-  if (state.touch && navigator.vibrate && name !== 'paper') {
+  if (state.touch && name !== 'paper') {
     try {
-      navigator.vibrate(name === 'erase' ? [12, 32, 12] : name === 'stamp' ? 23 : 10)
+      if (!nativeImpact(name))
+        navigator.vibrate?.(name === 'erase' ? [12, 32, 12] : name === 'stamp' ? 23 : 10)
     } catch {
       /* Vibration support is optional, even when the property exists. */
     }
   }
   const context = studio
-  if (!context || context.state !== 'running' || !state.foley) return
+  if (!context || !state.level || context.state !== 'running' || !state.foley) return
   const epoch = ++cue
   const started = performance.now()
   void load(name, context)

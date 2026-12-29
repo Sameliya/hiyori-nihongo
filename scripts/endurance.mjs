@@ -314,7 +314,10 @@ try {
   await header.waitFor()
   const scheduled = await header.textContent()
   run.queue = scheduled
-  assert.ok(parseInt(scheduled) >= lib.courses.flatMap((c) => c.words).length + 200 + 219)
+  // The heading counts due topics, not the entire deck. A correct lesson
+  // answer schedules its grammar for later. Two kanji cards can share a topic.
+  const queueAt = await page.evaluate(() => Date.now())
+  const deckSummary = await page.locator('.review-intro .small').innerText()
   await shot('all-scheduled')
   await click('备份与恢复')
   const promise = page.waitForEvent('download')
@@ -324,6 +327,11 @@ try {
   const saved = JSON.parse(data.toString('utf8')).profile
   assert.equal(Object.keys(saved.kanaLog).length, 219)
   assert.equal(Object.keys(saved.steps).length, 100)
+  const marks = Object.values(saved.domains?.quiz ?? {})
+  assert.equal(marks.length, 300)
+  assert.ok(marks.every((m) => m.first === 0 && m.answer === 0 && !m.retrying))
+  assert.ok(!Object.keys(saved.drafts).some((k) => k.startsWith('quiz:')))
+  run.quizMarks = marks.length
   const steps = ['新知', '听力', '口语', '精读', '写作', '小测']
   for (const glyph of run.kana) assert.ok(saved.kanaLog[glyph].includes('认读'), glyph)
   for (const { day, writing } of run.days) {
@@ -337,7 +345,42 @@ try {
   assert.equal(run.sections, 600)
   assert.equal(saved.scores.length, 0)
   assert.equal(Object.keys(saved.attempts).length, 0)
-  assert.equal(Object.keys(saved.cards).length, 1756)
+  const topics = new Map(run.kana.map((glyph) => ['kana:' + glyph, 'kana:' + glyph]))
+  for (const lesson of lib.courses) {
+    for (const word of lesson.words) {
+      const id = 'word:' + word.term + '・' + word.reading
+      topics.set(id, id.normalize('NFKC'))
+    }
+    const name = lesson.grammar.name
+      .trim()
+      .normalize('NFKC')
+      .replace(/^[~〜]+/u, '')
+      .replace(/\s+/gu, '')
+    topics.set('grammar:' + lesson.day, 'grammar:' + name)
+    const character = 'kanji:' + lesson.kanji[0]
+    topics.set(character + ':' + lesson.day, character.normalize('NFKC'))
+  }
+  const cardIds = Object.keys(saved.cards)
+  assert.equal(cardIds.length, 1756)
+  assert.deepEqual(cardIds.sort(), [...topics.keys()].sort())
+  assert.ok(deckSummary.includes('共 ' + cardIds.length + ' 张'))
+  const due = new Set()
+  let deferred = 0
+  for (const [id, topic] of topics) {
+    const memory = saved.knowledge?.nodes[topic]?.memory ?? saved.cards[id].memory
+    assert.ok(Number.isFinite(Date.parse(memory.due)), id)
+    if (Date.parse(memory.due) <= queueAt) due.add(topic)
+    else deferred++
+  }
+  run.review = {
+    cards: cardIds.length,
+    deferred,
+    distinctDue: due.size,
+    aliasesDue: cardIds.length - deferred - due.size,
+  }
+  assert.equal(scheduled, due.size + ' 张')
+  assert.ok(deferred > 0 && run.review.aliasesDue > 0)
+  log()
   run.cardCount = Object.keys(saved.cards).length
   run.backupBytes = data.length
   run.events = saved.log.length

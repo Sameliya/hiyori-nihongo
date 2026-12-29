@@ -1,3 +1,4 @@
+import { readRecord } from '../lib/domains'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { ArrowLeft, ArrowRight, Check, Headphones, Square, X } from 'lucide-react'
 import { useApp } from '../lib/app'
@@ -10,8 +11,8 @@ export function RepairPage({ path }: { path: string }) {
   const packet = usePacket(path)
   const { p, confirm, go, locked } = useApp()
   const id = packet.id
-  const paper = p.drafts[trialKey(id)]
-  const raw = p.drafts[repairKey(id)]
+  const paper = readRecord(p, trialKey(id))
+  const raw = readRecord(p, repairKey(id))
   const qs = useMemo(() => questions(packet), [packet])
   const t = useMemo(() => readTrial(paper), [paper])
   const s = useMemo(() => t && repairSession(t, qs, raw), [t, qs, raw])

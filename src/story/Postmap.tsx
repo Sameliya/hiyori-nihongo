@@ -34,7 +34,7 @@ export function Postmap({ source }: { source?: number }) {
   const from = chapterFor(day)
   const choice = groups.find((g) => g.ids.includes(from.id)) ?? groups[0]
   const panel = useRef<HTMLDivElement>(null)
-  const { all } = useMemo(() => passport(p), [p.drafts])
+  const { all } = useMemo(() => passport(p), [p.drafts, p.domains])
   const sent = chapters.filter((ch) => postState(p, ch).sent)
   const list = chapters
     .filter((ch) => choice.ids.includes(ch.id))

@@ -465,3 +465,16 @@
     gap: 8px;
   }
 }
+
+.daily-leaf .journal-action.journal-routes {
+  flex-direction: column;
+  min-width: 0;
+}
+.journal-routes .journal-handoff {
+  min-height: 44px;
+}
+.journal-routes .edition-link {
+  border: 0;
+  padding-block: 6px 0;
+  font-size: 14px;
+}

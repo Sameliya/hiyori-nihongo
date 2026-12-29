@@ -22,6 +22,14 @@ import { chapters, pageArt } from '../src/story/chapters.ts'
 import { stationCards } from '../src/departure/cards.ts'
 import { papers as issues } from '../content/press/index.ts'
 import { printed } from '../src/press/desk.ts'
+import { society as socialFeatures } from '../content/features/society.ts'
+import { science as scienceFeatures } from '../content/features/science.ts'
+import { business as businessFeatures } from '../content/features/business.ts'
+import { debate as debateFeatures } from '../content/features/debate.ts'
+import { society } from '../content/edition/society.ts'
+import { science } from '../content/edition/science.ts'
+import { business } from '../content/edition/business.ts'
+import { debate } from '../content/edition/debate.ts'
 import { bucket } from '../src/lib/shards.ts'
 const readJSON = (path) => JSON.parse(readFileSync(path, 'utf8').replace(/^\uFEFF/, ''))
 export const digest = (data) => createHash('sha256').update(data).digest('hex').slice(0, 16)
@@ -161,6 +169,45 @@ export function createParts(target) {
     path: data('trial-' + packet.id, packet),
   }))
   const press = issues.map((issue) => ({ day: issue.day, path: data('press-' + issue.day, issue) }))
+  const regional = chapters.slice(2).map((c) => {
+    const mission = readJSON('content/regional/' + c.id + '.json')
+    if (mission.id !== c.id || mission.day !== c.end) throw Error('章末委托与章节不符 ' + c.id)
+    return {
+      day: c.end,
+      path: data('regional-' + c.id, mission),
+      clips: mission.rounds.flatMap((r) => r.clips),
+    }
+  })
+  const features = [...socialFeatures, ...scienceFeatures, ...businessFeatures, ...debateFeatures]
+    .sort((a, b) => a.id - b.id)
+    .map((article) => {
+      const { id, desk, title } = article
+      const path = data('feature-' + id, article)
+      const bytes = files.get(path)
+      return {
+        id,
+        desk,
+        title,
+        path,
+        download: { path: data('offline-feature-' + id, [[path, bytes]]), bytes },
+      }
+    })
+  const edition = Object.entries({ society, science, business, debate }).flatMap(([desk, entries]) =>
+    entries.map((article) => {
+      const { id, title, mode } = article
+      const path = data('edition-' + id, article)
+      const bytes = files.get(path)
+      return {
+        desk,
+        id,
+        title,
+        mode,
+        path,
+        recorded: false,
+        download: { path: data('offline-edition-' + id, [[path, bytes]]), bytes },
+      }
+    }),
+  )
   const bags = buildMailbags()
   const cabinets = buildCabinets(bags)
   const typeface = hashed('art/typeface.woff2', readFileSync('public/fonts/HiyoriType.woff2'))
@@ -176,6 +223,7 @@ export function createParts(target) {
   )
   contexts.push(data('type-words', newWords))
   const voice = buildVoice({
+    regional,
     weekly,
     shifts,
     bags,
@@ -234,6 +282,9 @@ export function createParts(target) {
   const bundleSize = allFiles.reduce((n, [, bytes]) => n + bytes, 0)
   const all = data('downloads', allFiles)
   const catalog = data('catalog', {
+    regional: regional.map(({ day, path }) => ({ day, path })),
+    edition,
+    features,
     cabinets: caseIndex,
     typeface,
     press,
@@ -253,6 +304,7 @@ export function createParts(target) {
   })
   for (const name of [
     'credits.txt',
+    'licenses/kanjivg/NOTICE.txt',
     'hiyori.svg',
     'manifest.webmanifest',
     ...appIcons,
@@ -262,9 +314,11 @@ export function createParts(target) {
     mkdirSync(dirname(join(target, name)), { recursive: true })
     copyFileSync('public/' + name, join(target, name))
   }
+  copyFileSync('src/data/strokes.json', join(target, 'licenses/kanjivg/strokes.json'))
   return catalog
 }
 function buildVoice({
+  regional,
   weekly,
   shifts,
   bags,
@@ -293,6 +347,7 @@ function buildVoice({
     for (const w of glossary) if (w.day === d.day) keys.add(wordId(w))
     const chapter = chapters.find((c) => c.start === d.day)
     if (chapter) keys.add(chapter.letter)
+    for (const shift of regional) if (shift.day === d.day) for (const key of shift.clips) keys.add(key)
     const main = routeKeys[routes.findIndex((r) => r.start <= d.day && d.day <= r.end)]
     for (const k of keys) main.add(k)
     // A word may originate in an earlier region and also be used for N1 practice.
@@ -577,6 +632,12 @@ function buildVoice({
     // The map saves only the journey. Expanded word banks can more than
     // double a regional download, even though the recordings share packs.
     const main = new Set()
+    for (const shift of regional)
+      if (shift.day >= r.start && shift.day <= r.end) {
+        main.add(shift.path)
+        for (const key of shift.clips)
+          if (!shards[bucket(key)][key]) throw Error('缺少章末原声 ' + shift.day + ' ' + key)
+      }
     for (const key of routeKeys[i]) {
       const index = bucket(key)
       const entry = shards[index][key]

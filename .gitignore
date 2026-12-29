@@ -56,6 +56,11 @@ docs/acceptance.*
 docs/railway.html
 docs/turntable.*
 
+# Private, optional account and pilot data
+*.sqlite
+*.sqlite-*
+*.p8
+
 # Only scene verification inputs are needed to reproduce the artwork.
 docs/evidence/railway/archive.json
 docs/evidence/railway/catalog.json

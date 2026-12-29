@@ -1,3 +1,4 @@
+import { readRecord } from '../../src/lib/domains'
 import { test, expect } from '../observe'
 import { fileSlip } from '../encounter-helper'
 import type { Page } from '@playwright/test'
@@ -7,7 +8,7 @@ const button = (page: Page, label: string) => page.getByRole('button', { name: l
 const onPage = (page: Page) => (label: string) => button(page, label).click()
 const profile = (page: Page): Promise<Profile> =>
   page.evaluate(() => JSON.parse(localStorage.getItem('hiyori.v1')!))
-const read = (p: Profile, day: number): Session => JSON.parse(p.drafts['adventure:v1:' + day])
+const read = (p: Profile, day: number): Session => JSON.parse(readRecord(p, 'adventure:v1:' + day)!)
 
 test('玄关 · 窄屏取伞、重载、换位与独立复习', async ({ page, context }) => {
   const hit = onPage(page)
@@ -30,12 +31,22 @@ test('玄关 · 窄屏取伞、重载、换位与独立复习', async ({ page, c
     ).toBeLessThan(0.015)
   }
   await hit('红伞')
-  await expect(page.locator('.adventure .feedback.warn')).toBeVisible()
+  const reminder = page.locator('.adventure .feedback.warn')
+  await expect(reminder).toContainText('林')
+  await expect(reminder).not.toContainText(/白|黑|黒/)
+  await expect(page.locator('.encounter-proof')).toHaveCount(0)
+  await expect(button(page, wanted)).toBeEnabled()
   await context.setOffline(true)
   await page.reload()
   await expect(page.locator('.umbrella-rack img[src]')).toBeVisible()
+  await expect(button(page, wanted)).toBeEnabled()
+  await expect(page.locator('.encounter-proof')).toHaveCount(0)
+  expect(read(await profile(page), 2).current).toMatchObject({ first: '红伞', misses: 1 })
+  await hit(wanted === '白伞' ? '黑伞' : '白伞')
   await expect(button(page, wanted)).toBeDisabled()
   const sheet = page.locator('.encounter-proof')
+  await expect(sheet).toBeVisible()
+  expect(read(await profile(page), 2).current.misses).toBe(2)
   const other = wanted === '白伞' ? 'どれですか。' : 'それは兄のです。'
   const decoy = sheet.getByText(other, { exact: true })
   await decoy.click()
@@ -45,10 +56,27 @@ test('玄关 · 窄屏取伞、重载、换位与独立复习', async ({ page, c
   await page.reload()
   await expect(sheet.locator('[aria-pressed=true]')).toContainText(other)
   await fileSlip(page, wanted === '白伞' ? 'あの白い傘' : 'あの黒い傘', false)
+  // Simulate a keyboard or switch-control user moving onto the intended
+  // umbrella immediately when the recovered controls are added to the DOM.
+  await page.addInitScript((label) => {
+    const observer = new MutationObserver(() => {
+      if (!document.querySelector('.encounter-saved')) return
+      const target = [...document.querySelectorAll<HTMLButtonElement>('.umbrella-rack button')].find(
+        (b) => b.textContent === label && !b.disabled,
+      )
+      if (!target) return
+      observer.disconnect()
+      target.focus()
+    })
+    observer.observe(document, { subtree: true, childList: true, attributes: true })
+  }, wanted)
   await page.reload()
   await expect(sheet).toHaveCount(0)
   await expect(button(page, wanted)).toBeEnabled()
-  await button(page, wanted).focus()
+  await page.evaluate(
+    () => new Promise<void>((done) => requestAnimationFrame(() => requestAnimationFrame(() => done()))),
+  )
+  await expect(button(page, wanted)).toBeFocused({ timeout: 1500 })
   await page.keyboard.press('Enter')
   await hit('继续')
   await hit('林自己拿')
@@ -69,7 +97,7 @@ test('玄关 · 窄屏取伞、重载、换位与独立复习', async ({ page, c
     last: wanted,
     transcript: true,
     plays: 0,
-    misses: 1,
+    misses: 2,
   })
   await page.getByRole('button', { name: /加入复习 ·/ }).click()
   await expect(page.getByRole('button', { name: /已在复习队列/ })).toBeDisabled()
@@ -88,10 +116,23 @@ test('屋台 · 一张单上只改错的部分，拼句后出餐', async ({ page
   await expect(page.locator('.meal-count')).toContainText('1 碗')
   await page.reload()
   await expect(page.locator('.meal-count')).toContainText('1 碗')
+  await hit('加一碗面')
   await hit('端上桌')
-  await expect(page.locator('.adventure .feedback.warn')).toBeVisible()
+  await expect(page.locator('.adventure .feedback.warn')).toContainText('师傅')
+  await expect(page.locator('.adventure .feedback.warn')).not.toContainText(/饺子|一碗|两碗/)
+  await expect(page.locator('.encounter-proof')).toHaveCount(0)
+  await expect(button(page, '加一盘')).toBeEnabled()
+  await hit('少一碗面')
+  await hit('端上桌')
+  await expect(page.locator('.encounter-proof')).toBeVisible()
   await expect(button(page, '加一盘')).toBeDisabled()
   await fileSlip(page, 'あと', browserName === 'chromium' && isMobile ? 'drag' : false)
+  expect(read(await profile(page), 7).current).toMatchObject({
+    first: '两碗面',
+    last: '一碗面',
+    misses: 2,
+    solved: false,
+  })
   await expect(page.locator('.meal-count')).toContainText('1 碗')
   await hit('加一盘')
   await hit('端上桌')

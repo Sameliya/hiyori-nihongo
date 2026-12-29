@@ -1,4 +1,17 @@
-import { z } from 'zod'
+import { writeRecord, readRecord } from '../lib/domains'
+import {
+  dayMs,
+  integer,
+  index,
+  line,
+  response,
+  result,
+  entry,
+  type DutyRecord,
+  type DutyCard,
+} from '../records/duty'
+export type { DutyRecord, DutyCard } from '../records/duty'
+import type { z } from 'zod'
 import { shuffle } from '../lib/exam'
 import { normalize } from '../lib/japanese'
 import type { Profile } from '../lib/profile'
@@ -23,37 +36,7 @@ export const dutyPath = (id?: string) => (id ? 'duty/' + id : 'duty')
 export const dutyKey = (id: string) => 'duty:v1:' + id
 export const noteKey = (id: string) => 'duty-note:v1:' + id
 export const tapeKey = (id: string, index: 0 | 2) => 'duty:' + id + (index === 0 ? ':call' : ':later')
-const dayMs = 86400000
-type Book = Pick<Profile, 'drafts'>
-const integer = z.int().nonnegative()
-const index = integer.max(3)
-const line = integer.max(31)
-const response = z.strictObject({
-  choice: index.optional(),
-  proof: z.array(line).max(2),
-  text: z.string().max(36),
-})
-const result = response.extend({
-  at: integer.max(8640000000000000 - dayMs),
-  right: z.boolean(),
-  alone: z.boolean(),
-  sawText: z.boolean().optional(),
-})
-const slip = z.strictObject({
-  choice: index.optional(),
-  proof: z.array(line).max(2),
-  plays: integer.max(9999),
-  heard: z.boolean(),
-  shown: z.boolean(),
-  playing: z.string().max(80).optional(),
-  first: result.optional(),
-  last: result.optional(),
-  tries: integer.max(9999),
-  closed: z.boolean(),
-})
-const entry = z.strictObject({ seed: integer.max(0x7fffffff), cards: z.array(slip).min(1).max(3) })
-export type DutyRecord = z.infer<typeof entry>
-export type DutyCard = z.infer<typeof slip>
+type Book = Pick<Profile, 'drafts' | 'domains'>
 export type DutyIndex = 0 | 1 | 2
 const empty = (): DutyCard => ({
   proof: [],
@@ -127,7 +110,7 @@ export function credit(c?: DutyCard) {
 export function progress(book: Book, links: DutyLink[], source: number, now = Date.now()) {
   const current = chapterFor(source)
   const rows = links.map((v, i) => {
-    const record = readDuty(book.drafts[dutyKey(v.id)])
+    const record = readDuty(readRecord(book, dutyKey(v.id)))
     const status = statusOf(record, now)
     const ch = chapters[i]
     const sent = postState(book, ch).sent
@@ -190,13 +173,13 @@ export function changeDuty(
   now = Date.now(),
 ) {
   const key = dutyKey(q.id)
-  const prior = p.drafts[key]
+  const prior = readRecord(p, key)
   if (action.kind !== 'end' && prior !== raw) return false
   const r = readDuty(prior, q)
   if (!r) {
     if (action.kind !== 'begin' || i !== 0 || !integer.max(0x7fffffff).safeParse(action.seed).success)
       return false
-    p.drafts[key] = JSON.stringify({ seed: action.seed, cards: [empty()] })
+    writeRecord(p, key, { seed: action.seed, cards: [empty()] })
     return true
   }
   if (statusOf(r, now) !== (['call', 'desk', 'later'] as const)[i]) return false
@@ -290,6 +273,6 @@ export function changeDuty(
       return false
   }
   if (!coherent(c, i)) return false
-  p.drafts[key] = JSON.stringify(r)
+  writeRecord(p, key, r)
   return true
 }

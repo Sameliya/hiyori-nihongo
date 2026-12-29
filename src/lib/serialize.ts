@@ -1,7 +1,19 @@
 import type { Profile } from './profile'
 
 const largeSave = 1_000_000
-const ledgers = ['cards', 'log', 'awards', 'mistakes', 'items'] as const
+const ledgers = [
+  'cards',
+  'log',
+  'awards',
+  'mistakes',
+  'items',
+  'knowledge',
+  'regional',
+  'edition',
+  'features',
+  'bonds',
+  'domains',
+] as const
 
 // Immer normally freezes these trees. A caller can also supply a shallowly
 // frozen object, or a frozen accessor backed by mutable data. Only reuse plain
@@ -52,7 +64,10 @@ export const createSerializer = () => {
       const text = JSON.stringify(p)
       if (text.length >= largeSave) {
         previous = new WeakMap()
-        for (const key of ledgers) previous.set(p[key], null)
+        for (const key of ledgers) {
+          const value = p[key]
+          if (value) previous.set(value, null)
+        }
       }
       return text
     }

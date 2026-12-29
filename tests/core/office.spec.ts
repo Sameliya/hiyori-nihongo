@@ -1,3 +1,4 @@
+import { readRecord } from '../../src/lib/domains'
 import { listenForMP3 } from '../media'
 import type { Page } from '@playwright/test'
 import type { Profile } from '../../src/lib/profile'
@@ -9,7 +10,7 @@ test.use({ hasTouch: true, isMobile: true, screenshot: 'off' })
 const profile = (page: Page): Promise<Profile> =>
   page.evaluate(() => JSON.parse(localStorage.getItem('hiyori.v1')!))
 const office = async (page: Page, day = 1): Promise<Office> =>
-  JSON.parse((await profile(page)).drafts['parcel:v1:' + day])
+  JSON.parse(readRecord(await profile(page), 'parcel:v1:' + day)!)
 const round = async (page: Page) => (await office(page)).round!
 
 async function listen(page: Page) {

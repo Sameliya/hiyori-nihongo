@@ -17,6 +17,7 @@ type Props = {
   onPlayed?: () => void
   hideMaterial?: boolean
   continuous?: boolean
+  repaired?: boolean
 }
 export function QuestionCard({
   q,
@@ -29,6 +30,7 @@ export function QuestionCard({
   onPlayed,
   hideMaterial = false,
   continuous = false,
+  repaired = false,
 }: Props) {
   const order = shuffle(q.answers.length, orderSeed)
   const listen = q.bank === '听力',
@@ -92,7 +94,8 @@ export function QuestionCard({
       {reveal && (
         <div className={'feedback ' + (answer === 0 ? 'ok' : 'warn')} role="status">
           <strong>
-            {answer === 0 ? '回答正确' : answer < 0 ? '未作答' : '再辨一遍'} · {q.answers[0]}
+            {answer === 0 ? (repaired ? '已订正' : '回答正确') : answer < 0 ? '未作答' : '再辨一遍'} ·{' '}
+            {q.answers[0]}
           </strong>
           <p>
             <TeachingText text={q.why} day={q.day || 100} />

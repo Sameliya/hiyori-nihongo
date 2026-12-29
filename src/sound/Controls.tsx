@@ -1,23 +1,41 @@
-import { useEffect } from 'react'
+import { useEffect, useLayoutEffect, useRef } from 'react'
+import { VolumeX, Volume2 } from 'lucide-react'
 import { useApp } from '../lib/app'
+import { hasNativeHaptics } from '../native/haptics'
 import { catalog } from '../lib/resources'
 import { Downloads } from '../ui/Downloads'
-import { VolumeX, Volume2 } from 'lucide-react'
-import { enableSound, level, mute, pageHidden, sceneChanged, useSound, vibration } from './mix'
+import {
+  enableSound,
+  inForeground,
+  level,
+  mute,
+  pageHidden,
+  resetSound,
+  sceneChanged,
+  syncSound,
+  useSound,
+  vibration,
+  type Gesture,
+} from './mix'
+import { quietStart, type SoundPreferences } from './schema'
 import { allowed } from './score'
 import './sound.css'
 
 export function SoundScene({ page, day }: { page: string; day: number }) {
-  const { assessment } = useApp()
+  const { p, assessment } = useApp()
+  const saved = useRef(p.sound)
+  useLayoutEffect(() => {
+    saved.current = p.sound
+    syncSound(p.sound)
+  }, [p.sound])
   useEffect(() => {
     sceneChanged({ page, day, blocked: !!assessment })
   }, [page, day, !!assessment])
   useEffect(() => {
-    const hide = () => pageHidden(true),
-      watch = () => pageHidden(document.hidden)
+    const watch = () => pageHidden(document.hidden)
     const stop = () => {
-      hide()
-      mute()
+      pageHidden(true)
+      resetSound(saved.current)
     }
     document.addEventListener('visibilitychange', watch)
     window.addEventListener('pagehide', stop)
@@ -33,17 +51,87 @@ export function SoundScene({ page, day }: { page: string; day: number }) {
   }, [])
   return null
 }
-export function SoundToggle() {
+
+// Save only field changes from a sound control. Scene changes, voice ducking
+// and page teardown do not write to the profile or implicitly grant access.
+function useControls() {
+  const { p, commit } = useApp()
   const s = useSound()
-  if (s.mode === 'off' && !s.foley) return null
+  const saved = p.sound ?? quietStart
+  const active = s.mode !== 'off' || s.foley
+  const pending = (saved.mode !== 'off' && s.mode !== saved.mode) || (saved.foley && !s.foley)
+  function remember(patch: Partial<SoundPreferences>) {
+    const ok = commit((profile) => {
+      if (profile.sound) Object.assign(profile.sound, patch)
+      else profile.sound = { ...quietStart, ...patch }
+    })
+    if (!ok) resetSound(saved)
+  }
+  async function choose(gesture: Gesture, patch: Partial<Pick<SoundPreferences, 'mode' | 'foley'>>) {
+    if (await enableSound(patch, gesture)) remember({ ...patch, chosen: true })
+  }
+  function silence() {
+    mute()
+    remember({ mode: 'off', foley: false, chosen: true })
+  }
+  function resume(gesture: Gesture) {
+    void enableSound({ mode: saved.mode, foley: saved.foley }, gesture)
+  }
+  function adjust(gesture: Gesture, value: number) {
+    if (!inForeground(gesture) || !Number.isFinite(value)) return
+    const gain = Math.min(1, Math.max(0, value))
+    level(gain)
+    remember({ level: gain })
+  }
+  function touch(gesture: Gesture, value: boolean) {
+    if (!inForeground(gesture)) return
+    vibration(value, gesture)
+    remember({ touch: value })
+  }
+  return { s, saved, active, pending, choose, silence, resume, adjust, touch }
+}
+
+export function FirstSoundChoice() {
+  const { s, saved, choose, silence } = useControls()
+  if (saved.chosen) return null
   return (
-    <button className="icon quick-mute" type="button" aria-label="关闭旅途声音" onClick={mute}>
+    <section className="first-sound-choice" aria-label="第一站声音选择">
+      <p>旅途中想听什么？日语对白可以单独点播。</p>
+      <div role="group" aria-label="选择旅途声音">
+        <button type="button" onClick={silence}>
+          保持安静
+        </button>
+        <button type="button" onClick={(e) => void choose(e, { mode: 'place' })}>
+          沿途环境
+        </button>
+        <button type="button" onClick={(e) => void choose(e, { mode: 'score' })}>
+          手帐配乐
+        </button>
+      </div>
+      {s.error && <p role="status">{s.error}</p>}
+    </section>
+  )
+}
+
+export function SoundToggle() {
+  const { s, active, pending, silence, resume } = useControls()
+  if (!active && !pending) return null
+  const label = active ? '关闭旅途声音' : '恢复旅途声音'
+  return (
+    <button
+      className="icon quick-mute"
+      type="button"
+      aria-label={label}
+      title={label}
+      onClick={active ? silence : resume}
+    >
       {s.playing ? <Volume2 /> : <VolumeX />}
     </button>
   )
 }
+
 export function SoundSettings() {
-  const s = useSound()
+  const { s, saved, pending, choose, resume, adjust, touch } = useControls()
   const { p, assessment } = useApp()
   const [page] = location.hash.slice(1).split('/')
   const here = allowed({ page: page || 'journal', day: p.day, blocked: !!assessment })
@@ -52,15 +140,17 @@ export function SoundSettings() {
       <summary>
         旅途声音{' '}
         <small>
-          {s.playing === 'postcard'
-            ? '手帐配乐'
-            : s.playing === 'hakata'
-              ? '博多站台'
-              : s.playing === 'unzen'
-                ? '云仙泉水'
-                : s.mode === 'off' && !s.foley
-                  ? '关'
-                  : '已开启'}
+          {pending
+            ? '待开启'
+            : s.playing === 'postcard'
+              ? '手帐配乐'
+              : s.playing === 'hakata'
+                ? '博多站台'
+                : s.playing === 'unzen'
+                  ? '云仙泉水'
+                  : saved.mode === 'off' && !saved.foley
+                    ? '关'
+                    : '已开启'}
         </small>
       </summary>
       <div role="group" aria-label="旅途背景音">
@@ -74,15 +164,15 @@ export function SoundSettings() {
           <button
             key={id}
             type="button"
-            aria-pressed={s.mode === id}
-            onClick={() => void enableSound({ mode: id })}
+            aria-pressed={saved.mode === id}
+            onClick={(e) => void choose(e, { mode: id })}
           >
             {name}
           </button>
         ))}
       </div>
       <p>
-        {s.mode === 'place'
+        {saved.mode === 'place'
           ? '博多听站台，云仙听泉水。其他地区暂时保持安静。'
           : '背景音只在手帐、地图和故事里响起。'}
         {!here ? '返回旅程后生效。' : ''}
@@ -90,16 +180,23 @@ export function SoundSettings() {
       <label>
         <input
           type="checkbox"
-          checked={s.foley}
-          onChange={(e) => void enableSound({ foley: e.target.checked })}
+          checked={saved.foley}
+          onChange={(e) => void choose(e, { foley: e.target.checked })}
         />{' '}
         翻页、盖章和答题音效
       </label>
-      {'vibrate' in navigator && (
-        <label>
-          <input type="checkbox" checked={s.touch} onChange={(e) => vibration(e.target.checked)} />{' '}
-          答题时轻振
-        </label>
+      {('vibrate' in navigator || hasNativeHaptics()) && (
+        <>
+          <label>
+            <input type="checkbox" checked={saved.touch} onChange={(e) => touch(e, e.target.checked)} />{' '}
+            答题时轻振
+          </label>
+          {saved.touch && !s.touch && (
+            <button type="button" className="link" onClick={(e) => touch(e, true)}>
+              恢复答题轻振
+            </button>
+          )}
+        </>
       )}
       <label>
         旅途音量{' '}
@@ -108,12 +205,17 @@ export function SoundSettings() {
           aria-label="旅途音量"
           min={0}
           max={100}
-          value={Math.round(s.level * 100)}
-          onChange={(e) => level(Number(e.target.value) / 100)}
+          value={Math.round(saved.level * 100)}
+          onChange={(e) => adjust(e, Number(e.target.value) / 100)}
         />
-        <small>{Math.round(s.level * 100)}%</small>
+        <small>{Math.round(saved.level * 100)}%</small>
       </label>
-      <p>听日语、录音、做题时背景音会停下。只对本次打开生效，重新打开默认安静。</p>
+      <p>偏好随进度保存。重新打开后，点声音按钮才会响。听日语、录音或做题时会暂停背景音。</p>
+      {pending && (
+        <button type="button" className="btn secondary" onClick={resume}>
+          恢复旅途声音
+        </button>
+      )}
       {s.error && <p role="status">{s.error}</p>}
       <Downloads
         day={p.day}

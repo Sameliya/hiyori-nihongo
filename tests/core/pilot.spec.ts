@@ -1,3 +1,6 @@
+import { liveService } from '../live-service.mjs'
+import { createHash } from 'node:crypto'
+import { readRecord } from '../../src/lib/domains'
 import type { Page } from '@playwright/test'
 import { readFile } from 'node:fs/promises'
 import { expect, test } from '../observe'
@@ -65,7 +68,7 @@ test('未同意不记内测，完成首站后满七天才有新题，导出不�
   await expect.poll(async () => (await stored(page))?.first.finished).toBe(true)
   const first = await stored(page)
   expect(first?.first).toMatchObject({ fresh: true, finished: true, independent: false })
-  const before = (await progress(page)).drafts['adventure:v1:1']
+  const before = readRecord(await progress(page), 'adventure:v1:1')
   await at(24)
   await page.goto('/#today')
   await expect(page.locator('.today-paper')).toBeVisible()
@@ -120,9 +123,116 @@ test('未同意不记内测，完成首站后满七天才有新题，导出不�
   await expect(page.locator('.journal-start')).toBeVisible()
   const after = await progress(page)
   expect(after.cards['snapshot:reply:1']).toEqual(cue)
-  expect(after.drafts['adventure:v1:1']).toEqual(before)
+  expect(readRecord(after, 'adventure:v1:1')).toEqual(before)
   expect(after.transfer?.['1'].first?.pick).toBe(1)
   expect(await stored(page)).toBeNull()
   expect(posts).toEqual([])
   expect(outside).toEqual([])
+})
+
+test('同源内测服务须单独同意，断网只保留一份快照，退出只补发删除', async ({ page, context, baseURL }) => {
+  test.setTimeout(60000)
+  const observed: { revision: number; read: boolean; hint: boolean }[] = []
+  const issues: string[] = []
+  let deletes = 0
+  let erasure = ''
+  const server = await liveService(baseURL!, (req, status) => {
+    if (req.path !== 'pilot/record' || status !== 200) issues.push('wrong route or status')
+    const token = req.authorization?.match(/^Bearer ([0-9a-f]{64})$/)?.[1]
+    if (!token) issues.push('missing credential')
+    if (req.method === 'DELETE') {
+      if (token && createHash('sha256').update(token).digest('hex') !== erasure)
+        issues.push('wrong erasure receipt')
+      if (req.body !== undefined) issues.push('unexpected DELETE data')
+      deletes++
+      return
+    }
+    if (req.method !== 'POST') issues.push('unexpected method')
+    const text = JSON.stringify(req.body)
+    if (
+      /山口|リン|田中|姓名|hiyori\.v1|https?:|sample|joined|timezone|created|clock|erase|write|credentials|original|drafts|settings|secret|\bname\b/i.test(
+        text,
+      ) ||
+      (!!token && text.includes(token))
+    )
+      issues.push('private data')
+    const data = req.body as {
+      id: string
+      revision: number
+      steps: { station: number; step: number; transcript: boolean; hint: boolean }[]
+    }
+    if (erasure && erasure !== data.id) issues.push('unexpected second registration')
+    erasure = data.id
+    const step = data.steps.find((x) => x.station === 1 && x.step === 1)
+    observed.push({ revision: data.revision, read: !!step?.transcript, hint: !!step?.hint })
+  })
+  try {
+    await page.goto(server.url + '/')
+    await expect(page.locator('.status-dot.ready')).toBeVisible()
+    const box = await settings(page)
+    await expect(box.getByRole('button', { name: '加入并自动回传' })).toBeVisible()
+    expect(observed.length).toBe(0)
+    await tap(page, '同意并开始本机记录')
+    await expect(box.locator('summary')).toContainText('仅本机')
+    await expect(box.getByRole('button', { name: '加入并自动回传' })).toHaveCount(0)
+    await page.reload()
+    const local = await settings(page)
+    expect(observed.length).toBe(0)
+    await tap(page, '退出并清除记录', '确认退出并清除')
+    await expect(local.locator('summary')).toContainText('未加入')
+    expect(deletes).toBe(0)
+    await tap(page, '加入并自动回传')
+    await expect.poll(() => observed.length).toBeGreaterThan(0)
+    await expect(local.locator('summary')).toContainText('自动回传')
+    await page.reload()
+    await tap(page, '送出车票', '看日文')
+    await expect.poll(() => observed.some((x) => x.read), { timeout: 12000 }).toBe(true)
+    await context.setOffline(true)
+    try {
+      await expect.poll(() => page.evaluate(() => navigator.onLine)).toBe(false)
+      await tap(page, '给我一点提示')
+      await expect
+        .poll(() =>
+          page.evaluate(() => {
+            const s = JSON.parse(localStorage.getItem('hiyori-pilot:v1:/') ?? '{}')
+            return s.upload?.steps.length === 1 && s.upload.steps[0].hint && s.upload.ack < s.version
+          }),
+        )
+        .toBe(true)
+      expect(observed.some((x) => x.hint)).toBe(false)
+    } finally {
+      await context.setOffline(false)
+    }
+    await expect.poll(() => observed.some((x) => x.hint), { timeout: 12000 }).toBe(true)
+    const before = readRecord(await progress(page), 'adventure:v1:1')
+    const quit = await settings(page)
+    await context.setOffline(true)
+    try {
+      await expect.poll(() => page.evaluate(() => navigator.onLine)).toBe(false)
+      await tap(page, '退出并清除记录', '确认退出并清除')
+      await expect(quit).toContainText('等待服务器确认删除')
+      const retained = await page.evaluate(() => ({
+        active: !!localStorage.getItem('hiyori-pilot:v1:/'),
+        waiting: Object.keys(JSON.parse(localStorage.getItem('hiyori-forget:v1:/') ?? '{}')).sort(),
+      }))
+      expect(retained).toEqual({ active: false, waiting: ['erase', 'expires', 'failures', 'retryAt'] })
+      expect(deletes).toBe(0)
+      await page.reload()
+      await expect(page.locator('.scene-step h2')).toBeVisible()
+    } finally {
+      await context.setOffline(false)
+    }
+    const count = observed.length
+    await expect.poll(() => deletes, { timeout: 12000 }).toBe(1)
+    await expect
+      .poll(() => page.evaluate(() => localStorage.getItem('hiyori-forget:v1:/') === null))
+      .toBe(true)
+    expect(observed.length).toBe(count)
+    expect(readRecord(await progress(page), 'adventure:v1:1')).toBe(before)
+    expect(issues).toEqual([])
+    expect(server.db.prepare('SELECT COUNT(*) n FROM pilot_records').get()?.n).toBe(0)
+    expect(server.db.prepare('SELECT COUNT(*) n FROM pilot_erased').get()?.n).toBe(1)
+  } finally {
+    await server.close()
+  }
 })

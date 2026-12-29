@@ -1,3 +1,4 @@
+import { readRecord, removeRecord } from '../src/lib/domains'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
@@ -34,7 +35,7 @@ const links: CabinetLink[] = readFileSync('content/typecase/drawers.txt', 'utf8'
   .split(/\r?\n/)
   .map((keys, i) => ({ day: i + 1, keys, path: casePath(i + 1) }))
 const [a, b] = trays
-const raw = (p: Profile, t: Tray): string | undefined => p.drafts[drawerKey(t.day, t.index)]
+const raw = (p: Profile, t: Tray): string | undefined => readRecord(p, drawerKey(t.day, t.index))
 const begin = (seed = 42): TypeAction => ({ type: 'begin', seed })
 const set = (value: string): TypeAction => ({ type: 'set', value })
 const spell = (value: string): TypeAction => ({ type: 'spell', value })
@@ -247,7 +248,12 @@ test('同一存档走完所有盘两轮，错答和辅助分开统计，4272 次
   assert.ok(tally.boxes.every((c) => c.trays.every((t) => t.status === 'filed')))
   assert.deepEqual(cabinets, original)
   assert.deepEqual(diagnostics(p), diagnostics(before))
-  assert.deepEqual((await restore(await backup(p, ''), '')).drafts, p.drafts)
+  const migrated = await restore(await backup(p, ''), '')
+  assert.deepEqual(migrated.domains?.quiz?.['1:0'], { first: null, answer: 2 })
+  assert.deepEqual(migrated.domains?.typecase, p.domains?.typecase)
+  const legacy = { ...p.drafts }
+  delete legacy['quiz:1:0']
+  assert.deepEqual(migrated.drafts, legacy)
   assert.equal(currentXp(p) - currentXp(before), 4272)
   const added = p.log.splice(before.log.length)
   assert.equal(added.length, 4272)
@@ -261,7 +267,7 @@ test('同一存档走完所有盘两轮，错答和辅助分开统计，4272 次
         delete p.awards[id]
       }
     }
-    delete p.drafts[drawerKey(t.day, t.index)]
+    removeRecord(p, drawerKey(t.day, t.index))
   }
   delete p.drafts[caseCursor]
   assert.deepEqual(p, before)

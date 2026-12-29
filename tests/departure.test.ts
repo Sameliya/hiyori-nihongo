@@ -1,3 +1,4 @@
+import { readRecord, removeRecord } from '../src/lib/domains'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
@@ -16,7 +17,7 @@ import { shuffle } from '../src/lib/exam'
 
 function run(first: Guide['first'], seed = 17) {
   const profile = fresh()
-  const raw = () => profile.drafts[guideKey]
+  const raw = () => readRecord(profile, guideKey)
   const state = () => readGuide(raw())!
   const position = () => locate(state())!
   function send(action: GuideAction) {
@@ -163,7 +164,7 @@ test('选项乱序与存档往返一致，重选只清路书，旧提交不能�
   g.profile.day = 77
   g.profile.drafts['note:77'] = '写给明天的自己'
   const before = structuredClone(g.profile)
-  delete before.drafts[guideKey]
+  removeRecord(before, guideKey)
   const stale = g.raw()
   const slots = new Set<number>()
   for (let seed = 0; seed < 64; seed++) {

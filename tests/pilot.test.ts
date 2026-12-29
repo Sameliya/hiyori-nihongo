@@ -11,6 +11,7 @@ import { keepReply, replyCue } from '../src/pilot/reply'
 import { firstMark } from '../src/cast/replies'
 import { readFileSync } from 'node:fs'
 import {
+  excludeImported,
   areaOf,
   enroll,
   exportReport,
@@ -89,6 +90,8 @@ test('站台独立完成需要听完两位旅客和留言，旧记录或重玩�
   s.firstRun![0].transcript = true
   assert.equal(firstMark(p, 1, s), '借助原文或提示')
   s.firstRun![0].misses = 1
+  assert.equal(firstMark(p, 1, s), '订正后完成')
+  s.firstRun![0].misses = 2
   assert.equal(firstMark(p, 1, s), '核对过线索')
 })
 test('十一站各自等待满一百六十八小时，新题的提示与首答单独保留', async () => {
@@ -260,4 +263,26 @@ test('匿名导出仅含固定代号和相对天数，封闭 30 天后冻结资�
       days: [{ day: 0, active: true, last: 'other', areas: ['other'] }],
     }).success,
   )
+})
+
+test('恢复和拉取其他设备的首通不冒充本机内测学习或抬高 D0 完成', () => {
+  const blank = fresh(),
+    incoming = fresh()
+  const pilot = sample(blank)
+  clear(incoming, 1, now + 1200)
+  clear(incoming, 2, now - 1)
+  excludeImported(pilot, blank, incoming)
+  observe(pilot, incoming, 'adventure/1', false, now + 3000)
+  observe(pilot, incoming, 'adventure/2', false, now + 3200)
+  assert.deepEqual(pilot.learnt, {})
+  assert.deepEqual(pilot.omit, [1, 2])
+  assert.equal(pilot.first.fresh, true)
+  assert.equal(pilot.first.step, 0)
+  assert.equal(pilot.first.finished, false)
+  assert.equal(pilot.days[0].active, false)
+  assert.equal(markTransfer(pilot, '1', true, false, now + week + 5000), false)
+  clear(incoming, 3, now + 4000)
+  observe(pilot, incoming, 'adventure/3', true, now + 4100)
+  assert.equal(pilot.learnt[3], now + 4000)
+  assert.ok(localSchema.safeParse(pilot).success)
 })

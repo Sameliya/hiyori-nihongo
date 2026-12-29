@@ -1,3 +1,4 @@
+import { readRecord } from '../../src/lib/domains'
 import { quietMedia, quiet } from '../../scripts/quiet-media.mjs'
 import type { Page } from '@playwright/test'
 import type { Profile } from '../../src/lib/profile'
@@ -10,7 +11,7 @@ const button = (page: Page, name: string) => page.getByRole('button', { name, ex
 const read = (page: Page): Promise<Profile> =>
   page.evaluate(() => JSON.parse(localStorage.getItem('hiyori.v1') || '{}'))
 const entry = async (page: Page, number: number): Promise<Update> =>
-  JSON.parse((await read(page)).drafts['revisit:v1:N1B:' + number])
+  JSON.parse(readRecord(await read(page), 'revisit:v1:N1B:' + number)!)
 const paper = (page: Page) => page.locator('.study-paper').filter({ hasText: 'N1 B 卷' })
 
 async function blocked(page: Page) {

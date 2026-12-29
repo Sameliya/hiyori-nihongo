@@ -1,3 +1,4 @@
+import { readRecord, removeRecord } from '../src/lib/domains'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
@@ -39,7 +40,8 @@ const course = { ...readSources().courses[2], ...routeFor(3) }
 const book = fresh
 
 function act(p: Profile, i: DutyIndex, when: number, ...moves: DutyAction[]) {
-  for (const move of moves) assert.ok(changeDuty(p, shift, i, p.drafts[dutyKey(shift.id)], move, when))
+  for (const move of moves)
+    assert.ok(changeDuty(p, shift, i, readRecord(p, dutyKey(shift.id)), move, when))
 }
 function handoff(p: Profile) {
   act(
@@ -63,11 +65,11 @@ function handoff(p: Profile) {
   )
 }
 function deliver(p: Profile, at: number, move: Move) {
-  assert.ok(post(p, bag, p.drafts[officeKey(bag.day)], move, at))
+  assert.ok(post(p, bag, readRecord(p, officeKey(bag.day)), move, at))
 }
 function round(p: Profile, at: number) {
   while (true) {
-    const r = readOffice(p.drafts[officeKey(bag.day)], bag)?.round
+    const r = readOffice(readRecord(p, officeKey(bag.day)), bag)?.round
     assert.ok(r)
     if (finished(r)) return r
     const { w, listen } = delivery(bag, r)!
@@ -81,8 +83,8 @@ function round(p: Profile, at: number) {
 function print(p: Profile) {
   const k = drawerKey(tray.day, tray.index)
   const move = (action: TypeAction, at = seed) => {
-    assert.ok(work(p, tray, p.drafts[k], action, at))
-    return loadCase(p.drafts[k], tray)!
+    assert.ok(work(p, tray, readRecord(p, k), action, at))
+    return loadCase(readRecord(p, k), tray)!
   }
   let s = move({ type: 'begin', seed: 27 })
   for (let i = 0; i < 4; i++) {
@@ -99,7 +101,7 @@ function print(p: Profile) {
 function publish(p: Profile) {
   const k = issueKey(issue.day)
   const move = (n: number, a: PrintAction, at = seed, side: 'proof' | 'news' = 'proof') =>
-    assert.ok(editIssue(p, issue, p.drafts[k], side, n, a, at))
+    assert.ok(editIssue(p, issue, readRecord(p, k), side, n, a, at))
   for (let i = 0; i < 3; i++) {
     move(i, { type: 'answer', value: 0 })
     move(i, { type: 'advance' })
@@ -192,13 +194,13 @@ test('回访只在合上反馈后完成，订正保留首错，下一天才有�
   visited(p)
   const q = course.trip!.echoes[0]
   const send = (text: string, at = now) =>
-    assert.ok(assess(p, course, p.drafts[memoryKey(3)], 0, { kind: 'respond', text }, at))
+    assert.ok(assess(p, course, readRecord(p, memoryKey(3)), 0, { kind: 'respond', text }, at))
   const close = (at = now) =>
-    assert.ok(assess(p, course, p.drafts[memoryKey(3)], 0, { kind: 'close' }, at))
+    assert.ok(assess(p, course, readRecord(p, memoryKey(3)), 0, { kind: 'close' }, at))
   assert.ok(beginToday(p, now))
   send(q.distractors![0])
   assert.equal(todayPlan(p, now).complete, false)
-  assert.ok(assess(p, course, p.drafts[memoryKey(3)], 0, { kind: 'fix', text: q.accept[0] }, now))
+  assert.ok(assess(p, course, readRecord(p, memoryKey(3)), 0, { kind: 'fix', text: q.accept[0] }, now))
   assert.equal(todayPlan(p, now).complete, false)
   close()
   assert.ok(todayPlan(p, now).complete)
@@ -208,7 +210,7 @@ test('回访只在合上反馈后完成，订正保留首错，下一天才有�
   send(q.accept[0], now + day)
   close(now + day)
   assert.ok(todayPlan(p, now + day).complete)
-  const s = readStamps(p.drafts[memoryKey(3)])[0]
+  const s = readStamps(readRecord(p, memoryKey(3)))[0]
   assert.equal(s.firstHit, false)
   assert.equal(s.tries, 2)
 })
@@ -316,7 +318,7 @@ test('正在进行的普通词袋不会被回投打断，损坏的旧页在预�
   assert.deepEqual(p, before)
   difficult(p, 'd2-4')
   assert.deepEqual(kinds(p), ['cards'])
-  assert.equal(readOffice(p.drafts[officeKey(1)])?.round?.mode, 'new')
+  assert.equal(readOffice(readRecord(p, officeKey(1)))?.round?.mode, 'new')
 })
 
 test('真实备份只携带来源引用，换页与重新导入后仍定位未结束的一项', async () => {
@@ -420,7 +422,7 @@ test('某个来源已不存在时，不假装这一项已完成，也不锁死�
   handoff(p)
   visited(p)
   assert.ok(beginToday(p, now))
-  delete p.drafts[dutyKey(shift.id)]
+  removeRecord(p, dutyKey(shift.id))
   const plan = todayPlan(p, now)
   assert.equal(plan.tasks[0].status, 'missing')
   assert.equal(plan.done, 0)

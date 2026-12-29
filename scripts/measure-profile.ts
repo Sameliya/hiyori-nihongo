@@ -1,3 +1,6 @@
+import { migrateKnowledge } from '../src/knowledge/engine'
+import { reconcileBonds } from '../src/bonds/engine'
+import { readRecord, writeRecord } from '../src/lib/domains'
 import { quietMedia } from './quiet-media.mjs'
 /**
  * HIYORI_MOBILE=1 HIYORI_PORT=5196 node --import tsx scripts/measure-profile.ts
@@ -71,9 +74,9 @@ function journey() {
       : stops.find((v) => v.day === d.day)!
     const key = sessionKey(stop)
     const when = epoch + d.day * day
-    const state = () => resume(stop, p.drafts[key], d.day)
+    const state = () => resume(stop, readRecord(p, key), d.day)
     function send(action: Action) {
-      assert.ok(perform(p, stop, d, state(), p.drafts[key], action, when))
+      assert.ok(perform(p, stop, d, state(), readRecord(p, key), action, when))
     }
     for (let step = 0; step < stop.steps; step++) {
       const task = taskFor(stop, d, state())!
@@ -91,15 +94,15 @@ function journey() {
     const recall = memoryKey(d.day)
     for (const [i, q] of (d.trip?.echoes ?? d.echoes!).entries()) {
       const time = when + (i + 1) * 10 * day
-      assert.ok(assess(p, d, p.drafts[recall], i, { kind: 'respond', text: q.accept[0] }, time))
-      assert.ok(assess(p, d, p.drafts[recall], i, { kind: 'close' }, time))
+      assert.ok(assess(p, d, readRecord(p, recall), i, { kind: 'respond', text: q.accept[0] }, time))
+      assert.ok(assess(p, d, readRecord(p, recall), i, { kind: 'close' }, time))
     }
   }
   assert.equal(passport(p).count, 100)
   for (const ch of chapters) {
     const key = letterKey(ch)
-    for (const index of ch.task.answer) sendMove(p, ch, p.drafts[key], { kind: 'pick', index })
-    sendMove(p, ch, p.drafts[key], { kind: 'check' })
+    for (const index of ch.task.answer) sendMove(p, ch, readRecord(p, key), { kind: 'pick', index })
+    sendMove(p, ch, readRecord(p, key), { kind: 'check' })
     assert.ok(postState(p, ch).sent)
   }
   assert.equal(chapters.length, 17)
@@ -107,7 +110,7 @@ function journey() {
     const key = trialKey(form.id)
     let at = epoch + (120 + i * 4) * day
     function send(action: Decision) {
-      assert.ok(changeTrial(p, form, p.drafts[key], action, (at += 10000)))
+      assert.ok(changeTrial(p, form, readRecord(p, key), action, (at += 10000)))
     }
     for (let n = 0; n < 3; n++) {
       send({ type: 'start', seed: 10 * i + n })
@@ -122,7 +125,7 @@ function journey() {
       send({ type: 'finish' })
       at += day
     }
-    assert.equal(readTrial(p.drafts[key])?.rounds, 3)
+    assert.equal(readTrial(readRecord(p, key))?.rounds, 3)
   }
   let count = 0
   for (const bag of bags) {
@@ -145,8 +148,8 @@ function journey() {
     for (let i = 1; i <= sets; i++)
       logEvent(p, 'office:' + bag.day + ':' + i, '词汇', true, 4, bag.day, '过关', 0, at + i * 60000)
     const key = officeKey(bag.day)
-    p.drafts[key] = JSON.stringify(data)
-    assert.deepEqual(readOffice(p.drafts[key], bag), data)
+    writeRecord(p, key, data)
+    assert.deepEqual(readOffice(readRecord(p, key), bag), data)
   }
   assert.equal(count, 4290)
   p.day = 100
@@ -175,12 +178,12 @@ function addTypecase(p: Profile) {
     const key = drawerKey(tray.day, tray.index)
     let at = epoch + tray.day * day + tray.index * 600000
     function send(action: TypeAction) {
-      assert.ok(work(p, tray, p.drafts[key], action, (at += 10000)), key)
+      assert.ok(work(p, tray, readRecord(p, key), action, (at += 10000)), key)
     }
     send({ type: 'begin', seed })
     for (let i = 0; i < 8; i++) {
       if (i === 4) at += day
-      const item = promptAt(tray, loadCase(p.drafts[key], tray)!)
+      const item = promptAt(tray, loadCase(readRecord(p, key), tray)!)
       if (i < 4) send({ type: 'set', value: item.glyph })
       else {
         if (i === 4) send({ type: 'spell', value: 'んんん' })
@@ -195,7 +198,7 @@ function addTypecase(p: Profile) {
       }
       send({ type: 'keep' })
     }
-    assert.equal(phase(loadCase(p.drafts[key], tray)!, at), 'filed')
+    assert.equal(phase(loadCase(readRecord(p, key), tray)!, at), 'filed')
   }
   assert.equal(Object.keys(p.items).length, 984)
 }
@@ -208,7 +211,7 @@ function addPress(p: Profile) {
       if (side === 'news') at += day
       for (const n of issue.notes.keys()) {
         function send(action: PrintAction) {
-          assert.ok(editIssue(p, issue, p.drafts[key], side, n, action, (at += 10000)), key)
+          assert.ok(editIssue(p, issue, readRecord(p, key), side, n, action, (at += 10000)), key)
         }
         if (n === 1) {
           send({ type: 'answer', value: 2 })
@@ -225,12 +228,12 @@ function addPress(p: Profile) {
 
 function addTrialRepairs(p: Profile) {
   for (const form of packets) {
-    const paper = p.drafts[trialKey(form.id)]
+    const paper = readRecord(p, trialKey(form.id))
     const qs = questions(form)
     const key = repairKey(form.id)
     const state = repairSession(readTrial(paper)!, qs)!
     const send = (action: RepairAction) =>
-      assert.ok(changeRepair(p, form.id, qs, paper, p.drafts[key], action), key)
+      assert.ok(changeRepair(p, form.id, qs, paper, readRecord(p, key), action), key)
     for (const index of state.group) {
       if (qs[index].tape) send({ type: 'heard' })
       send({ type: 'pick', value: qs[index].correct })
@@ -259,7 +262,7 @@ function addExams(p: Profile) {
       const key = entryKey(id, item.number)
       const q = paper[item.number - 1]
       const send = (action: PracticeAction) =>
-        assert.ok(submitPractice(p, id, q, item, p.drafts[key], action), key)
+        assert.ok(submitPractice(p, id, q, item, readRecord(p, key), action), key)
       if ('choices' in item) send({ type: 'answer', position: item.correct })
       else {
         if (q.bank === '听力') send({ type: 'reveal' })
@@ -297,6 +300,8 @@ function completeProfile(p: Profile) {
 }
 
 async function fixture(name: string, p: Profile) {
+  reconcileBonds(p, Date.now())
+  migrateKnowledge(p)
   const bytes = Buffer.from(await backup(p, ''), 'utf8')
   return {
     name,
@@ -519,15 +524,17 @@ async function run(browser: Browser, width: number, height: number, cpu: number,
     const exportMs = Math.round(performance.now() - exporting)
     const snapshot = await restore(bytes.toString('utf8'), '')
     const key = trialKey(packet.id)
-    const attempt = readTrial(snapshot.drafts[key])!
+    const attempt = readTrial(readRecord(snapshot, key))!
     assert.equal(attempt.current.index, writtenCount - 1)
     assert.ok(attempt.current.marks.slice(0, writtenCount).every((v) => v >= 0))
     if (data) {
       assert.equal(attempt.rounds, 3)
-      assert.deepEqual(attempt.first, readTrial(data.p.drafts[key])?.first)
+      assert.deepEqual(attempt.first, readTrial(readRecord(data.p, key))?.first)
       const expected = JSON.parse(data.bytes.toString('utf8')).profile
       expected.revision = snapshot.revision
-      expected.drafts[key] = snapshot.drafts[key]
+      expected.domains.trial[packet.id] = snapshot.domains!.trial![packet.id]
+      assert.ok(snapshot.changes?.some((e) => e.changes.includes('trial')))
+      expected.changes = snapshot.changes
       assert.deepEqual(snapshot, expected)
     }
     if (complete) {
@@ -614,7 +621,7 @@ const inputs = complete
         await fixture('journey', accumulated),
         await fixture('journey+4290 FSRS x3', addReviews(structuredClone(accumulated))),
       ]
-const browser = await chromium.launch()
+const browser = await chromium.launch({ args: ['--mute-audio', '--disable-audio-output'] })
 try {
   console.log(
     JSON.stringify({

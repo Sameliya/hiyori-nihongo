@@ -110,6 +110,7 @@ def align(text,rules):
         for j in range(min(len(tokens),i+9),i,-1):
             k=text[start:tokens[j-1].end()]
             val=local.get(k) or rules.get(k)
+            if k=='店' and text.startswith('長年店を守った'):val='みせ'
             if k=='箱':val='はこ'
             if k=='雨':val='あめ'
             if k=='下' and '時計の下' in text:val='した'

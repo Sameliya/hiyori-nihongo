@@ -244,6 +244,8 @@ function ExamHistory() {
     </section>
   )
 }
+import { MasteryPanel } from '../knowledge'
+import { EditionLink } from '../edition'
 export function Growth() {
   const { p, go, open, commit } = useApp()
   const { chain, canSave, gap, attended } = streak(p)
@@ -329,6 +331,8 @@ export function Growth() {
       <button className="btn secondary" onClick={() => go('readiness')}>
         N1 备考记录 <ChevronRight />
       </button>
+      <MasteryPanel />
+      <EditionLink />
       <h3>能力雷达 · 首答正确率</h3>
       <Radar />
       <p className="muted small">

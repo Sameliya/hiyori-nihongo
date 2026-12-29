@@ -1,5 +1,6 @@
 import type { Locator, Page } from '@playwright/test'
 import { expect, test } from '../observe'
+import { fileSlip } from '../encounter-helper'
 import type { Session } from '../../src/adventure/session'
 
 test.use({
@@ -18,7 +19,7 @@ const target = (page: Page, key: string) => page.locator('[data-object-target="'
 const current = (page: Page, day: number) =>
   page.evaluate((n) => {
     const profile = JSON.parse(localStorage.getItem('hiyori.v1')!)
-    return (JSON.parse(profile.drafts['adventure:v1:' + n]) as Session).current
+    return (profile.domains!.adventure![n] as Session).current
   }, day)
 async function checkWidth(page: Page) {
   await page.evaluate(() => document.fonts.ready)
@@ -201,6 +202,21 @@ test('左右邮筒可来回分信，刷新后投递草稿仍能继续', async ({
 test('客房钥匙可以递到柜台，第二位客人不覆盖第一张预订', async ({ page, browserName }) => {
   await begin(page, 9)
   const key = decisions(page, '庭院旁的小房间')
+  const wrong = decisions(page, '马路旁的大房间')
+  await wrong.tap()
+  await expect(page.locator('.scene-outcome .warn')).toContainText('千代')
+  await expect(page.locator('.encounter-proof')).toHaveCount(0)
+  await expect(key).toBeEnabled()
+  if (browserName === 'chromium') await move(page, 9, wrong, target(page, 'give'))
+  else await wrong.tap()
+  const again = page.getByRole('dialog', { name: '还按刚才那样交吗？' })
+  await expect(again).toBeVisible()
+  expect((await current(page, 9)).misses).toBe(1)
+  await again.getByRole('button', { name: '按原样再交', exact: true }).tap()
+  await expect(page.locator('.encounter-proof')).toBeVisible()
+  await expect(key).toBeDisabled()
+  expect((await current(page, 9)).misses).toBe(2)
+  await fileSlip(page, 9)
   if (browserName === 'chromium') await move(page, 9, key, target(page, 'give'))
   else await key.tap()
   await next(page)

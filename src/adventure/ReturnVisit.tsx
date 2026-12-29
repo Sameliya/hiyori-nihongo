@@ -1,3 +1,4 @@
+import { readRecord } from '../lib/domains'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { ArrowLeft, ArrowRight, BookOpen, ChevronRight, Mail, NotebookPen, RotateCcw } from 'lucide-react'
 import { useApp, dayPath } from '../lib/app'
@@ -194,7 +195,7 @@ function Visit({ card, next }: { card: Recall; next: () => void }) {
   const { p, go, confirm, locked } = useApp()
   const d = useLesson(card.day)
   const q = (d.trip?.echoes ?? d.echoes)![card.index]
-  const raw = p.drafts[memoryKey(d.day)]
+  const raw = readRecord(p, memoryKey(d.day))
   const [busy, wait] = useState(false)
   const [input, set] = useState('')
   const [message, notify] = useState<'' | 'mismatch' | 'changed'>('')

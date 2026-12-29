@@ -23,7 +23,7 @@ export default defineConfig({
           {
             name: 'phone-webkit',
             testMatch:
-              /core[\\/](?:map-spread|objects|handoff-board|morning|today|finale|pilot|sound|weekly|close-reading|duty|partial-cache|exam-concurrency|review-listening|typecase|topic-report|phone-flow|reply-board|photos|exam-focus|press|departure|adventure|advanced|visits|letters|trial|office|mementos|readiness|landing)\.spec\.ts/,
+              /core[\\/](?:features|season-path|knowledge|bonds|regional|edition|cloud|services|map-spread|objects|handoff-board|morning|today|finale|pilot|sound|weekly|close-reading|duty|partial-cache|exam-concurrency|review-listening|typecase|topic-report|phone-flow|reply-board|photos|exam-focus|press|departure|adventure|advanced|visits|letters|trial|office|mementos|readiness|landing)\.spec\.ts/,
             use: {
               ...phone,
               browserName: 'webkit' as const,

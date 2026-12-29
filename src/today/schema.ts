@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { knowledgeIdSchema } from '../knowledge/schema'
 
 // References only. Each source keeps its own history and eligibility rules.
 // The queue never copies the exercise text, choice order, or an answer.
@@ -9,7 +10,16 @@ const flash = z.strictObject({
   reps: z.int().nonnegative(),
   due: z.iso.datetime(),
 })
+const drill = flash.extend({ id: knowledgeIdSchema })
 const ticket = z.discriminatedUnion('kind', [
+  drill
+    .extend({
+      kind: z.literal('knowledge'),
+      more: z.array(drill).min(1).max(2).optional(),
+    })
+    .refine(
+      (t) => new Set([t.id, ...(t.more ?? []).map((r) => r.id)]).size === 1 + (t.more?.length ?? 0),
+    ),
   z.strictObject({
     kind: z.literal('cards'),
     cards: z
@@ -42,7 +52,7 @@ export const todaySchema = z
     date: z.iso.date(),
     startedAt: time,
     tasks: z.array(ticket).min(1).max(3),
-    focus: z.enum(['cards', 'duty', 'office', 'typecase', 'press', 'recall']).optional(),
+    focus: z.enum(['cards', 'duty', 'office', 'typecase', 'press', 'recall', 'knowledge']).optional(),
   })
   .refine((s) => new Set(s.tasks.map((t) => t.kind)).size === s.tasks.length)
   .refine((s) => s.focus == null || s.tasks.some((t) => t.kind === s.focus))

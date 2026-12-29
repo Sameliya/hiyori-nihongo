@@ -43,6 +43,19 @@ function openApp() {
   spawn(args[0], args.slice(1), { detached: true, stdio: 'ignore', windowsHide: true }).unref()
 }
 if (!existsSync(resolve(home, 'index.html'))) throw Error('请先运行 npm run build')
+// The portable ZIP is static. Only a source checkout with an explicitly
+// configured database imports the optional backend.
+let backend
+if (process.env.HIYORI_DB) {
+  const { openServiceFile, createServices, apiHandler } = await import('../server/services.mjs')
+  const db = openServiceFile()
+  const services = createServices(db)
+  backend = { services, respond: apiHandler(services, { origin: [local, 'http://localhost:' + port] }) }
+  services.purge()
+  const interval = setInterval(() => services.purge(), 3600000)
+  interval.unref()
+  process.once('exit', () => db.close())
+}
 const textCache = new Map()
 const server = createServer((req, res) => {
   res.setHeader('X-Hiyori', '1')
@@ -60,6 +73,12 @@ const server = createServer((req, res) => {
       return
     }
     const pathname = decodeURIComponent(new URL(req.url, local).pathname)
+    if (backend && req.url.startsWith('/api/')) {
+      void backend.respond(req, res)
+      return
+    }
+    if (backend && /\/catalog(?:-[0-9a-f]+)?\.json$/.test(pathname))
+      res.setHeader('X-Hiyori-Services', backend.services.capabilities)
     if (req.url === '/__hiyori/chat') {
       void relay(req, res, port)
       return

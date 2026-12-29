@@ -35,9 +35,20 @@ export default defineConfig(({ command }) => ({
     target: 'es2022',
     sourcemap: 'hidden',
     assetsInlineLimit: 2000,
+    cssCodeSplit: false,
     rollupOptions: {
       output: {
         manualChunks(id) {
+          // Persistence coordinates the activity engines. Keep it above both
+          // the course and notebook layers so their schemas initialize first.
+          if (
+            /\/src\/(lib\/(storage|tutor)|knowledge\/(engine|mastery)|services\/replica|bonds\/engine)\.ts$/.test(
+              id,
+            )
+          )
+            return 'scenes'
+          if (/\/src\/(regional|bonds|edition|knowledge|services|native)\/.*\.tsx$/.test(id))
+            return 'chapters'
           if (/\/src\/story\/(south|middle|north)\.ts$/.test(id)) return 'letters'
           if (
             /\/src\/(encounter\/clues|finale\/(story|engine)|pilot\/(slips|journal|reply|metrics|transfer)|cast\/replies|today\/plan|duty\/record)\.ts$/.test(

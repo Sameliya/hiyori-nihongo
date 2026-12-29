@@ -1,13 +1,14 @@
+import { readRecord } from '../lib/domains'
 import { resume, sessionKey } from '../adventure/session'
 import type { Profile } from '../lib/profile'
 import { slips } from './slips'
 import { transferDay, type TransferBook } from './schema'
 
 export const week = 7 * 24 * 60 * 60 * 1000
-export type Learner = Pick<Profile, 'drafts'> & { transfer?: TransferBook }
+export type Learner = Pick<Profile, 'drafts' | 'domains'> & { transfer?: TransferBook }
 export function station(p: Learner, day: number) {
   const stop = { day, steps: 4 as const, title: '', task: '' }
-  const raw = p.drafts[sessionKey(stop)]
+  const raw = readRecord(p, sessionKey(stop))
   if (!raw) return null
   return resume(stop, raw, 0)
 }

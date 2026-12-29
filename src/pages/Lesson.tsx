@@ -1,3 +1,5 @@
+import { readRecord } from '../lib/domains'
+import { quizItem, wasCorrected, selection, selectAnswer, retryAnswer } from '../records/answers'
 import { Breakdown } from './Breakdown'
 import { useEffect, useRef, useState } from 'react'
 import {
@@ -568,7 +570,7 @@ function Reading({ d, next }: PartProps) {
   const size = readingSizes.find((v) => String(v) === p.drafts['reader:size']) ?? 20
   const spacing = readingSpacing.find((v) => v.label === p.drafts['reader:spacing']) ?? readingSpacing[1]
   const [show, setShow] = useState(false)
-  const begun = !!p.drafts[clueKey(d.day)]
+  const begun = !!readRecord(p, clueKey(d.day))
   const found = submitted(p, d)
   const learned = p.steps[d.day]?.includes('精读')
   const [clipping, find] = useState(begun && !found)
@@ -725,9 +727,9 @@ function Checkpoint({ d, next }: PartProps) {
   const { p, commit, open, go } = useApp()
   const chapter = chapterFor(day)
   const stop = stopFor(day)
-  const mission = stop && !resume(stop, p.drafts[sessionKey(stop)], 0).firstRun ? stop : null
+  const mission = stop && !resume(stop, readRecord(p, sessionKey(stop)), 0).firstRun ? stop : null
   const endOfChapter = chapter.end === day && !postState(p, chapter).sent
-  const answers = d.quiz.map((_, i) => Number(p.drafts['quiz:' + d.day + ':' + i] ?? -1))
+  const answers = d.quiz.map((_, i) => selection(p, quizItem(d.day, i)))
   const first = answers.findIndex((n) => n !== 0)
   const [index, setIndex] = usePosition(d, 'quiz', d.quiz.length, first < 0 ? 0 : first)
   const started = useRef(Date.now())
@@ -735,9 +737,10 @@ function Checkpoint({ d, next }: PartProps) {
     answer = answers[index]
   function choose(ans: number) {
     commit((s) => {
-      const key = 'quiz:' + d.day + ':' + index
+      const attempt = selectAnswer(s, quizItem(d.day, index), ans)
+      if (!attempt) return
+      const now = Date.now()
       s.drafts['position:' + d.day + ':quiz'] = String(index)
-      s.drafts[key] = String(ans)
       logEvent(
         s,
         'daily:' + q.id,
@@ -746,7 +749,9 @@ function Checkpoint({ d, next }: PartProps) {
         8,
         d.day,
         '练习',
-        (Date.now() - started.current) / 1000,
+        (now - started.current) / 1000,
+        now,
+        attempt,
       )
       if (ans === 0) {
         reconcileQuestion(s, d, index, true)
@@ -781,6 +786,7 @@ function Checkpoint({ d, next }: PartProps) {
           key={q.id}
           q={q}
           orderSeed={d.day * 17 + index}
+          repaired={wasCorrected(p, quizItem(d.day, index))}
           answer={answer}
           pick={choose}
           reveal={answer >= 0}
@@ -791,7 +797,7 @@ function Checkpoint({ d, next }: PartProps) {
             onClick={() => {
               if (answer !== 0)
                 commit((s) => {
-                  delete s.drafts['quiz:' + d.day + ':' + index]
+                  retryAnswer(s, quizItem(d.day, index))
                 })
               else setIndex(nextMiss)
               started.current = Date.now()

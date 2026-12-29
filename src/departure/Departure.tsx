@@ -1,3 +1,4 @@
+import { readRecord } from '../lib/domains'
 import { useEffect, useState } from 'react'
 import { ArrowLeft, ArrowRight, Check, ChevronRight, RotateCcw, Ticket } from 'lucide-react'
 import { cx, useApp } from '../lib/app'
@@ -21,7 +22,7 @@ const beginnings = [
 ] as const
 export function Departure() {
   const { p, go, confirm, locked } = useApp()
-  const raw = p.drafts[guideKey]
+  const raw = readRecord(p, guideKey)
   const s = readGuide(raw)
   const status = s && locate(s)
   const [busy, setBusy] = useState(false)

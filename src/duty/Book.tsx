@@ -57,7 +57,7 @@ export function useClockAt(due?: number) {
 export function useShifts(source?: number) {
   const { p } = useApp()
   const day = source ?? journalDay(p)
-  const book = useMemo(() => progress(p, catalog.voice.duties, day), [p.drafts, day])
+  const book = useMemo(() => progress(p, catalog.voice.duties, day), [p.drafts, p.domains, day])
   const first = book.waiting[0]?.due
   const current = first && first <= Date.now() ? progress(p, catalog.voice.duties, day) : book
   useClockAt(current.waiting[0]?.due)

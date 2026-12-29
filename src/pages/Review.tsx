@@ -12,6 +12,8 @@ import {
   MessageCircleQuestion,
 } from 'lucide-react'
 import { State, type Grade } from 'ts-fsrs'
+import { scheduledCard, onePerTopic } from '../knowledge/schedule'
+import { repairAnswer, selectAnswer } from '../records/answers'
 import { examSource, sourceOf, remedialPath } from '../study/progress'
 import { recalls, recallPath } from '../adventure/memory'
 import { useApp, cx, dayPath } from '../lib/app'
@@ -21,7 +23,6 @@ import { useLesson, loadLesson, directory } from '../lib/resources'
 import { workshopName, workshopOrigin } from '../lib/workshops'
 import { Loading } from '../ui/Loading'
 import {
-  due,
   errors,
   plan,
   reviewCard,
@@ -57,7 +58,7 @@ function delay(ms: number) {
 }
 const labels = ['忘记', '困难', '记住', '轻松']
 export function ReviewPage({ book = false, subject }: { book?: boolean; subject?: string }) {
-  const { p, go, open, commit, draft } = useApp()
+  const { p, go, open, commit, confirm, draft } = useApp()
   const todayLesson = directory[p.day - 1]
   const [filter, setFilter] = useState(
     subject === 'sound' ? '汉字音读' : subject === 'meaning' ? '同形异义' : '全部',
@@ -71,12 +72,13 @@ export function ReviewPage({ book = false, subject }: { book?: boolean; subject?
   const [hits, setHits] = useState(0)
   const start = useRef(Date.now())
   const rated = useRef('')
+  const [submitting, submit] = useState(false)
   const [free, setFree] = useState(false)
   useEffect(() => {
     const timer = setInterval(() => setTime(Date.now()), 15000)
     return () => clearInterval(timer)
   }, [])
-  const pool = Object.values(p.cards)
+  const pool = Object.values(p.cards).map((c) => scheduledCard(p, c))
   const [tag, setTag] = useState('')
   const tags = [...new Set(Object.values(p.items).flatMap((i) => i.tags))]
   const search = book ? p.drafts['queue:query'] || '' : ''
@@ -93,7 +95,18 @@ export function ReviewPage({ book = false, subject }: { book?: boolean; subject?
     )
   }
   const filtered = pool.filter(category).sort((a, b) => a.memory.due.localeCompare(b.memory.due))
-  const dueNow = due(p, now).filter(category)
+  // Filter before de-duplicating. A hidden error-card alias must never hide
+  // a due grammar card when a learner explicitly chose the grammar tab.
+  const dueNow = onePerTopic(
+    filtered
+      .filter((c) => Date.parse(c.memory.due) <= now)
+      .sort(
+        (a, b) =>
+          Number(b.kind === '错题') - Number(a.kind === '错题') ||
+          Number(a.memory.state === 0) - Number(b.memory.state === 0) ||
+          a.memory.due.localeCompare(b.memory.due),
+      ),
+  )
   const tip = plan(p)
   const topic = filter === '汉字音读' ? 'sound' : filter === '同形异义' ? 'meaning' : ''
   const issue = topic ? errors(p).find((m) => workshopOrigin(m.id)?.kind === topic) : tip.weak.focus
@@ -123,9 +136,11 @@ export function ReviewPage({ book = false, subject }: { book?: boolean; subject?
     }
     go(dayPath(tip.day, { 听力: 1, 口语: 2, 阅读: 3, 写作: 4, 语法: 0, 词汇: 0 }[tip.weak.skill]))
   }
-  const current = p.cards[deck[index]?.id]
+  const raw = p.cards[deck[index]?.id]
+  const current = raw && scheduledCard(p, raw)
   const updatedElsewhere =
-    !!current && (current.memory.reps !== deck[index]?.reps || current.memory.due !== deck[index]?.due)
+    !!deck[index] &&
+    (!current || current.memory.reps !== deck[index].reps || current.memory.due !== deck[index].due)
   const source = current?.kind === '错题' ? p.mistakes[current.id.slice(4)] : undefined
   const paper = listeningPaper(source)
   const originExam = examSource(source)
@@ -134,7 +149,7 @@ export function ReviewPage({ book = false, subject }: { book?: boolean; subject?
   function begin(cards: Flash[], practice = false) {
     setTime(Date.now())
     setFree(practice)
-    setDeck(cards.map((c) => ({ id: c.id, reps: c.memory.reps, due: c.memory.due })))
+    setDeck(onePerTopic(cards).map((c) => ({ id: c.id, reps: c.memory.reps, due: c.memory.due })))
     at(0)
     flip(false)
     setFinished(false)
@@ -154,35 +169,35 @@ export function ReviewPage({ book = false, subject }: { book?: boolean; subject?
   // A successful correction in the error book already scheduled this exact card.
   // Another tab may also have finished it while the back was open.
   useEffect(() => {
-    if (!current || finished || !updatedElsewhere || rated.current === current.id) return
-    rated.current = current.id
+    const id = deck[index]?.id
+    if (!id || finished || !updatedElsewhere || rated.current === id) return
+    rated.current = id
     advance(false)
-  }, [current?.id, updatedElsewhere, finished])
-  function rate(g: Grade) {
-    if (!current || !visible || rated.current === current.id || updatedElsewhere) return
+  }, [deck, index, updatedElsewhere, finished])
+  async function rate(g: Grade) {
+    if (!current || !visible || submitting || rated.current === current.id || updatedElsewhere) return
     rated.current = current.id
+    submit(true)
     const when = Date.now()
-    const ok = commit((s) => {
-      const memory = s.cards[current.id]?.memory
+    const seconds = Math.max(0, (when - start.current) / 1000)
+    let accepted = false
+    // Compare again while holding the shared save lock. Another tab may
+    // have just submitted the same word in a different exercise.
+    const ok = await confirm((s) => {
+      const persisted = s.cards[current.id]
+      const memory = persisted && scheduledCard(s, persisted).memory
       if (!memory || memory.reps !== deck[index].reps || memory.due !== deck[index].due) return
       if (free)
-        logEvent(
-          s,
-          'drill:' + current.id,
-          current.skill,
-          g > 1,
-          0,
-          current.day,
-          '温习',
-          (when - start.current) / 1000,
-        )
-      else reviewCard(s, current.id, g, (when - start.current) / 1000, when)
+        logEvent(s, 'drill:' + current.id, current.skill, g > 1, 0, current.day, '温习', seconds, when)
+      else reviewCard(s, current.id, g, seconds, when)
+      accepted = true
     })
+    submit(false)
     if (!ok) {
       rated.current = ''
       return
     }
-    advance(g > 1)
+    advance(accepted && g > 1)
   }
   async function seed() {
     const d = await loadLesson(p.day).catch(() => null)
@@ -256,7 +271,7 @@ export function ReviewPage({ book = false, subject }: { book?: boolean; subject?
             <small className="muted">
               {index + 1} / {deck.length}　{free ? '自由加练' : '到期复习'}
             </small>
-            <button className="link" onClick={reset}>
+            <button className="link" disabled={submitting} onClick={reset}>
               结束本组
             </button>
           </div>
@@ -327,11 +342,11 @@ export function ReviewPage({ book = false, subject }: { book?: boolean; subject?
                 )}
               </div>
               {!updatedElsewhere && (
-                <div className="rating">
+                <div className="rating" aria-busy={submitting}>
                   {labels.map((l, i) => {
                     const g = (i + 1) as Grade
                     return (
-                      <button key={l} onClick={() => rate(g)}>
+                      <button key={l} disabled={submitting} onClick={() => void rate(g)}>
                         {l}
                         {!free && (
                           <small>{delay(Date.parse(nextCard(current, g).due) - Date.now())}后</small>
@@ -665,8 +680,8 @@ function Retry({ item: m, back }: { item: Mistake; back: () => void }) {
         if (d) repairedClue(s, d, m.id)
         if (d && /^(?:listen|gap):/.test(m.id)) finishStep(s, d, '听力')
         if (m.id.startsWith('side:')) {
-          s.drafts[m.id] = '0'
-          logEvent(s, m.id, '阅读', true, 25, m.day)
+          if (!repairAnswer(s, m.id)) selectAnswer(s, m.id, 0)
+          logEvent(s, m.id, '阅读', true, 25, m.day, '练习', 0, Date.now(), 'retry')
         }
       } else mistake(s, { ...m, given: value })
     })

@@ -82,6 +82,14 @@
   overflow: hidden;
 }
 
+/* Keep rounded corners without making a separate scroll container.
+   On short phones the drop zone must follow the last reply choice. */
+.letter-fold {
+  overflow: clip;
+}
+.reply-board .reply-choices > button {
+  scroll-margin-block-start: calc(176px + env(safe-area-inset-top));
+}
 .letter-cover,
 .letter-fold,
 .letter-list {

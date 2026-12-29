@@ -1,29 +1,29 @@
 {
-  "version": "hiyori-1da59fedcb336e3f",
+  "version": "hiyori-b9bdb2b93f5dc407",
   "assets": [
     {
-      "asset": "assets/index-BQQ1Fdwq.css",
-      "map": "assets/index-BQQ1Fdwq.css.map",
-      "sha256": "73afb0dcca67c5301eabed438bbf48c78716cbe19944899a330b57596ee6ba31",
-      "mapSha256": "07df7189e832779e9caa4e79ed0d7aca7c1c051c1d4b8fe84fe4178e63e2c2e9",
-      "sources": 47,
-      "mappings": 38896
+      "asset": "assets/chapters-DUKEFufU.js",
+      "map": "assets/chapters-DUKEFufU.js.map",
+      "sha256": "34e5a62c8fef94a926860b9342e81bbe74d330a1bbf1ff86fc280ca4e0856065",
+      "mapSha256": "7881a3ae362a58b56ec35b3d6ce407c5116acadef1211ac489865e249a175d63",
+      "sources": 39,
+      "mappings": 31224
     },
     {
-      "asset": "assets/journey-Ct0QAo1R.js",
-      "map": "assets/journey-Ct0QAo1R.js.map",
-      "sha256": "74855ed9bc498005772ddcbf511beb24104d3c4f128d853da457c80c91e0c3fa",
-      "mapSha256": "5ecfc945a46d80f799b322f2efc7c735f18875dfd28b3cd44813ff08c5a23821",
-      "sources": 52,
-      "mappings": 35831
+      "asset": "assets/journey-DaRqH3Wj.js",
+      "map": "assets/journey-DaRqH3Wj.js.map",
+      "sha256": "267be5778d124daf755aae21c2b7e8aa4ea99ced32b9ab1c14350582acc21396",
+      "mapSha256": "9f3d8c92b153afa8f2802a78ac2cfe72a7fc711c4cfd0b96adea20d1f79b226c",
+      "sources": 75,
+      "mappings": 38167
     },
     {
-      "asset": "assets/learning-1ZHN-H6g.js",
-      "map": "assets/learning-1ZHN-H6g.js.map",
-      "sha256": "647f5ad1bf6e64dd986bb83b18dc245c296ebc95e53b674afe885d82c77e0862",
-      "mapSha256": "1f219835c489420b4f27785fe532f8e4eeb2db3b8fc1dc13c0e5dbb587168ac5",
-      "sources": 177,
-      "mappings": 48141
+      "asset": "assets/learning-DxEus3Lr.js",
+      "map": "assets/learning-DxEus3Lr.js.map",
+      "sha256": "e4547606905be8f8b76d2edc7fce9f6daf3e5f476264d42ba51d1a98485eb59c",
+      "mapSha256": "518e8a2a4a8a955040514ea4025e4a7bee6b7fe0eca981df072ebd9b9ba826d0",
+      "sources": 185,
+      "mappings": 48556
     },
     {
       "asset": "assets/letters-D55-_Qlj.js",
@@ -34,20 +34,20 @@
       "mappings": 1024
     },
     {
-      "asset": "assets/main-2cafa41d9f1e7365.js",
-      "map": "assets/main-2cafa41d9f1e7365.js.map",
-      "sha256": "2cafa41d9f1e7365559c769573bcf362e864f3b5322b52dbf187d37af0a4b593",
-      "mapSha256": "9d0b2c42f74125119e53effadf38f9b38a05f2d73ec486bb17737b46dd0fdf5b",
-      "sources": 73,
-      "mappings": 99362
+      "asset": "assets/main-184b9ea6fcc6eb7f.js",
+      "map": "assets/main-184b9ea6fcc6eb7f.js.map",
+      "sha256": "184b9ea6fcc6eb7f782f8c1a114e5ba501a784438dd7a823e2bb2f486f0cebb8",
+      "mapSha256": "e59ebb9eea6c0aae9dfcbf43f42c55a92ae9e828613d1359b42e5a3033737c00",
+      "sources": 68,
+      "mappings": 99241
     },
     {
-      "asset": "assets/notebook-Bls8h6JA.js",
-      "map": "assets/notebook-Bls8h6JA.js.map",
-      "sha256": "b7c1acd8a0e42920ab9c371011adeeadbfd1f61c6728a4be69ed7e2dbbbff9b2",
-      "mapSha256": "9ba6e214745bbce6c5e6bd3d469c5e5bdd3febd2c9a2f0a3d2e0830f7f37afb7",
+      "asset": "assets/notebook-D2X5ICBM.js",
+      "map": "assets/notebook-D2X5ICBM.js.map",
+      "sha256": "1cd8932ba6f7ff0d972c97fdcddb85d7bd8858133e816bff794173b31d18dc17",
+      "mapSha256": "3aa35195516cb7943682b2e8aeec785054bf344851b66dc9e2266a8b19ed6480",
       "sources": 7,
-      "mappings": 4752
+      "mappings": 4240
     },
     {
       "asset": "assets/react-DKokp56N.js",
@@ -58,12 +58,12 @@
       "mappings": 52529
     },
     {
-      "asset": "assets/scenes-BP1V8GrL.js",
-      "map": "assets/scenes-BP1V8GrL.js.map",
-      "sha256": "d6c95b4f408fbf5f341c578fac758d161e1f4fba07b6b5a0658e44e2f8013a18",
-      "mapSha256": "8bf19be9532159e11c18f39ddc1eb14964af79e9fe5f944bc44ed6a6e702ddca",
-      "sources": 12,
-      "mappings": 9313
+      "asset": "assets/scenes-CcZjYflb.js",
+      "map": "assets/scenes-CcZjYflb.js.map",
+      "sha256": "5508a816a1f5865f02e599a49ddb0921f287d375d30089ac6fe4766bf2a38f80",
+      "mapSha256": "701a95615b018dcabfc8aff055f0e39370a1c8eaa0f79dac61b0d4d473b721cb",
+      "sources": 20,
+      "mappings": 21308
     },
     {
       "asset": "assets/strokes-BZreEDmr.js",
@@ -74,9 +74,17 @@
       "mappings": 600
     },
     {
+      "asset": "assets/style-D0ItwDgI.css",
+      "map": "assets/style-D0ItwDgI.css.map",
+      "sha256": "d8771b6540cf4d5f0dc48ebca32e09365e8333621887e0194f376d6586f411a3",
+      "mapSha256": "5c9480d684ffe32deb80bb06d254172be46bf075765785fe8be4d8a18b5c7b39",
+      "sources": 55,
+      "mappings": 42920
+    },
+    {
       "asset": "sw.js",
       "map": "sw.js.map",
-      "sha256": "e9deac90a695e88c5611074e81a29a608562e4a77872df4b3f8f44a97c95043d",
+      "sha256": "c83ccf0f9a21101fcee7d769a59568c9cf80b298d93fed19a255b9426d600953",
       "mapSha256": "e81cbd0e4d2bb4c5ca2feb817ae5fc3c4307810aefe35e246c2119a4a1edab68",
       "sources": 1,
       "mappings": 123

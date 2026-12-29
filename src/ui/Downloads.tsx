@@ -6,7 +6,8 @@ import { region, routes } from '../lib/course'
 import { fullPapers, formName } from '../lib/editions'
 import { useApp } from '../lib/app'
 import './downloads.css'
-const size = (n: number) => (n / 1000000).toFixed(1) + ' MB'
+import { hasBundledCourse } from '../native/runtime'
+const size = (n: number) => (n < 100000 ? Math.ceil(n / 1000) + ' KB' : (n / 1000000).toFixed(1) + ' MB')
 const routeNames = routes.map((r) =>
   chapters
     .filter((c) => c.start <= r.end && c.end >= r.start)
@@ -95,6 +96,7 @@ export function Downloads({
   const [running, busy] = useState(false)
   const active = useRef<AbortController | null>(null)
   useEffect(() => {
+    if (hasBundledCourse()) return
     let live = true
     busy(false)
     set(0)
@@ -170,6 +172,7 @@ export function Downloads({
     }
   }
   const done = total > 0 && saved === total && !running
+  if (hasBundledCourse()) return compact ? null : <p>离线课件已随应用安装。</p>
   return (
     <div className={'downloads' + (compact ? ' compact' : '')}>
       {!compact && (

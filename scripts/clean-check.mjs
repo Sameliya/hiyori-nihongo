@@ -28,6 +28,7 @@ assert.equal(target, dir)
 const started = new Date().toISOString()
 const inputs = [
   'src',
+  'server',
   'scripts',
   'tests',
   'public',

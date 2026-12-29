@@ -1,3 +1,4 @@
+import { readRecord, removeRecord } from '../src/lib/domains'
 import assert from 'node:assert/strict'
 import { readFileSync, statSync } from 'node:fs'
 import { test } from 'node:test'
@@ -310,7 +311,7 @@ test('跨标签旧答题、旧音频结束和重复交卷均不生效，重练�
   const key = trialKey(packet.id)
   let now = start
   function send(action: Decision) {
-    assert.ok(changeTrial(p, packet, p.drafts[key], action, now++), action.type)
+    assert.ok(changeTrial(p, packet, readRecord(p, key), action, now++), action.type)
   }
   const stale = (raw: string | undefined, action: Decision) => {
     const before = structuredClone(p)
@@ -319,7 +320,7 @@ test('跨标签旧答题、旧音频结束和重复交卷均不生效，重练�
   }
   function run(repeat: boolean) {
     send({ type: 'start', seed: repeat ? 991 : 31 })
-    const initial = p.drafts[key]
+    const initial = readRecord(p, key)
     let priorPlay: string | undefined
     stale(undefined, { type: 'start', seed: 123 })
     for (const [i, q] of docs.entries()) {
@@ -332,18 +333,18 @@ test('跨标签旧答题、旧音频结束和重复交卷均不生效，重练�
         else {
           send({ type: 'play' })
           if (priorPlay) stale(priorPlay, { type: 'ended' })
-          priorPlay = p.drafts[key]
+          priorPlay = readRecord(p, key)
           send({ type: 'ended' })
         }
       }
       send({ type: 'pick', value: !repeat && !i ? (q.correct + 1) % 4 : q.correct })
       if (!i) stale(initial, { type: 'pick', value: (q.correct + 2) % 4 })
     }
-    const last = p.drafts[key]
+    const last = readRecord(p, key)
     send({ type: 'finish' })
     stale(last, { type: 'finish' })
-    stale(p.drafts[key], { type: 'finish' })
-    return readTrial(profileSchema.parse(JSON.parse(JSON.stringify(p))).drafts[key])!
+    stale(readRecord(p, key), { type: 'finish' })
+    return readTrial(readRecord(profileSchema.parse(JSON.parse(JSON.stringify(p))), key))!
   }
   const first = run(false)
   assert.equal(first.rounds, 1)
@@ -361,7 +362,7 @@ test('跨标签旧答题、旧音频结束和重复交卷均不生效，重练�
   assert.deepEqual(second.firstStats, first.firstStats)
   assert.deepEqual(p.log, awarded)
   assert.deepEqual([p.scores, p.attempts, p.mistakes, p.cards], [[], {}, {}, {}])
-  assert.equal(p.drafts[trialKey(packets[1].id)], undefined)
+  assert.equal(readRecord(p, trialKey(packets[1].id)), undefined)
 })
 
 test('空卷保留首轮暴露记录但不发奖，旧档缺少简报仍可读取', () => {
@@ -373,8 +374,8 @@ test('空卷保留首轮暴露记录但不发奖，旧档缺少简报仍可读�
     { type: 'listen' },
     { type: 'finish' },
   ] as const)
-    assert.ok(changeTrial(p, packet, p.drafts[key], action, start))
-  const h = readTrial(p.drafts[key])!
+    assert.ok(changeTrial(p, packet, readRecord(p, key), action, start))
+  const h = readTrial(readRecord(p, key))!
   assert.equal(h.rounds, 1)
   assert.equal(score(docs, h.first!).answered, 0)
   assert.equal(currentXp(p), 0)
@@ -483,7 +484,7 @@ test('损坏记录与未开卷分开处理，拒绝用旧操作或新开卷覆�
     p.drafts[key] = raw
     assert.equal(readTrial(raw), null, raw)
     assert.equal(changeTrial(p, packet, raw, { type: 'start', seed: 1 }, start), false)
-    assert.equal(p.drafts[key], raw)
+    assert.equal(readRecord(p, key), raw)
   }
   assert.deepEqual(p.log, [])
 })
@@ -491,7 +492,7 @@ test('损坏记录与未开卷分开处理，拒绝用旧操作或新开卷覆�
 function submitted(wrong: number[], blank: number[], aided: number[]) {
   const p = fresh()
   function send(action: Decision) {
-    assert.ok(changeTrial(p, packet, p.drafts[trialKey(packet.id)], action, start), action.type)
+    assert.ok(changeTrial(p, packet, readRecord(p, trialKey(packet.id)), action, start), action.type)
   }
   send({ type: 'start', seed: 495 })
   for (const [i, q] of docs.entries()) {
@@ -523,13 +524,13 @@ test('完整作答全错、只靠文字稿答对听力都不发奖，满分独�
   const p = submitted([], [], [])
   assert.equal(currentXp(p), 12)
   assert.deepEqual(repairSummary(p, packet.id), { total: 0, fixed: 0, pending: 0 })
-  assert.equal(repairSession(readTrial(p.drafts[trialKey(packet.id)])!, docs), undefined)
+  assert.equal(repairSession(readTrial(readRecord(p, trialKey(packet.id)))!, docs), undefined)
   assert.equal(repairSummary(fresh(), packet.id), undefined)
 })
 
 test('重听又读稿、读稿后留空互斥统计，辅助答错只进入一次订正', () => {
   const p = submitted([14], [], [14, 15])
-  const first = readTrial(p.drafts[trialKey(packet.id)])!.first!
+  const first = readTrial(readRecord(p, trialKey(packet.id)))!.first!
   first.played[0] = 2
   first.marks[15] = -1
   first.played[16 - writtenCount] = 2
@@ -541,15 +542,15 @@ test('首次错题、未答、辅助分组三题，听完才能选，错后可�
   const p = submitted([2, 17], [0, 8], [17, 18])
   const id = packet.id,
     paperKey = trialKey(id),
-    raw = p.drafts[paperKey],
+    raw = readRecord(p, paperKey),
     key = repairKey(id)
   const before = structuredClone(p)
   const trial = readTrial(raw)!
-  const state = () => repairSession(trial, docs, p.drafts[key])!
-  const send = (action: PracticeAction, ok = true, seen = p.drafts[key]) => {
-    const previous = p.drafts[key]
+  const state = () => repairSession(trial, docs, readRecord(p, key))!
+  const send = (action: PracticeAction, ok = true, seen = readRecord(p, key)) => {
+    const previous = readRecord(p, key)
     assert.equal(changeRepair(p, id, docs, raw, seen, action), ok, action.type)
-    if (!ok) assert.equal(p.drafts[key], previous)
+    if (!ok) assert.equal(readRecord(p, key), previous)
     else assert.ok(state())
   }
   assert.equal(repairPath(id), 'trial/repair-' + id)
@@ -560,7 +561,7 @@ test('首次错题、未答、辅助分组三题，听完才能选，错后可�
   for (const value of [-1, 0.5, 4, Infinity, NaN]) send({ type: 'pick', value }, false)
   const wrong = (docs[2].correct + 1) % 4
   send({ type: 'pick', value: wrong })
-  const stale = p.drafts[key]
+  const stale = readRecord(p, key)
   send({ type: 'pick', value: docs[2].correct }, false)
   send({ type: 'retry' })
   send({ type: 'retry' }, false, stale)
@@ -578,7 +579,7 @@ test('首次错题、未答、辅助分组三题，听完才能选，错后可�
   send({ type: 'pick', value: docs[8].correct })
   send({ type: 'next' })
   send({ type: 'pick', value: docs[17].correct }, false)
-  const beforePlay = p.drafts[key]
+  const beforePlay = readRecord(p, key)
   send({ type: 'heard' })
   send({ type: 'pick', value: (docs[17].correct + 1) % 4 })
   send({ type: 'retry' })
@@ -597,15 +598,15 @@ test('首次错题、未答、辅助分组三题，听完才能选，错后可�
   }
   send({ type: 'batch' }, false)
   assert.deepEqual(repairSummary(p, id), { total: 5, fixed: 5, pending: 0 })
-  assert.equal(p.drafts[paperKey], raw)
-  delete p.drafts[key]
+  assert.equal(readRecord(p, paperKey), raw)
+  removeRecord(p, key)
   assert.deepEqual(p, before)
 })
 
 test('错后跳过的题重新出现，整卷重练中的旧答题和损坏订正原文不覆盖', () => {
   const p = submitted([0], [], [])
   const id = packet.id,
-    raw = p.drafts[trialKey(id)],
+    raw = readRecord(p, trialKey(id)),
     key = repairKey(id)
   const trial = readTrial(raw)!
   for (const action of [
@@ -613,8 +614,8 @@ test('错后跳过的题重新出现，整卷重练中的旧答题和损坏订�
     { type: 'next' },
     { type: 'batch' },
   ] as const)
-    assert.ok(changeRepair(p, id, docs, raw, p.drafts[key], action))
-  const draft = p.drafts[key]
+    assert.ok(changeRepair(p, id, docs, raw, readRecord(p, key), action))
+  const draft = readRecord(p, key)!
   const s = repairSession(trial, docs, draft)!
   assert.deepEqual(s.group, [0])
   assert.equal(s.reveal, false)
@@ -629,11 +630,11 @@ test('错后跳过的题重新出现，整卷重练中的旧答题和损坏订�
     p.drafts[key] = broken
     assert.equal(repairSession(trial, docs, broken), null)
     assert.equal(changeRepair(p, id, docs, raw, broken, pick), false)
-    assert.equal(p.drafts[key], broken)
+    assert.equal(readRecord(p, key), broken)
   }
   p.drafts[key] = draft
   assert.ok(changeTrial(p, packet, raw, { type: 'start', seed: 5 }, start + 1))
   assert.equal(changeRepair(p, id, docs, raw, draft, pick), false)
-  assert.equal(changeRepair(p, id, docs, p.drafts[trialKey(id)], draft, pick), false)
-  assert.equal(p.drafts[key], draft)
+  assert.equal(changeRepair(p, id, docs, readRecord(p, trialKey(id)), draft, pick), false)
+  assert.equal(readRecord(p, key), draft)
 })

@@ -11,7 +11,7 @@ async function tap(page: Page, ...steps: string[]) {
 const stamps = (page: Page, day = 1): Promise<Stamp[]> =>
   page.evaluate((d) => {
     const profile = JSON.parse(localStorage.getItem('hiyori.v1')!)
-    return JSON.parse(profile.drafts['recall:v1:' + d])
+    return profile.domains!.recall![d]
   }, day)
 
 test('送票后中断取伞，次日从首页续玩，订正与重试均不覆盖首答，六天后独立填写', async ({
@@ -28,6 +28,9 @@ test('送票后中断取伞，次日从首页续玩，订正与重试均不覆�
   await tap(page, '送出车票', '看日文')
   const byWindow = (await page.locator('.scene-script p').first().innerText()).includes('リンさん')
   const forTanaka = (await page.locator('.scene-step h2').innerText()).includes('田中')
+  await tap(page, byWindow === forTanaka ? '交给靠走道的旅客' : '交给靠窗的旅客')
+  await expect(page.locator('.scene-outcome .warn')).toContainText('小晴')
+  await expect(page.locator('.encounter-proof')).toHaveCount(0)
   await tap(page, byWindow === forTanaka ? '交给靠窗的旅客' : '交给靠走道的旅客', '继续')
   await tap(page, '听田中的留言', '继续', '看日文', '日语老师', '继续')
   await tap(page, '私は', '留学生', 'です。', '替林报身份', '完成委托')

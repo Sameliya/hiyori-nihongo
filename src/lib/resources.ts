@@ -1,4 +1,6 @@
 import { use } from 'react'
+import { initServices } from '../services/api'
+import { hasBundledCourse } from '../native/runtime'
 import { practiceWords } from '../advanced/practice'
 import { bucket } from './shards'
 import type { SoundWorkshop, ContrastWorkshop } from './workshops'
@@ -19,6 +21,19 @@ import { useDictionary, useRuby, type Segment } from './japanese'
 type ResourcePair = [string, number]
 type DownloadFile = { path: string; bytes: number }
 export type Catalog = {
+  features: {
+    id: number
+    desk: import('../edition/types').Desk
+    title: string
+    path: string
+    download: DownloadFile
+  }[]
+  regional: { day: number; path: string }[]
+  edition: (import('../edition/lineup').Headline & {
+    path: string
+    recorded: boolean
+    download: DownloadFile
+  })[]
   sound: { files: Record<import('../sound/score').Track, string>; download: DownloadFile }
   cabinets: import('../typecase/types').CabinetLink[]
   typeface: string
@@ -77,15 +92,21 @@ export const bucketName = (path: string) =>
   ':' +
   (path.startsWith('voice/') ? 'audio' : path.startsWith('art/') ? 'art' : 'data')
 export async function cached(path: string) {
+  if (hasBundledCourse()) return resource(path)
   if (!('caches' in window)) return undefined
   return (await caches.open(bucketName(path))).match(new URL(path, scope())).catch(() => undefined)
 }
 // The very first navigation can run before clients.claim(). Use the same
 // scoped stores as the worker, so the first lesson can still reopen offline.
-export async function resource(path: string, signal?: AbortSignal, forceSave = false) {
+export async function resource(path: string, signal?: AbortSignal, forceSave = false): Promise<Response> {
   if (!/^(?:(?:data|art|voice)\/[a-zA-Z0-9_-]+\.(?:webp|pack|mp3|json|woff2)|catalog\.json)$/.test(path))
     throw Error('资源地址无效')
   const url = new URL(path, scope())
+  if (hasBundledCourse()) {
+    const res = await fetch(url, { signal })
+    if (!res.ok) throw Error('安装包中的课件缺失。')
+    return res
+  }
   if (path === 'catalog.json') return fetch(url, { signal, cache: 'no-store' })
   const controlled = !!navigator.serviceWorker?.controller
   const manual = !controlled || forceSave || !navigator.onLine
@@ -112,7 +133,9 @@ export async function initCatalog() {
   const path = document
     .querySelector<HTMLMetaElement>('meta[name="hiyori-catalog"]')!
     .content.replace(/^\.\//, '')
-  catalog = await json<Catalog>(path)
+  const response = await resource(path)
+  catalog = (await response.json()) as Catalog
+  initServices(response.headers.get('X-Hiyori-Services'))
   directory = catalog.directory
   useRuby(catalog.travelRuby)
   for (const [id, paper] of Object.entries(catalog.tests)) choiceCounts[id] = paper.choices
@@ -169,6 +192,21 @@ export function useCabinet(day: number) {
       return cabinet
     }),
   )
+}
+export function useFeature(id: number) {
+  const item = catalog.features.find((d) => d.id === id)
+  if (!item) throw Error('这组对读稿件还没有收录。')
+  return use(once(item.path, () => json<import('../../content/features/types').Feature>(item.path)))
+}
+export function useDispatch(id: string) {
+  const row = catalog.edition.find((item) => item.id === id)
+  if (!row) throw Error('找不到这篇稿件。')
+  return use(once(row.path, () => json<import('../edition/types').Dispatch>(row.path)))
+}
+export function useRegional(day: number) {
+  const row = catalog.regional.find((item) => item.day === day)
+  if (!row) throw Error('找不到本站的章末委托。')
+  return use(once(row.path, () => json<import('../regional/types').Mission>(row.path)))
 }
 export function useIssue(day: number) {
   const entry = catalog.press.find((e) => e.day === day)

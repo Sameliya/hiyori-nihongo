@@ -1,3 +1,4 @@
+import { readRecord } from '../../src/lib/domains'
 import type { Page } from '@playwright/test'
 import { expect, test } from '../observe'
 import { listenForMP3 } from '../media'
@@ -14,7 +15,7 @@ const tap = (page: Page, name: string) => button(page, name).tap()
 const profile = (page: Page): Promise<Profile> =>
   page.evaluate(() => JSON.parse(localStorage.getItem('hiyori.v1')!))
 const progress = async (page: Page, tray = first): Promise<TypeRecord> =>
-  JSON.parse((await profile(page)).drafts['typecase:v1:' + tray.day + ':' + tray.index])
+  JSON.parse(readRecord(await profile(page), 'typecase:v1:' + tray.day + ':' + tray.index)!)
 
 async function layout(page: Page) {
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true)

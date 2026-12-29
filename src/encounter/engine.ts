@@ -1,3 +1,4 @@
+import { readRecord } from '../lib/domains'
 import { shuffle } from '../lib/exam'
 import type { Profile } from '../lib/profile'
 import type { Course } from '../lib/course'
@@ -7,7 +8,7 @@ import { stops, type Stop } from '../adventure/route'
 import { parcel, repair } from './clues'
 import type { Encounters, Sender, Slip } from './schema'
 
-type Diary = Pick<Profile, 'drafts' | 'encounters'>
+type Diary = Pick<Profile, 'drafts' | 'encounters' | 'domains'>
 type Slot = { slot: string; key: string; slip: Slip | undefined; sender?: Sender }
 export type Evidence = Slot & ReturnType<typeof parcel> & { right: number }
 export type PaperAction =
@@ -27,7 +28,7 @@ export function senderOf(s: Session): Sender | undefined {
 
 function delivery(p: Diary) {
   const start = stops[0]
-  const saved = p.drafts[sessionKey(start)]
+  const saved = readRecord(p, sessionKey(start))
   if (!saved) return
   const hakata = resume(start, saved, 0)
   const sender = senderOf(hakata)
@@ -80,7 +81,10 @@ export function sceneEvidence(
   if (day < 1 || day > 11 || day !== course.day || s.current.solved || step >= station.steps) return null
   const t = task ?? taskFor(station, course, s)
   if (!t || t.branch || (t.lines?.length && !s.current.transcript && !s.current.plays)) return null
-  if (s.current.misses && s.current.last) {
+  // Only a second genuine error in this step opens the evidence desk.
+  // Return early so a first miss can never reopen the day-nine parcel.
+  if (s.current.misses === 1) return null
+  if (s.current.misses >= 2 && s.current.last) {
     const carried = (day === 10 && step === 0) || (day === 11 && step === 1) ? receivedFrom(p) : undefined
     const card = repair(day, s, carried)
     if (!card) return null
@@ -138,7 +142,7 @@ export function paperMove(
   expected: Pick<Evidence, 'key' | 'slip'>,
   action: PaperAction,
 ) {
-  const raw = p.drafts[sessionKey(station)]
+  const raw = readRecord(p, sessionKey(station))
   if (!raw || raw !== seen) return false
   const active = resume(station, raw, 0)
   const card = encounterFor(p, station, course, active)

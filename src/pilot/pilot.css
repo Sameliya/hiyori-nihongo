@@ -229,3 +229,20 @@
   opacity: 1;
   color: #395651;
 }
+.pilot-mode {
+  display: grid;
+  gap: 7px;
+  color: var(--note-muted);
+  padding: 10px 0;
+  border-top: 1px dashed var(--note-line);
+  overflow-wrap: anywhere;
+}
+.pilot-mode strong {
+  color: var(--note-ink);
+  font-size: 16px;
+}
+.pilot-mode .btn {
+  width: 100%;
+  min-height: 46px;
+  white-space: normal;
+}

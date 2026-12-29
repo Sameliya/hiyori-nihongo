@@ -1,3 +1,4 @@
+import { readRecord, removeRecord } from '../src/lib/domains'
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { papers } from '../content/press'
@@ -36,7 +37,7 @@ const start = Date.UTC(2026, 5, 1, 23, 59)
 const sides = ['proof', 'news'] as const
 const library = readSources()
 const paper = papers[0]
-const raw = (p: Profile, issue: Issue) => p.drafts[issueKey(issue.day)]
+const raw = (p: Profile, issue: Issue) => readRecord(p, issueKey(issue.day))
 const saved = (p: Profile, issue = paper) => readIssue(raw(p, issue))
 const answer = (value: number): PrintAction => ({ type: 'answer', value })
 const correct = { type: 'correct' } as const
@@ -52,7 +53,7 @@ function act(p: Profile, issue: Issue, side: Side, n: number, action: PrintActio
   assert.notEqual(raw(p, issue), before)
   assert.equal(p.drafts[lastIssueKey], String(issue.day))
   const s = saved(p, issue)
-  assert.deepEqual(s, JSON.parse(raw(p, issue)))
+  assert.deepEqual(s, JSON.parse(raw(p, issue)!))
   return s
 }
 
@@ -398,7 +399,7 @@ test('编辑和改错只记独立过关奖励，不改课程、复习卡、错�
   p.attempts.N1 = newSitting('N1', true, start)
   const packet = packets[0]
   assert.equal(changeTrial(p, packet, undefined, { type: 'start', seed: 19 }, start), true)
-  assert.ok(p.drafts[trialKey(packet.id)] && p.scores.length && Object.keys(p.mistakes).length)
+  assert.ok(readRecord(p, trialKey(packet.id)) && p.scores.length && Object.keys(p.mistakes).length)
   const before = structuredClone(p)
   for (const side of sides) {
     const at = side === 'proof' ? start : start + hours24
@@ -417,7 +418,7 @@ test('编辑和改错只记独立过关奖励，不改课程、复习卡、错�
     delete p.awards[e.id]
   }
   p.log.length = before.log.length
-  delete p.drafts[issueKey(paper.day)]
+  removeRecord(p, issueKey(paper.day))
   delete p.drafts[lastIssueKey]
   assert.deepEqual(p, before)
 })

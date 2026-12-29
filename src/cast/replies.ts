@@ -26,9 +26,10 @@ export function firstMark(p: Pick<Profile, 'encounters' | 'drafts'>, day: number
   const first = s.firstRun
   if (!first || first.length !== 4 || day < 1 || day > 11) return null
   const reread = first.some((a) => a.hint || a.transcript)
-  const changed = first.some((a) => a.misses) || assistedEncounter(p, day)
+  const changed = first.some((a) => a.misses >= 2) || assistedEncounter(p, day)
   const repeat = first.some((a) => a.plays > 1 || a.voices?.some((n) => n > 1))
   if (changed) return '核对过线索'
+  if (first.some((a) => a.misses)) return '订正后完成'
   if (reread) return '借助原文或提示'
   // A missing legacy play counter doesn't establish independent listening.
   // At the platform both passengers AND the later voicemail are required.

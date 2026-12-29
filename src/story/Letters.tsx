@@ -1,3 +1,4 @@
+import { readRecord } from '../lib/domains'
 import { useEffect, useState, useRef } from 'react'
 import {
   ArrowLeft,
@@ -21,6 +22,7 @@ import { stop } from '../lib/voice'
 import { Japanese, RubyToggle } from '../ui/Japanese'
 import { PawStamp } from './Keepsakes'
 import { DutyLink } from '../duty/Book'
+import { handoffStatus, SeasonFork } from '../regional'
 import { nowPlaying, passport } from '../adventure/memory'
 import { Picture } from '../ui/Loading'
 import { chapterFor, chapterNumber, chapters, letterPath } from './chapters'
@@ -127,7 +129,7 @@ function Envelope({ day }: { day: number }) {
   const [busy, wait] = useState(false)
   const [translated, reveal] = useState(false)
   const [tip, help] = useState(false)
-  const raw = p.drafts[letterKey(ch)]
+  const raw = readRecord(p, letterKey(ch))
   const currentBeat = ch.beats[day - ch.start]
   const callback = ch.callback ? chapterFor(ch.callback) : null
   const complete =
@@ -137,7 +139,7 @@ function Envelope({ day }: { day: number }) {
     wait(true)
     let accepted = false
     const ok = await confirm((s) => {
-      if (s.drafts[letterKey(ch)] !== raw) return
+      if (readRecord(s, letterKey(ch)) !== raw) return
       sendMove(s, ch, raw, action)
       accepted = true
     })
@@ -152,6 +154,7 @@ function Envelope({ day }: { day: number }) {
   const receipt = useRef<HTMLElement>(null)
   const returned = useActionView(!state.sent && state.checked && String(state.failures))
   const onJourney = !remaining && day === ch.end
+  const handoff = handoffStatus(p, ch.end)
   const reachedEnd =
     !next &&
     state.sent &&
@@ -330,34 +333,48 @@ function Envelope({ day }: { day: number }) {
                   </button>
                 )}
                 {next && (
-                  <button
-                    className="link"
-                    onClick={() => go(onJourney ? letterPath(next.start) : 'journal/' + next.start)}
-                  >
-                    {onJourney ? '先看下一封信' : '下一章手帐'} <ArrowRight />
+                  <SeasonFork day={onJourney ? undefined : ch.end}>
+                    <button
+                      className="link"
+                      onClick={() => go(onJourney ? letterPath(next.start) : 'journal/' + next.start)}
+                    >
+                      {onJourney ? '先看下一封信' : '下一章手帐'} <ArrowRight />
+                    </button>
+                  </SeasonFork>
+                )}
+                {(handoff.underway || (!remaining && !handoff.completed)) && (
+                  <button className="link" onClick={() => go(handoff.route)}>
+                    {handoff.underway ? '继续交接单 · 已办 ' + handoff.stage + '/3' : '办本章交接单'}
+                    <ArrowRight />
                   </button>
                 )}
               </div>
-              {reachedEnd && (
-                <button className="post-primary" onClick={() => go('keepsakes/100')}>
-                  翻开手帐封底 <ArrowRight />
-                </button>
+              {!next && (
+                <SeasonFork day={ch.end}>
+                  {reachedEnd ? (
+                    <button className="post-primary" onClick={() => go('keepsakes/100')}>
+                      翻开手帐封底 <ArrowRight />
+                    </button>
+                  ) : undefined}
+                </SeasonFork>
               )}
-              <button
-                className={reachedEnd ? 'link' : 'post-primary'}
-                onClick={() =>
-                  go(
-                    next
-                      ? onJourney
-                        ? 'journal/' + next.start
-                        : letterPath(next.start)
-                      : 'lesson/100/4/essay',
-                  )
-                }
-              >
-                {next ? '下一章 · ' + next.place : '给林写一封信'}
-                <ArrowRight />
-              </button>
+              <SeasonFork day={next && onJourney ? ch.end : undefined}>
+                <button
+                  className={reachedEnd ? 'link' : 'post-primary'}
+                  onClick={() =>
+                    go(
+                      next
+                        ? onJourney
+                          ? 'journal/' + next.start
+                          : letterPath(next.start)
+                        : 'lesson/100/4/essay',
+                    )
+                  }
+                >
+                  {next ? '下一章 · ' + next.place : '给林写一封信'}
+                  <ArrowRight />
+                </button>
+              </SeasonFork>
             </section>
           )}
         </div>

@@ -1,21 +1,12 @@
-import { z } from 'zod'
+import { writeRecord, readRecord } from '../lib/domains'
+import { stateSchema, type Post } from '../records/letters'
+export type { Post } from '../records/letters'
 import { shuffle } from '../lib/exam'
 import { logEvent, type Profile } from '../lib/profile'
 import type { Chapter } from './types'
 
 export const letterKey = (ch: Chapter) => 'letters:v1:' + ch.id
 export const memoKey = (ch: Chapter) => 'postscript:' + ch.id
-const selection = z.array(z.int().nonnegative()).max(24)
-const stateSchema = z.object({
-  selection,
-  first: selection.optional(),
-  checked: z.boolean(),
-  failures: z.int().min(0).max(999),
-  hint: z.boolean(),
-  translation: z.boolean(),
-  sent: z.boolean(),
-})
-export type Post = z.infer<typeof stateSchema>
 const blank = (): Post => ({
   selection: [],
   checked: false,
@@ -39,8 +30,8 @@ export function fits(ch: Chapter, items: number[]) {
     answer.every((n, i) => (kind === 'pack' ? items.includes(n) : n === items[i]))
   )
 }
-export function postState(p: Pick<Profile, 'drafts'>, ch: Chapter) {
-  const text = p.drafts[letterKey(ch)]
+export function postState(p: Pick<Profile, 'drafts' | 'domains'>, ch: Chapter) {
+  const text = readRecord(p, letterKey(ch))
   if (!text) return blank()
   try {
     const s = stateSchema.parse(JSON.parse(text))
@@ -104,11 +95,11 @@ export function changePost(ch: Chapter, s: Post, move: Move): Post {
 // A stale submit must never dispatch a different answer from a second tab.
 export function sendMove(p: Profile, ch: Chapter, previous: string | undefined, move: Move) {
   const key = letterKey(ch)
-  if (p.drafts[key] !== previous) return
+  if (readRecord(p, key) !== previous) return
   const state = postState(p, ch)
   const next = changePost(ch, state, move)
   if (next === state) return
-  p.drafts[key] = JSON.stringify(next)
+  writeRecord(p, key, next)
   if (!state.sent && next.sent) logEvent(p, 'letter:' + ch.id, '阅读', true, 10, ch.end, '过关')
 }
 export const postOrder = (ch: Chapter, seed = 0) =>

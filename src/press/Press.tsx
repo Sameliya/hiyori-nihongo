@@ -1,3 +1,4 @@
+import { readRecord } from '../lib/domains'
 import { useEffect, useMemo, useState } from 'react'
 import {
   ArrowLeft,
@@ -48,7 +49,7 @@ const number = (day: number) => String(day - firstDay + 1).padStart(2, '0')
 export function Press({ source, replies = false }: { source?: number; replies?: boolean }) {
   const { p, go } = useApp()
   const [now, tick] = useState(Date.now)
-  const book = useMemo(() => readingOrder(p, now), [p.drafts, now])
+  const book = useMemo(() => readingOrder(p, now), [p.drafts, p.domains, now])
   const [initial] = useState(() => book.suggested.day)
   const day = source && indexOfDay(source) ? source : initial
   const here = book.list[day - firstDay]
@@ -149,7 +150,7 @@ function EditionPage({ day, now, replies, nextDay, nextReply }: PageProps) {
   const issue = useIssue(day)
   const [busy, wait] = useState(false)
   const [issueError, warn] = useState('')
-  const raw = p.drafts[issueKey(day)]
+  const raw = readRecord(p, issueKey(day))
   const edition = useMemo(() => readIssue(raw), [raw])
   const { mode, page, n, review, due, available, complete } = issueState(edition, now)
   const showPaper = edition.published !== undefined && (!replies || !available || complete)

@@ -29,6 +29,7 @@ https://github.com/notofonts/noto-cjk
 假名 SVG 笔画取自 KanjiVG © 2009–2011 Ulrich Apel
 https://kanjivg.tagaini.net/  ·  https://github.com/KanjiVG/kanjivg
 提取为有序路径、适配组合假名的笔画数据与演示图采用相同许可 CC BY-SA 3.0
+发布包内的独立数据为 licenses/kanjivg/strokes.json，修改说明与授权链接见同目录 NOTICE.txt。
 https://creativecommons.org/licenses/by-sa/3.0/
 字源参考 三重県立松阪高等学校 書道 I 第5回，异说不作定论
 https://www.mie-c.ed.jp/hmatus/hp-tsuushin/zaikouseipage/gakusyusien/7_geizyutu/H29/shodou1/No5.pdf

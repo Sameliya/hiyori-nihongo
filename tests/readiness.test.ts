@@ -1,3 +1,4 @@
+import { readRecord } from '../src/lib/domains'
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { coaching } from '../content/repair'
@@ -185,20 +186,20 @@ test('303 道任务均先交卷再练，逐题拒绝跳步、越界和过期事�
       const q = qs[i],
         item = items[i],
         key = entryKey(id, i + 1)
-      const before = p.drafts[key]
+      const before = readRecord(p, key)
       assert.equal(
         submitPractice(p, id, q, item, before, action),
         expected,
         q.id + ' ' + JSON.stringify(action),
       )
-      if (!expected) assert.equal(p.drafts[key], before)
+      if (!expected) assert.equal(readRecord(p, key), before)
       else {
-        const saved = p.drafts[key]
+        const saved = readRecord(p, key)
         assert.notEqual(saved, before)
         assert.equal(submitPractice(p, id, q, item, before, action), false, q.id + ' 重复事件')
-        assert.equal(p.drafts[key], saved)
+        assert.equal(readRecord(p, key), saved)
       }
-      return readEntry(p.drafts[key])
+      return readEntry(readRecord(p, key))
     }
     for (const [i, item] of items.entries()) {
       if ('choices' in item) run(i, { type: 'answer', position: item.correct }, false)
@@ -207,7 +208,8 @@ test('303 道任务均先交卷再练，逐题拒绝跳步、越界和过期事�
     assert.equal(fullSummary(p, id).first, undefined)
     delete p.attempts[id]
     sit(p, id, start, () => 1)
-    const original = structuredClone({ ...p, drafts: {} })
+    const { domains: books, ...original } = structuredClone(p)
+    assert.ok(!books || Object.keys(books).every((k) => k === 'version' || k === 'revisit'))
     assert.equal(fullSummary(p, id).todo.length, 101)
     assert.equal(
       submitPractice(p, id, qs[0], items[1], undefined, { type: 'answer', position: 1 }),
@@ -256,17 +258,20 @@ test('303 道任务均先交卷再练，逐题拒绝跳步、越界和过期事�
         check(0, false)
         step({ type: 'finished' })
       }
-      assert.equal(readEntry(p.drafts[key]).done, true, q.id)
+      assert.equal(readEntry(readRecord(p, key)).done, true, q.id)
       step({ type: 'finished' }, false)
       step({ type: 'clear' }, false)
       done++
     }
     assert.deepEqual(fullSummary(p, id).todo, [])
     assert.equal(fullSummary(p, id).misses.length, 101)
-    assert.deepEqual({ ...p, drafts: {} }, original)
+    const { domains, ...remaining } = p
+    assert.deepEqual(Object.keys(domains!).sort(), ['revisit', 'version'])
+    assert.deepEqual(remaining, original)
   }
   assert.equal(done, 303)
-  assert.equal(Object.keys(p.drafts).length, done)
+  assert.equal(Object.keys(p.domains!.revisit!).length, done)
+  assert.deepEqual(p.drafts, {})
   assert.equal(profileSchema.parse(JSON.parse(JSON.stringify(p))).scores.length, 3)
 })
 
@@ -280,19 +285,19 @@ test('异步听完事件不能覆盖新选择，读稿辅助独立保存，证�
   })
   assert.ok(n >= 71)
   const key = entryKey(id, n + 1)
-  const send = (action: PracticeAction, raw = p.drafts[key]) =>
+  const send = (action: PracticeAction, raw = readRecord(p, key)) =>
     submitPractice(p, id, qs[n], items[n], raw, action)
   assert.ok(send({ type: 'reveal' }))
-  const before = p.drafts[key]
+  const before = readRecord(p, key)
   for (const position of [0, 1, 2, 3]) assert.ok(send({ type: 'mark', position }))
-  const current = p.drafts[key]
+  const current = readRecord(p, key)
   assert.equal(send({ type: 'heard' }, before), false)
   assert.equal(send({ type: 'mark', position: 4 }), false)
-  assert.equal(p.drafts[key], current)
+  assert.equal(readRecord(p, key), current)
   assert.ok(send({ type: 'mark', position: 1 }))
   assert.ok(send({ type: 'mark', position: 4 }))
   assert.ok(send({ type: 'compare' }))
-  const state = readEntry(p.drafts[key])
+  const state = readEntry(readRecord(p, key))
   assert.deepEqual(state.proposed, [0, 2, 3, 4])
   assert.equal(state.replay, true)
   assert.equal(state.heard, false)
@@ -389,7 +394,7 @@ test('概览只计短卷初次独立听答，未完成的限时卷与已提交�
     packet = packets[0],
     key = trialKey(packet.id)
   const change = (action: Parameters<typeof changeTrial>[3]) =>
-    assert.ok(changeTrial(p, packet, p.drafts[key], action, start))
+    assert.ok(changeTrial(p, packet, readRecord(p, key), action, start))
   assert.equal(overview(p, packets).recommendation.route, 'trial/' + packet.id)
   change({ type: 'start', seed: 1 })
   change({ type: 'pick', value: packet.language[0].correct })
@@ -558,7 +563,7 @@ test('备考记录和手帐都优先提醒最先到时的答卷，已交笔试�
   check('exam/N1B')
   const packet = packets[2]
   const key = trialKey(packet.id)
-  assert.ok(changeTrial(p, packet, p.drafts[key], { type: 'start', seed: 33 }, now))
+  assert.ok(changeTrial(p, packet, readRecord(p, key), { type: 'start', seed: 33 }, now))
   check('trial/' + packet.id)
   p.attempts.N1B.deadline = now - 1
   check('exam/N1B')

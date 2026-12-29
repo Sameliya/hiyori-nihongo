@@ -1,3 +1,4 @@
+import { readRecord } from '../lib/domains'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import {
   ArrowDown,
@@ -69,7 +70,7 @@ export function Duty({ id }: { id?: string }) {
 function Shift({ link }: { link: Link }) {
   const { p, confirm, commit, locked } = useApp()
   const q = useDuty(link.path)
-  const raw = p.drafts[dutyKey(link.id)]
+  const raw = readRecord(p, dutyKey(link.id))
   const r = readDuty(raw, q)
   const status = statusOf(r)
   const due = shiftDue(r)

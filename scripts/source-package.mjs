@@ -29,8 +29,28 @@ function include(dir) {
     else if (entry.isDirectory() && entry.name !== '__pycache__') include(name)
   }
 }
-for (const dir of ['src', 'public', 'scripts', 'content', 'tests', 'sourcemaps', 'models/scenes'])
+for (const dir of [
+  'src',
+  'public',
+  'scripts',
+  'server',
+  'content',
+  'tests',
+  'sourcemaps',
+  'models/scenes',
+])
   include(dir)
+for (const path of [
+  'mobile/package.json',
+  'mobile/package-lock.json',
+  'mobile/tsconfig.json',
+  'mobile/bridge.ts',
+])
+  if (existsSync(path)) add(path)
+if (existsSync('mobile/art/haru-1024.png')) add('mobile/art/haru-1024.png')
+if (existsSync('mobile/scripts')) include('mobile/scripts')
+if (existsSync('mobile/tests')) include('mobile/tests')
+if (existsSync('mobile/.gitignore')) add('mobile/.gitignore')
 for (const entry of readdirSync('models', { withFileTypes: true })) {
   if (entry.isDirectory() && entry.name !== 'scenes') {
     for (const f of readdirSync('models/' + entry.name))

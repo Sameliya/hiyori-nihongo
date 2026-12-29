@@ -1,3 +1,4 @@
+import { readRecord } from '../lib/domains'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import {
   ArrowLeft,
@@ -120,7 +121,7 @@ export function PostOffice({ source }: { source?: number }) {
 function AtStation({ day }: { day: number }) {
   const { p, go, confirm, locked, open } = useApp()
   const bag = useMailbag(day)
-  const raw = p.drafts[officeKey(day)]
+  const raw = readRecord(p, officeKey(day))
   const office = useMemo(() => readOffice(raw, bag), [raw, bag])
   const [busy, wait] = useState(false)
   const [problem, warn] = useState('')
@@ -217,7 +218,7 @@ function Lobby({
   send: Send
 }) {
   const { p, go } = useApp()
-  const { unused, due, known } = options(bag, state.ledger, now)
+  const { unused, due, known } = options(bag, state.ledger, now, p)
   const summary = useMemo(() => {
     let total = 0,
       visited = 0,
@@ -228,13 +229,13 @@ function Lobby({
     for (const [i, meta] of catalog.voice.mailbags.entries()) {
       const day = i + 1
       total += meta.count
-      const item = readOffice(p.drafts[officeKey(day)])
+      const item = readOffice(readRecord(p, officeKey(day)))
       if (!item) continue
       const marks = Object.values(item.ledger)
       visited += marks.length
       checked += marks.filter((m) => m.lastHit !== undefined).length
       hits += marks.filter((m) => m.lastHit).length
-      const count = marks.filter((m) => dueAt(m) <= now).length
+      const count = Object.entries(item.ledger).filter(([id, m]) => dueAt(m, p, id) <= now).length
       ready += count
       const ongoing = !!item.round && !finished(item.round)
       if (day !== bag.day && (ongoing || count > 0)) open.push({ day, ongoing, count })
@@ -243,7 +244,9 @@ function Lobby({
     return { total, visited, checked, hits, ready, open }
   }, [p, now, bag.day])
   const start = (mode: Round['mode']) => void send({ type: 'begin', mode, seed: newSeed() })
-  const next = known.length ? Math.min(...known.map((w) => dueAt(state.ledger[wordId(w)]))) : 0
+  const next = known.length
+    ? Math.min(...known.map((w) => dueAt(state.ledger[wordId(w)], p, wordId(w))))
+    : 0
   const current = unused.slice(0, roundSize)
   return (
     <>
@@ -585,7 +588,7 @@ function Receipt({
   animate,
 }: CounterProps & { state: Office; now: number; animate: boolean }) {
   const { p } = useApp()
-  const { due, unused } = options(bag, state.ledger, now)
+  const { due, unused } = options(bag, state.ledger, now, p)
   const misses = new Set(r.results.filter((v) => v.misses || v.helped).map((v) => v.id))
   const waiting = [...misses].filter((id) => !p.cards['word:' + id]).length
   const words = r.ids.map((id) => bag.words.find((w) => wordId(w) === id)!)

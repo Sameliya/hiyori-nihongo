@@ -1,5 +1,6 @@
+import { readRecord } from './lib/domains'
 import { createRoot } from 'react-dom/client'
-import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import './tokens.css'
 import './base.css'
 import './shell.css'
@@ -38,6 +39,13 @@ import { ToolPanel } from './pages/Tools'
 import { journalDay } from './adventure/route'
 import { Adventure } from './adventure/Adventure'
 import { SoundScene } from './sound/Controls'
+import { resetSound } from './sound/mix'
+import { replaceLearningProfile } from './pilot/journal'
+import { CloudProvider } from './services/Cloud'
+import { NativeBridge } from './native'
+import { hasBundledCourse } from './native/runtime'
+import { RegionalFinale } from './regional'
+import { EditionPage } from './edition'
 import { usePilot, TransferPage } from './pilot'
 import { TodayPage } from './today'
 import { FinalePage } from './finale'
@@ -48,6 +56,10 @@ const cleanHash = () => location.hash.slice(1).replace(/^\//, '') || 'journal'
 function useOffline() {
   const [ready, setReady] = useState(false)
   useEffect(() => {
+    if (hasBundledCourse()) {
+      setReady(true)
+      return
+    }
     if (!import.meta.env.PROD || !('serviceWorker' in navigator)) return
     let alive = true
     async function install() {
@@ -114,10 +126,10 @@ function Routes() {
   const [page, arg, suffix, task] = route.split('/')
   usePilot(store.committed(), route)
   const shortPhase =
-    page === 'trial' && arg ? readTrial(p.drafts[trialKey(arg)])?.current.phase : undefined
+    page === 'trial' && arg ? readTrial(readRecord(p, trialKey(arg)))?.current.phase : undefined
   const sitting = (page === 'exam' || page === 'result') && arg ? p.attempts[arg] : undefined
   const focused = !!sitting?.timed || shortPhase === 'writing' || shortPhase === 'listening'
-  const pending = useMemo(() => assessments(p, catalog.trials), [p.drafts, p.attempts])
+  const pending = useMemo(() => assessments(p, catalog.trials), [p.drafts, p.domains, p.attempts])
   const assessment = pending.find((a) => a.restricted && (a.deadline == null || a.deadline > Date.now()))
   const [, refreshExam] = useState(0)
   const until = assessment?.deadline
@@ -184,7 +196,7 @@ function Routes() {
     setNotice('')
     setPanels((panels) => panels.slice(0, -1))
   }
-  useEffect(() => {
+  useLayoutEffect(() => {
     function hashChange() {
       setPanels([])
       routeTo(cleanHash())
@@ -254,6 +266,9 @@ function Routes() {
       }, 30)
     }
     window.addEventListener('hashchange', hashChange)
+    // WebKit may deliver a deep link while the initial tree is mounting,
+    // before this subscription exists. Reconcile immediately on attachment.
+    if (cleanHash() !== route) hashChange()
     window.addEventListener('hiyori-message', onMessage)
     window.addEventListener('keydown', keyDown)
     document.addEventListener('pointerdown', beginSelect)
@@ -272,6 +287,7 @@ function Routes() {
       today: '今日回想',
       transfer: '七天后的小纸条',
       finale: '章末委托',
+      edition: '第二季 · 东京编辑部',
       letters: '旅途信箱',
       recall: '旅途回访',
       keepsakes: '旅途收藏',
@@ -327,7 +343,16 @@ function Routes() {
     committed: store.committed(),
     commit,
     confirm: store.confirm,
-    replace: store.replace,
+    replace: async (next, expectedRevision) => {
+      const previous = store.committed()
+      const ok = await replaceLearningProfile(previous, next, () => store.replace(next, expectedRevision))
+      if (
+        ok &&
+        (expectedRevision === undefined || JSON.stringify(previous.sound) !== JSON.stringify(next.sound))
+      )
+        resetSound(next.sound)
+      return ok
+    },
     ready,
     locked: store.locked(),
     go,
@@ -387,7 +412,10 @@ function Routes() {
   }
   let view
   if (page === 'journal') view = <Journal day={day} returnTo={suffix} />
-  else if (page === 'today') view = <TodayPage />
+  else if (page === 'today') view = <TodayPage knowledgeId={arg === 'knowledge' ? suffix : undefined} />
+  else if (page === 'edition') view = <EditionPage key={route} id={arg} notation={suffix} />
+  else if (page === 'finale' && dayArg && dayArg > 11 && catalog.regional.some((r) => r.day === dayArg))
+    view = <RegionalFinale key={dayArg} day={dayArg} />
   else if (page === 'transfer') view = <TransferPage key={dayArg} source={dayArg} />
   else if (page === 'finale' && (dayArg === 7 || dayArg === 11))
     view = <FinalePage key={dayArg} day={dayArg} />
@@ -444,48 +472,51 @@ function Routes() {
   else view = <MapPage day={arg ? day : undefined} />
   return (
     <AppContext.Provider value={app}>
-      <SoundScene page={page} day={dayArg ?? journalDay(p)} />
-      <SiteHeader
-        focused={focused}
-        xp={xp}
-        page={page}
-        source={dayArg ?? journalDay(p)}
-        reward={!popup && !notice ? earned : ''}
-      />
-      {!popup && notice && (
-        <div className="status-strip" role="status">
-          {notice}
-        </div>
-      )}
-      <div className="main-wrap" data-page={page}>
-        {store.locked() && (
-          <div className="feedback warn">
-            无法读取本机存档，当前暂停写入。
-            <button className="link" onClick={() => open('存档')}>
-              导入一份备份
-            </button>
+      <CloudProvider>
+        <SoundScene page={page} day={dayArg ?? journalDay(p)} />
+        <NativeBridge />
+        <SiteHeader
+          focused={focused}
+          xp={xp}
+          page={page}
+          source={dayArg ?? journalDay(p)}
+          reward={!popup && !notice ? earned : ''}
+        />
+        {!popup && notice && (
+          <div className="status-strip" role="status">
+            {notice}
           </div>
         )}
-        <Loading
-          key={
-            ['adventure', 'journal', 'letters', 'recall', 'trial', 'office', 'duty'].includes(page)
-              ? route
-              : page
-          }
-          route={route}
-        >
-          {view}
-        </Loading>
-        <footer className="footer row wrap">
-          <i className={'status-dot ' + (ready ? 'ready' : '')} />
-          <span>{ready ? '已浏览的课件保存在本机' : '进度保存在本机'}</span>
-          <button className="link" onClick={() => open('存档')}>
-            备份与恢复
-          </button>
-        </footer>
-      </div>
-      {popup && <ToolPanel key={panels.length + popup.panel} popup={popup} />}
-      {notice && popup && <OverlayMessage value={notice} />}
+        <div className="main-wrap" data-page={page}>
+          {store.locked() && (
+            <div className="feedback warn">
+              无法读取本机存档，当前暂停写入。
+              <button className="link" onClick={() => open('存档')}>
+                导入一份备份
+              </button>
+            </div>
+          )}
+          <Loading
+            key={
+              ['adventure', 'journal', 'letters', 'recall', 'trial', 'office', 'duty'].includes(page)
+                ? route
+                : page
+            }
+            route={route}
+          >
+            {view}
+          </Loading>
+          <footer className="footer row wrap">
+            <i className={'status-dot ' + (ready ? 'ready' : '')} />
+            <span>{ready ? '已浏览的课件保存在本机' : '进度保存在本机'}</span>
+            <button className="link" onClick={() => open('存档')}>
+              备份与恢复
+            </button>
+          </footer>
+        </div>
+        {popup && <ToolPanel key={panels.length + popup.panel} popup={popup} />}
+        {notice && popup && <OverlayMessage value={notice} />}
+      </CloudProvider>
     </AppContext.Provider>
   )
 }

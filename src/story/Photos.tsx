@@ -166,7 +166,10 @@ function Caption({ day, entry, count }: { day: number; entry: Session; count: nu
 
 export function Photos({ source }: { source?: number }) {
   const { p, go } = useApp()
-  const entries = useMemo(() => [...passport(p).all].filter(([, s]) => !!s.firstRun), [p.drafts])
+  const entries = useMemo(
+    () => [...passport(p).all].filter(([, s]) => !!s.firstRun),
+    [p.drafts, p.domains],
+  )
   const selection = source ?? journalDay(p)
   const first = entries.findIndex(([day]) => day === selection)
   const ix = first >= 0 ? first : entries.length - 1

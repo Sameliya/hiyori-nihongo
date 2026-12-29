@@ -17,6 +17,7 @@ import {
 } from 'lucide-react'
 import { useApp } from '../lib/app'
 import { dateKey, streak } from '../lib/profile'
+import { scheduledCard } from '../knowledge/schedule'
 import { SoundToggle } from '../sound/Controls'
 import { SunLogo } from './Emblem'
 const nav = [
@@ -57,7 +58,7 @@ export function SiteHeader({
   }, [page])
   const now = Date.now()
   const today = dateKey(now)
-  const hasDue = Object.values(p.cards).some((c) => Date.parse(c.memory.due) <= now)
+  const hasDue = Object.values(p.cards).some((c) => Date.parse(scheduledCard(p, c).memory.due) <= now)
   const active = ['postmap', 'lesson', 'letters', 'adventure', 'keepsakes', 'photos', 'finale'].includes(
     page,
   )

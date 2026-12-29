@@ -1,3 +1,4 @@
+import { readRecord } from '../../src/lib/domains'
 import type { Page } from '@playwright/test'
 import { test, expect } from '../observe'
 import { packets } from '../../content/trial'
@@ -10,7 +11,7 @@ const qs = questions(packet)
 const key = trialKey(packet.id)
 const profile = (page: Page) =>
   page.evaluate(() => JSON.parse(localStorage.getItem('hiyori.v1') || '{}') as Profile)
-const saved = async (page: Page) => readTrial((await profile(page)).drafts[key])!
+const saved = async (page: Page) => readTrial(readRecord(await profile(page), key))!
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true })
 const choices = (page: Page) => page.getByRole('group', { name: '本题选项' }).getByRole('button')
 const labels = (page: Page) => choices(page).locator('span:nth-child(2)')
@@ -292,8 +293,8 @@ test('首卷订正 · 盲做三题，错后核对证据，听力按原顺序播�
   await button(page, '结束本组').click()
   await expect(sheet).toContainText('这一组练完了')
   const after = await profile(page)
-  expect(after.drafts[key]).toEqual(original.drafts[key])
-  expect(after.drafts[repairKey(packet.id)]).toBeTruthy()
+  expect(readRecord(after, key)).toEqual(readRecord(original, key))
+  expect(readRecord(after, repairKey(packet.id))).toBeTruthy()
   expect(after.log).toEqual(original.log)
   expect(repairSummary(after, packet.id)).toEqual({ total: 20, fixed: 3, pending: 17 })
   await button(page, '再练 3 题').click()
@@ -390,7 +391,7 @@ test('只存一套短卷，断网重开可试音、完成六道听力并保留�
   await expect(button(page, '本卷和录音已存好')).toBeDisabled({ timeout: 20000 })
   expect([...requests].filter((path) => path.endsWith('.pack'))).toHaveLength(7)
   expect([...requests].some((path) => path.endsWith('.mp3'))).toBe(false)
-  expect((await profile(page)).drafts?.[key]).toBeUndefined()
+  expect(readRecord(await profile(page), key)).toBeUndefined()
   await context.setOffline(true)
   try {
     await page.reload()

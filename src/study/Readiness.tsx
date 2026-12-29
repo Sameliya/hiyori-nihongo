@@ -1,3 +1,4 @@
+import { readRecord } from '../lib/domains'
 import { useMemo, useState } from 'react'
 import { ArrowLeft, ArrowRight, BookOpen, Check, ChevronRight, Headphones, Route } from 'lucide-react'
 import { useApp } from '../lib/app'
@@ -18,6 +19,7 @@ const chart = ['词汇', '语法', '阅读', '听力']
 const totals = [25, 20, 26, 30]
 const format = new Intl.DateTimeFormat('zh-CN', { year: 'numeric', month: 'short', day: 'numeric' })
 
+import { EditionLink } from '../edition'
 export function Readiness() {
   const { p, go, open } = useApp()
   const duties = useShifts()
@@ -51,9 +53,9 @@ export function Readiness() {
       : pick
   const [selected, choose] = useState('')
   const filtered = selected ? toReview.filter((i) => i.skill === selected) : toReview
-  const type = useMemo(() => inventory(p, catalog.cabinets), [p.drafts])
+  const type = useMemo(() => inventory(p, catalog.cabinets), [p.drafts, p.domains])
   const returnTray = type.due[0]
-  const press = useMemo(() => readingOrder(p), [p.drafts])
+  const press = useMemo(() => readingOrder(p), [p.drafts, p.domains])
   const { delayed, pending } = useMemo(() => recalls(p), [p])
   const words = useMemo(() => {
     let checked = 0,
@@ -61,16 +63,16 @@ export function Readiness() {
       due = 0,
       first = 0
     for (let i = 1; i <= 100; i++) {
-      const storage = p.drafts[officeKey(i)]
+      const storage = readRecord(p, officeKey(i))
       if (!storage) continue
       const office = readOffice(storage)
       if (!office) continue
-      for (const v of Object.values(office.ledger)) {
+      for (const [id, v] of Object.entries(office.ledger)) {
         if (v.checkedAt != null) {
           checked++
           right += Number(!!v.lastHit)
         }
-        if (dueAt(v) <= Date.now()) {
+        if (dueAt(v, p, id) <= Date.now()) {
           due++
           first ||= i
         }
@@ -93,7 +95,9 @@ export function Readiness() {
       <header>
         <h1>N1 备考记录</h1>
         <p>新题看第一次交卷。之后的订正与重练，单独记录。</p>
+        <small>旅行邮戳和编辑部签发数记录学习进度。考前请再用未做过的整卷检查各项表现。</small>
       </header>
+      <EditionLink />
       <section className="next-practice stack">
         <h2>
           <Route />

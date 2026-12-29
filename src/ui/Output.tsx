@@ -28,6 +28,7 @@ import {
 import { Japanese, TeachingText } from './Japanese'
 import { AudioButton } from './AudioButton'
 import { notify } from '../lib/storage'
+import { Coach } from '../services/Coach'
 import './output.css'
 
 export function JapaneseInput({
@@ -374,6 +375,9 @@ export function OutputTask({ d, type, next }: { d: Course; type: Output; next: (
   }
   function revise(sentence?: string) {
     setChecked(null)
+    locate(sentence)
+  }
+  function locate(sentence?: string) {
     const input = section.current?.querySelector('textarea')
     if (!input) return
     input.focus({ preventScroll: true })
@@ -477,15 +481,17 @@ export function OutputTask({ d, type, next }: { d: Course; type: Output; next: (
           </button>
           <small>离线结构提示，草稿自动保存</small>
         </div>
-        <div>
-          <button className="btn secondary" disabled={!val.trim()} onClick={tutor}>
-            <MessageSquareText />
-            AI 深度语义批改
-          </button>
-          <small>
-            {p.settings.model ? '发送前可核对交给模型的内容' : '需配置模型，未连接时提供离线建议'}
-          </small>
-        </div>
+        <Coach key={key} d={d} text={val} type={type} required={required} locate={locate}>
+          <div>
+            <button className="btn secondary" disabled={!val.trim()} onClick={tutor}>
+              <MessageSquareText />
+              AI 深度语义批改
+            </button>
+            <small>
+              {p.settings.model ? '发送前可核对交给模型的内容' : '需配置模型，未连接时提供离线建议'}
+            </small>
+          </div>
+        </Coach>
       </div>
       {report && (
         <>

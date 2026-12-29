@@ -1,4 +1,8 @@
-import { z } from 'zod'
+import { writeRecord, readRecord } from '../lib/domains'
+import { roundSize, dayMs, lastDate, file, type Ledger, type Round, type Office } from '../records/mail'
+export { roundSize } from '../records/mail'
+export type { Ledger, Round, Office } from '../records/mail'
+import { knowledgeKey, nodeDue, type KnowledgeSource } from '../knowledge/schedule'
 import { shuffle } from '../lib/exam'
 import { wordId } from '../lib/course'
 import { enqueue, logEvent, wordCue, type Profile } from '../lib/profile'
@@ -7,58 +11,6 @@ import type { Mailbag, MailWord } from './types'
 
 export const officeKey = (day: number) => 'parcel:v1:' + day
 export const officePage = 'parcel:where'
-export const roundSize = 4
-const dayMs = 86400000
-// Keep Date.toISOString inside the four-digit year format used by the saved cards.
-const lastDate = 253402300799999 - 31 * dayMs
-const count = z.int().nonnegative()
-const mark = z.object({
-  visits: count.min(1).max(9999),
-  at: count.max(lastDate),
-  first: z.boolean(),
-  mistakes: count.max(9999),
-  // Only a first try with no support on a later day counts as a cold recall.
-  checkedAt: count.optional(),
-  exposedAt: count.max(lastDate).optional(),
-  lastHit: z.boolean().optional(),
-  retained: count.max(2),
-})
-const wordIdSchema = z.string().min(3).max(200).includes('・')
-const ticket = z.object({
-  id: wordIdSchema,
-  misses: count.max(99),
-  helped: z.boolean(),
-  heard: z.boolean(),
-})
-const roundSchema = z
-  .object({
-    mode: z.enum(['new', 'return', 'practice']),
-    seed: count.max(0x7fffffff),
-    began: count,
-    ids: z.array(wordIdSchema).min(1).max(roundSize),
-    results: z.array(ticket).max(roundSize * 2),
-    misses: count.max(99),
-    helped: z.boolean(),
-    heard: z.boolean(),
-    last: z.string().max(200).optional(),
-    repeated: z.boolean().optional(),
-    solved: z.boolean(),
-  })
-  .refine(
-    (s) =>
-      s.ids.length === new Set(s.ids).size &&
-      s.results.length <= s.ids.length * 2 &&
-      s.results.every((q, i) => q.id === s.ids[i % s.ids.length]) &&
-      (s.results.length < s.ids.length * 2 || !s.solved),
-  )
-const file = z.object({
-  ledger: z.record(wordIdSchema, mark),
-  round: roundSchema.optional(),
-  sets: count.max(9999),
-})
-export type Ledger = z.infer<typeof mark>
-export type Round = z.infer<typeof roundSchema>
-export type Office = z.infer<typeof file>
 export const blank = (): Office => ({ ledger: {}, sets: 0 })
 export function readOffice(raw: string | undefined, bag?: Mailbag): Office | null {
   if (raw === undefined) return blank()
@@ -139,13 +91,17 @@ export function candidates(bag: Mailbag, w: MailWord, seed: number) {
   return shuffle(targets.length, seed + 2003).map((i) => targets[i])
 }
 
-export function dueAt(mark: Ledger) {
+export function dueAt(mark: Ledger, p?: KnowledgeSource, id?: string) {
+  const node = id && p?.knowledge?.nodes[knowledgeKey('word', id)]
+  // A return pass is still a delayed retrieval. A one-minute FSRS lapse
+  // can be practised on a card but never unlocks a new parcel early.
+  if (node) return Math.max(mark.at + dayMs, nodeDue(node))
   return mark.at + dayMs * [1, 7, 30][mark.retained]
 }
-export function options(bag: Mailbag, ledger: Office['ledger'], now = Date.now()) {
+export function options(bag: Mailbag, ledger: Office['ledger'], now = Date.now(), p?: KnowledgeSource) {
   const unused = bag.words.filter((w) => !ledger[wordId(w)])
   const known = bag.words.filter((w) => ledger[wordId(w)])
-  const due = known.filter((w) => now >= dueAt(ledger[wordId(w)]))
+  const due = known.filter((w) => now >= dueAt(ledger[wordId(w)], p, wordId(w)))
   return { unused, due, known }
 }
 export const finished = (r: Round) => r.results.length === 2 * r.ids.length
@@ -163,7 +119,13 @@ export type Move =
   | { type: 'heard' | 'repeat' | 'help' | 'next' | 'queue' | 'close' }
   | { type: 'pick' | 'write'; value: string }
 
-export function apply(state: Office, bag: Mailbag, action: Move, now: number): Office {
+export function apply(
+  state: Office,
+  bag: Mailbag,
+  action: Move,
+  now: number,
+  p?: KnowledgeSource,
+): Office {
   const r = state.round
   if (!Number.isSafeInteger(now) || now < 0 || now > lastDate) return state
   if (action.type === 'begin') {
@@ -174,7 +136,7 @@ export function apply(state: Office, bag: Mailbag, action: Move, now: number): O
       action.seed > 0x7fffffff
     )
       return state
-    const { unused, due, known } = options(bag, state.ledger, now)
+    const { unused, due, known } = options(bag, state.ledger, now, p)
     // Respect the learning sequence for new words. Revisit the oldest and
     // least successful words first; replaying the same day never pushes out a review.
     const pool = action.mode === 'new' ? unused : action.mode === 'return' ? due : known
@@ -183,7 +145,7 @@ export function apply(state: Office, bag: Mailbag, action: Move, now: number): O
       pool.sort((a, b) => {
         const x = state.ledger[wordId(a)],
           y = state.ledger[wordId(b)]
-        return dueAt(x) - dueAt(y) || y.mistakes - x.mistakes
+        return dueAt(x, p, wordId(a)) - dueAt(y, p, wordId(b)) || y.mistakes - x.mistakes
       })
     }
     const ids = pool.slice(0, roundSize).map(wordId)
@@ -239,7 +201,7 @@ export function apply(state: Office, bag: Mailbag, action: Move, now: number): O
       if (!last) {
         ledger[word] = { at: now, visits: 1, first: independent, retained: 0, mistakes }
       } else {
-        const due = r.began >= dueAt(last)
+        const due = r.began >= dueAt(last, p, word)
         const cold = due && r.began - (last.exposedAt ?? last.at) >= dayMs
         // The first stage on a return visit is writing, before any word label or furigana is revealed.
         const hit = !steps[0].misses && !steps[0].helped
@@ -251,7 +213,7 @@ export function apply(state: Office, bag: Mailbag, action: Move, now: number): O
           ...(cold ? { lastHit: hit, checkedAt: r.began } : {}),
           ...(due || !independent
             ? {
-                at: due ? now : Math.min(now, dueAt(last) - dayMs),
+                at: due ? now : Math.min(now, dueAt(last, p, word) - dayMs),
                 retained: independent && cold ? Math.min(2, last.retained + 1) : 0,
               }
             : {}),
@@ -280,7 +242,7 @@ export function apply(state: Office, bag: Mailbag, action: Move, now: number): O
 
 export function post(p: Profile, bag: Mailbag, seen: string | undefined, action: Move, now = Date.now()) {
   const key = officeKey(bag.day)
-  if (seen !== p.drafts[key] || !Number.isSafeInteger(now) || now < 0 || now > lastDate) return false
+  if (seen !== readRecord(p, key) || !Number.isSafeInteger(now) || now < 0 || now > lastDate) return false
   const state = readOffice(seen, bag)
   if (!state) return false
   if (action.type === 'queue') {
@@ -297,7 +259,7 @@ export function post(p: Profile, bag: Mailbag, seen: string | undefined, action:
     }
     return inserted
   }
-  const next = apply(state, bag, action, now)
+  const next = apply(state, bag, action, now, p)
   if (next === state) return false
   if (action.type === 'next' && next.round && finished(next.round)) {
     logEvent(
@@ -312,7 +274,7 @@ export function post(p: Profile, bag: Mailbag, seen: string | undefined, action:
       now,
     )
   }
-  p.drafts[key] = JSON.stringify(next)
+  writeRecord(p, key, next)
   p.drafts[officePage] = String(bag.day)
   return true
 }

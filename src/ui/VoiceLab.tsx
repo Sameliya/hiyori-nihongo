@@ -4,6 +4,7 @@ import { play, stop, useAudio, referenceAudio } from '../lib/voice'
 import { useApp } from '../lib/app'
 import { analyseAudio, makeTrace, PitchProbe, type PitchFrame, type PitchTrace } from '../lib/speechPitch'
 import { PitchPlot } from './PitchPlot'
+import { Pronunciation } from '../services/Pronunciation'
 
 export function Speed() {
   const { p, commit } = useApp()
@@ -31,7 +32,7 @@ export function Speed() {
 }
 
 type Status = 'idle' | 'permission' | 'recording' | 'encoding' | 'playing'
-type Take = { url: string; silent: boolean }
+type Take = { blob: Blob; url: string; silent: boolean }
 
 function useReference(standard: string) {
   const [sample, setSample] = useState<PitchTrace | null>()
@@ -58,7 +59,14 @@ function useReference(standard: string) {
   return sample
 }
 
-export function Recorder({ standard, onListen }: { standard: string; onListen?: () => void }) {
+type RecorderProps = { standard: string; onListen?: () => void }
+
+export function Recorder(props: RecorderProps) {
+  // A recording belongs to exactly one reference, even in editable exercises.
+  return <Recording key={props.standard} {...props} />
+}
+
+function Recording({ standard, onListen }: RecorderProps) {
   const { p } = useApp()
   const [status, setStatus] = useState<Status>('idle')
   const [error, setError] = useState('')
@@ -71,6 +79,7 @@ export function Recorder({ standard, onListen }: { standard: string; onListen?: 
   const voice = useAudio()
   const media = useRef<MediaRecorder | null>(null)
   const generation = useRef(0)
+  const requesting = useRef<number | null>(null)
   const player = useRef<HTMLAudioElement>(null)
   const track = useRef<MediaStream | null>(null)
   const analyserContext = useRef<AudioContext | null>(null)
@@ -88,12 +97,45 @@ export function Recorder({ standard, onListen }: { standard: string; onListen?: 
   }
 
   function finish() {
-    if (media.current?.state === 'recording') {
-      setStatus('encoding')
-      media.current.stop()
+    try {
+      if (media.current?.state === 'recording') {
+        setStatus('encoding')
+        media.current.stop()
+      }
+    } finally {
+      releaseMic()
     }
-    releaseMic()
   }
+  function cancelPermission() {
+    if (requesting.current === null) return
+    requesting.current = null
+    generation.current++
+    setStatus('idle')
+  }
+
+  useEffect(() => {
+    function park() {
+      // A permission sheet may resolve after the app has been suspended.
+      // Stop that late stream before it can become a new recording.
+      cancelPermission()
+      if (track.current) finish()
+      if (player.current) {
+        pause()
+        setStatus((value) => (value === 'playing' ? 'idle' : value))
+      }
+    }
+    function hidden() {
+      if (document.hidden) park()
+    }
+    window.addEventListener('hiyori-native-pause', park)
+    window.addEventListener('pagehide', park)
+    document.addEventListener('visibilitychange', hidden)
+    return () => {
+      window.removeEventListener('hiyori-native-pause', park)
+      window.removeEventListener('pagehide', park)
+      document.removeEventListener('visibilitychange', hidden)
+    }
+  }, [])
   useEffect(() => {
     if (status !== 'recording') return
     const from = performance.now()
@@ -181,26 +223,36 @@ export function Recorder({ standard, onListen }: { standard: string; onListen?: 
     setPitch(trace)
     const silent = trace !== null && trace.frames.every((f) => f.rms < 0.0028)
     if (silent) setError('没有录到清晰的声音。请靠近麦克风或检查输入设备后重录。')
-    setClip({ url: URL.createObjectURL(blob), silent })
+    setClip({ blob, url: URL.createObjectURL(blob), silent })
     setStatus('idle')
   }
 
   async function record() {
-    if (track.current || status === 'permission' || status === 'encoding') return
+    if (
+      document.hidden ||
+      requesting.current !== null ||
+      track.current ||
+      status === 'permission' ||
+      status === 'encoding'
+    )
+      return
     stop()
     pause()
     decoding.current?.abort()
     const id = ++generation.current
+    requesting.current = id
     setStatus('permission')
     setError('')
     try {
       if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === 'undefined')
         throw Error('unsupported')
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true })
-      if (generation.current !== id) {
+      if (generation.current !== id || document.hidden) {
         stream.getTracks().forEach((t) => t.stop())
+        if (generation.current === id) cancelPermission()
         return
       }
+      requesting.current = null
       track.current = stream
       const chunks: Blob[] = []
       const recorder = new MediaRecorder(stream)
@@ -244,7 +296,21 @@ export function Recorder({ standard, onListen }: { standard: string; onListen?: 
           : '麦克风不可用。你仍可听范读并用文字复述。',
       )
       setStatus('idle')
+    } finally {
+      if (requesting.current === id) requesting.current = null
     }
+  }
+
+  function eraseTake() {
+    generation.current++
+    pause()
+    decoding.current?.abort()
+    setClip(undefined)
+    live.current = []
+    setPitch(null)
+    setElapsed(0)
+    setStatus('idle')
+    setError('')
   }
 
   async function playback() {
@@ -314,13 +380,7 @@ export function Recorder({ standard, onListen }: { standard: string; onListen?: 
                   : '开始录音'}
         </button>
         {status === 'permission' && (
-          <button
-            className="link"
-            onClick={() => {
-              generation.current++
-              setStatus('idle')
-            }}
-          >
+          <button className="link" onClick={cancelPermission}>
             取消录音
           </button>
         )}
@@ -359,7 +419,23 @@ export function Recorder({ standard, onListen }: { standard: string; onListen?: 
           <MicOff size={16} /> {error}
         </p>
       )}
-      <p className="muted small">录音只在本页回放。先听范读，再录下自己的声音，对照起伏和停顿。</p>
+      <p className="muted small">录音默认留在本页。先听范读，再录下自己的声音，对照起伏和停顿。</p>
+      {clip && !busy && !recording && (
+        <>
+          {!clip.silent && (
+            <Pronunciation
+              key={clip.url}
+              reference={standard.trim()}
+              take={clip.blob}
+              duration={pitch?.duration}
+              disabled={status === 'playing'}
+            />
+          )}
+          <button className="link erase-take" type="button" onClick={eraseTake}>
+            清除本次录音
+          </button>
+        </>
+      )}
     </div>
   )
 }

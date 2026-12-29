@@ -4,7 +4,7 @@ import { readSources } from '../scripts/parse'
 import { fresh, profileSchema } from '../src/lib/profile'
 import { type Stop, stopFor, stops } from '../src/adventure/route'
 import { orderTicket, taskFor, umbrellaScene } from '../src/adventure/scenes'
-import { advance, resume, sessionKey, start, type Session } from '../src/adventure/session'
+import { advance, canResubmit, resume, sessionKey, start, type Session } from '../src/adventure/session'
 
 const { courses } = readSources()
 const next = (stop: Stop, s: Session) => taskFor(stop, courses[stop.day - 1], s)!
@@ -219,4 +219,32 @@ test('博多 · 留言决定所填身份，最后替林以第一人称陈述', (
     assert.ok(!final.accepts('私は留学生ですか。'))
     assert.ok(final.accepts('私は留学生です。'))
   }
+})
+
+test('重复点选与主动重交是两件事，重交只对同一份首错答案生效', () => {
+  const d = stopFor(1)!
+  const t = next(d, start(0))
+  const right = t.choices.find(t.accepts)!
+  const wrong = t.choices.find((v) => !t.accepts(v))!
+  const shown = advance(d, start(0), t, { type: 'showText' })
+  const repeat = { type: 'answer', value: wrong, repeat: true } as const
+  assert.equal(advance(d, shown, t, repeat), shown)
+  const one = advance(d, shown, t, { type: 'answer', value: wrong })
+  assert(canResubmit(1, one))
+  assert(!canResubmit(12, one))
+  assert(!canResubmit(undefined, one))
+  assert.equal(advance(d, one, t, { type: 'answer', value: wrong }), one)
+  assert.equal(advance(d, one, t, { ...repeat, value: right }), one)
+  const two = advance(d, one, t, repeat)
+  assert.equal(two.current.misses, 2)
+  assert(!canResubmit(1, two))
+  assert.equal(advance(d, two, t, repeat), two)
+  const fixed = advance(d, one, t, { type: 'answer', value: right })
+  assert(fixed.current.solved)
+  assert.equal(fixed.current.misses, 1)
+  assert.equal(fixed.current.first, wrong)
+  const nextStep = advance(d, fixed, t, { type: 'next' })
+  assert.equal(nextStep.current.misses, 0)
+  assert(!canResubmit(1, nextStep))
+  assert.equal(advance(d, nextStep, next(d, nextStep), repeat), nextStep)
 })

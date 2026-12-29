@@ -1,3 +1,4 @@
+import { readRecord } from '../lib/domains'
 import { examName } from '../lib/exam'
 import type { Profile } from '../lib/profile'
 import { matchesPaper, isFull } from '../lib/editions'
@@ -7,7 +8,7 @@ import { duration, readTrial, trialKey } from '../trial/engine'
 export type Bookmark = { name: string; route: string; detail: string; deadline?: number }
 type Assessment = Bookmark & { restricted: boolean; n1: boolean }
 export function assessments(
-  p: Pick<Profile, 'drafts' | 'attempts'>,
+  p: Pick<Profile, 'drafts' | 'attempts' | 'domains'>,
   shorts: { id: string; name: string }[],
 ): Assessment[] {
   const tasks: Assessment[] = []
@@ -26,7 +27,7 @@ export function assessments(
     })
   }
   for (const t of shorts) {
-    const a = readTrial(p.drafts[trialKey(t.id)])?.current
+    const a = readTrial(readRecord(p, trialKey(t.id)))?.current
     if (!a || a.phase === 'result') continue
     tasks.push({
       restricted: a.phase !== 'pause',
@@ -46,14 +47,14 @@ export function assessments(
   )
 }
 export function currentWork(
-  p: Pick<Profile, 'drafts' | 'attempts'>,
+  p: Pick<Profile, 'drafts' | 'attempts' | 'domains'>,
   shorts: { id: string; name: string }[],
 ): Bookmark | undefined {
   const active = assessments(p, shorts)[0]
   if (active) return active
   const n = Number(p.drafts[officePage])
   if (Number.isInteger(n) && n > 0 && n <= 100) {
-    const r = readOffice(p.drafts[officeKey(n)])?.round
+    const r = readOffice(readRecord(p, officeKey(n)))?.round
     if (r && !finished(r))
       return {
         name: '第 ' + n + ' 站 · 小邮局',

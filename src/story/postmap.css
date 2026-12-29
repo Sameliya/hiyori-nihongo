@@ -54,14 +54,14 @@
 .island-pin span {
   display: block;
   white-space: nowrap;
-  max-width: 52px;
+  max-width: 46px;
   font: 500 12px/1.4 var(--ui);
-  padding: 2px 6px;
+  padding: 2px 4px;
   background: rgba(253, 252, 249, 0.96);
   border: 1px solid rgba(29, 26, 22, 0.2);
   box-shadow: 0 2px 6px rgba(29, 26, 22, 0.14);
   border-radius: var(--r-xs);
-  pointer-events: none;
+  pointer-events: auto;
 }
 
 .island-pin:after {
@@ -450,6 +450,22 @@
 }
 
 @media (max-width: 380px) {
+  .map-spread-nav {
+    gap: 0;
+  }
+  .map-spread h1 {
+    font-size: 18px;
+    white-space: nowrap;
+  }
+  .map-views button {
+    padding-inline: 8px;
+  }
+  .map-position {
+    column-gap: 6px;
+  }
+  .postal-here strong svg {
+    display: none;
+  }
   .map-views button svg {
     display: none;
   }
@@ -468,7 +484,10 @@
     padding-top: 4px;
   }
   .archipelago {
-    width: min(100%, max(276px, calc(87.5dvh - 196px)));
+    width: min(
+      100%,
+      max(264px, calc(87.5dvh - 214px - env(safe-area-inset-bottom) - env(safe-area-inset-top)))
+    );
     margin-top: 6px;
   }
   .map-spread {

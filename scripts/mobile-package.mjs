@@ -19,6 +19,8 @@ for (const k of [
   'manifest.webmanifest',
   'icons/hiyori-192.png',
   'credits.txt',
+  'licenses/kanjivg/NOTICE.txt',
+  'licenses/kanjivg/strokes.json',
   'fonts/OFL.txt',
   'fonts/Journal-OFL.txt',
 ])

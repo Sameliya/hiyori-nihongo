@@ -10,9 +10,13 @@ import {
   Map as MapIcon,
   Stamp,
 } from 'lucide-react'
+import { RegionalLink } from '../regional'
+import { FinaleLink } from '../finale'
+import { EditionLink } from '../edition'
 import { useApp, cx } from '../lib/app'
 import { dayLabel, region } from '../lib/course'
 import { catalog, directory, bucketName } from '../lib/resources'
+import { hasBundledCourse } from '../native/runtime'
 import { chapterNumber, chapterFor, chapters, letterPath } from '../story/chapters'
 import { postState } from '../story/post'
 import { Picture } from '../ui/Loading'
@@ -23,7 +27,7 @@ import './atlas.css'
 /** Getting the directory of cached lessons doesn't load the actual lesson or its recordings. */
 export function useLocalLessons(kind: 'lesson' | 'bag' | 'duty' = 'lesson') {
   const [state, set] = useState<{ online: boolean; local: Set<number> | null }>(() => ({
-    online: navigator.onLine,
+    online: navigator.onLine || hasBundledCourse(),
     local: null,
   }))
   useEffect(() => {
@@ -32,7 +36,7 @@ export function useLocalLessons(kind: 'lesson' | 'bag' | 'duty' = 'lesson') {
     let revision = 0
     const update = async () => {
       const current = ++revision
-      if (navigator.onLine) return set({ online: true, local: null })
+      if (navigator.onLine || hasBundledCourse()) return set({ online: true, local: null })
       const local = new Set<number>()
       if ('caches' in window) {
         try {
@@ -100,6 +104,7 @@ export function Atlas({ source }: { source?: number }) {
           来信地图
         </button>
       </nav>
+      <small className="muted">第一季 · 沿途来信</small>
       <div className="atlas-heading">
         <h1>沿途委托</h1>
         <button onClick={() => go(recallPath(day))}>
@@ -190,6 +195,7 @@ export function Atlas({ source }: { source?: number }) {
           )
         })}
       </ol>
+      {active.end > 11 ? <RegionalLink day={active.end} /> : <FinaleLink day={active.end} />}
       <button
         className="atlas-letter"
         onClick={() =>
@@ -228,6 +234,12 @@ export function Atlas({ source }: { source?: number }) {
           </button>
         )}
       </div>
+      <details className="soft season-guide">
+        <summary>接下来学什么</summary>
+        <p>零基础可以从假名和博多的第一张车票开始。先走完前 60 站，练到 N3。第 61 站起试读 N2 材料。</p>
+        <p>想准备 N1，可从第 61 站转去东京编辑部。最后 40 站的故事和原有进阶课仍可随时继续。</p>
+        <EditionLink />
+      </details>
     </main>
   )
 }

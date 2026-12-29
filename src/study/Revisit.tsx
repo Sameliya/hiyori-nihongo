@@ -1,3 +1,4 @@
+import { readRecord } from '../lib/domains'
 import { useEffect, useRef, useState } from 'react'
 import { ArrowLeft, ArrowRight, Check, ChevronRight, Highlighter, RotateCcw } from 'lucide-react'
 import type { Question } from '../lib/course'
@@ -41,7 +42,7 @@ function Work({ id, n, step }: { id: string; n: number; step: number }) {
   const { p, go, confirm, locked, open } = useApp()
   const q = usePaper(id)[n - 1]
   const item = useCoaching(id)[n - 1]
-  const raw = p.drafts[entryKey(id, n)]
+  const raw = readRecord(p, entryKey(id, n))
   const state = readEntry(raw)
   const [busy, wait] = useState(false)
   const ref = useRef<HTMLElement>(null)

@@ -1,3 +1,4 @@
+import { readRecord } from '../src/lib/domains'
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { returnsFor, routeFor } from '../content/journey'
@@ -36,10 +37,10 @@ function play(p: Profile, n: number, at: number, variation?: 'help' | 'miss' | '
     ? { day: n, title: course.trip.title, task: course.trip.action, steps: 4 }
     : stops.find((t) => t.day === n)!
   const key = sessionKey(stop)
-  let s = resume(stop, p.drafts[key], n)
+  let s = resume(stop, readRecord(p, key), n)
   function move(a: Action) {
-    assert.ok(perform(p, stop, course, s, p.drafts[key], a, at), n + ' ' + JSON.stringify(a))
-    s = resume(stop, p.drafts[key], n)
+    assert.ok(perform(p, stop, course, s, readRecord(p, key), a, at), n + ' ' + JSON.stringify(a))
+    s = resume(stop, readRecord(p, key), n)
   }
   if (variation === 'replay') move({ type: 'replay', seed: s.seed + 1 })
   for (let step = 0; step < stop.steps; step++) {
@@ -101,12 +102,12 @@ function visit(
           text: op === 'wrong' ? (q.distractors?.[0] ?? 'ちがうよ') : q.accept[0],
         }
   const key = memoryKey(n)
-  const raw = p.drafts[key]
+  const raw = readRecord(p, key)
   const logs = p.log.length
   assert.equal(assess(p, courses[n - 1], raw, i, a, at), expected, [n, i, at, op].join('/'))
   assert.equal(p.log.length, logs + Number(expected && a.kind === 'respond'))
-  if (!expected) assert.equal(p.drafts[key], raw)
-  return readStamps(p.drafts[key])[i]
+  if (!expected) assert.equal(readRecord(p, key), raw)
+  return readStamps(readRecord(p, key))[i]
 }
 
 test('同日连续首通一百站，提前辨义不算隔日首答，新站用完后仍能完成全部两百道回访', () => {
@@ -286,7 +287,7 @@ test('提前答错不能靠订正挪到隔日报表，第二题的隔日错答�
 const bag = buildMailbags()[0]
 const bagKey = officeKey(bag.day)
 function office(p: Profile) {
-  const state = readOffice(p.drafts[bagKey], bag)
+  const state = readOffice(readRecord(p, bagKey), bag)
   assert.ok(state)
   return state
 }
@@ -297,9 +298,9 @@ function mail(
   repeat?: (id: string, listen: boolean) => boolean,
 ) {
   const send = (action: Move, expected = true) => {
-    const raw = p.drafts[bagKey]
+    const raw = readRecord(p, bagKey)
     assert.equal(post(p, bag, raw, action, at), expected, JSON.stringify(action))
-    if (!expected) assert.equal(p.drafts[bagKey], raw)
+    if (!expected) assert.equal(readRecord(p, bagKey), raw)
   }
   send({ type: 'begin', mode, seed: 30 })
   const start = office(p).round!
@@ -374,7 +375,7 @@ test('首听不罚，重听帮助只影响当词。回访先写的重听丢失�
     assert.equal(entry.mistakes, 0)
   }
   assert.deepEqual(p.cards, {})
-  assert.ok(post(p, bag, p.drafts[bagKey], { type: 'queue' }, t0 + day))
+  assert.ok(post(p, bag, readRecord(p, bagKey), { type: 'queue' }, t0 + day))
   assert.deepEqual(new Set(Object.keys(p.cards)), new Set(['word:' + kana, 'word:' + kanji]))
   assert.ok(Object.values(p.cards).every((c) => c.memory.reps === 0))
 })

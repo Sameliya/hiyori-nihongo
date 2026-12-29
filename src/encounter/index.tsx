@@ -13,6 +13,7 @@ import {
   type PaperAction,
 } from './engine'
 import { readingAid } from './clues'
+import { firstReminder } from './reminders'
 import './encounter.css'
 export { allowsEncounter, assistedEncounter, encounterFor } from './engine'
 
@@ -41,7 +42,7 @@ function Desk({ card, apply }: Props) {
   useEffect(() => {
     const frame = requestAnimationFrame(() => {
       const sheet = title.current
-      if (!sheet) return
+      if (!sheet || sheet.closest('.encounter-proof')?.contains(document.activeElement)) return
       sheet.focus({ preventScroll: true })
       const box = sheet.closest('.scene-outcome') ?? sheet
       box.scrollIntoView({ block: 'start', behavior: 'instant' })
@@ -170,7 +171,10 @@ function Collected({ card }: { card: Evidence }) {
       const controls = badge.current
         ?.closest('.scene-step')
         ?.querySelector<HTMLElement>('.scene-controls')
-      if (!controls) return
+      // The user may have selected a different control between hydration
+      // and this frame. Never redirect their next Enter to the first choice.
+      if (!controls || controls.contains(document.activeElement)) return
+      if (document.activeElement?.matches('button:enabled, a[href],input,select,textarea')) return
       const enabled = controls.querySelector<HTMLButtonElement>('button:not(:disabled)')
       enabled?.focus({ preventScroll: true })
       controls.scrollIntoView({ block: 'start', behavior: 'instant' })
@@ -197,6 +201,7 @@ export function useEncounter(
   task: Task | undefined,
 ) {
   const { p, confirm } = useApp()
+  const reminder = firstReminder(station.day, s)
   const card = sceneEvidence(p, station, course, s, task)
   const complete = !!card?.slip?.found && card.slip.last === card.right
   const blocked = !!card && !complete
@@ -217,7 +222,13 @@ export function useEncounter(
       />
     )
   ) : null
-  return { blocked, panel, actor: card?.actor, repaired: complete && !card?.sender }
+  return {
+    blocked,
+    panel,
+    actor: card?.actor ?? reminder?.[0],
+    reminder: reminder?.[1],
+    repaired: complete && !card?.sender,
+  }
 }
 
 export function ForwardNote({ day, session }: { day: number; session: Session }) {

@@ -1,4 +1,6 @@
-import { z } from 'zod'
+import { writeRecord, readRecord } from '../lib/domains'
+import { record, type Stamp } from '../records/recall'
+export type { Stamp } from '../records/recall'
 import type { Echo } from '../../content/journey/types'
 import { logEvent, type Profile } from '../lib/profile'
 import { normalize } from '../lib/japanese'
@@ -10,24 +12,6 @@ import type { Course } from '../lib/course'
 
 const hour = 3600000
 export const memoryKey = (day: number) => 'recall:v1:' + day
-const natural = z.int().nonnegative()
-const stamp = z.object({
-  at: natural,
-  count: natural.max(100),
-  // First response on a new passage is kept even when a later retry succeeds.
-  first: z.string().min(1).max(64),
-  firstAt: natural,
-  firstHit: z.boolean(),
-  last: z.string().min(1).max(64),
-  tries: natural.max(999).min(1),
-  hit: z.boolean(),
-  closed: z.boolean(),
-  closedAt: natural.optional(),
-  interval: natural.optional(),
-  corrected: z.boolean(),
-})
-export type Stamp = z.infer<typeof stamp>
-const record = z.array(stamp).max(2)
 export type Recall = {
   day: number
   index: 0 | 1
@@ -49,10 +33,10 @@ export function readStamps(raw: string | undefined): Stamp[] {
     return []
   }
 }
-type Diary = Pick<Profile, 'drafts'>
+type Diary = Pick<Profile, 'drafts' | 'domains'>
 export function nowPlaying(day: number, p: Diary) {
   const stop = { day, steps: 4 as const, title: '', task: '' }
-  const raw = p.drafts[sessionKey(stop)]
+  const raw = readRecord(p, sessionKey(stop))
   return raw ? resume(stop, raw, 0) : null
 }
 export function passport(p: Diary) {
@@ -72,7 +56,7 @@ export function recallFor(
   now = Date.now(),
 ): Recall | null {
   if (!s.firstRun) return null
-  const stamps = readStamps(p.drafts[memoryKey(day)])
+  const stamps = readStamps(readRecord(p, memoryKey(day)))
   const prior = stamps.at(-1)
   const firstAt = s.firstAt ?? 0
   const missed = s.firstRun.some((a) => a.misses > 0)
@@ -147,7 +131,7 @@ export function assess(
   const day = d.day
   if (!Number.isSafeInteger(at) || at < 0 || at > 253402300799999 - 144 * hour) return false
   const key = memoryKey(day)
-  if (p.drafts[key] !== priorRaw) return false
+  if (readRecord(p, key) !== priorRaw) return false
   const { all, count } = passport(p)
   const session = all.get(day)
   if (!session) return false
@@ -201,7 +185,7 @@ export function assess(
       logEvent(p, 'recall:' + day + ':' + which, '语法', hit, 4, day, '过关', 0, at)
     }
   }
-  p.drafts[key] = JSON.stringify(stamps)
+  writeRecord(p, key, stamps)
   return true
 }
 
@@ -215,7 +199,7 @@ export function perform(
   at = Date.now(),
 ) {
   const key = sessionKey(station)
-  const raw = p.drafts[key]
+  const raw = readRecord(p, key)
   const active = resume(station, raw, s.seed)
   // An audio completion may coincide with a hint, but a stale board must never
   // submit a newer set of pieces from a different window.
@@ -230,7 +214,7 @@ export function perform(
     next.cleared = Math.min(100, passport(p).count + 1)
     logEvent(p, 'adventure:' + station.day, '听力', true, 10, station.day, '过关', 0, at)
   }
-  p.drafts[key] = JSON.stringify(next)
+  writeRecord(p, key, next)
   p.drafts[currentStop] = String(station.day)
   return true
 }

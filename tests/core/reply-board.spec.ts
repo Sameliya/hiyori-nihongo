@@ -215,3 +215,18 @@ for (const viewport of [
     })
   })
 }
+
+test.describe('长选项的回信', () => {
+  test.use({ isMobile: true, hasTouch: true, viewport: { width: 320, height: 568 } })
+  test('群马 · 最底一件道具和投放区要能同时触达', async ({ page }) => {
+    await page.goto('/#letters/85')
+    await ready(page, 85)
+    const last = page.locator('.reply-choices button').last()
+    await last.evaluate((el) => el.scrollIntoView({ block: 'center', behavior: 'instant' }))
+    const target = await center(slots(page).first())
+    const grip = await center(last.locator('[data-grip]'))
+    expect(target.y).toBeGreaterThan(50)
+    expect(target.y).toBeLessThan(grip.y)
+    expect(grip.y).toBeLessThan(500)
+  })
+})

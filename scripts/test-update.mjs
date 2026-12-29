@@ -9,7 +9,7 @@ import { gzipSync } from 'node:zlib'
 import { once } from 'node:events'
 import assert from 'node:assert/strict'
 import { chromium } from '@playwright/test'
-import { makeShell } from './shell.mjs'
+import { makeShell, shellNotices } from './shell.mjs'
 const root = resolve('dist'),
   tmp = resolve('.scratch/css-rebuild')
 const css = '.ticket{--update-check:revised}'
@@ -32,7 +32,8 @@ await build({
 })
 assert.equal(changed, 1)
 mkdirSync(resolve(tmp, 'icons'), { recursive: true })
-for (const p of ['hiyori.svg', 'manifest.webmanifest', ...appIcons])
+mkdirSync(resolve(tmp, 'licenses/kanjivg'), { recursive: true })
+for (const p of ['hiyori.svg', 'manifest.webmanifest', ...appIcons, ...shellNotices])
   copyFileSync(resolve(root, p), resolve(tmp, p))
 const html = readFileSync(resolve(root, 'index.html'), 'utf8')
 const meta = html.match(/content="\.\/(data\/catalog-[a-f0-9]+\.json)"/)[1]
@@ -50,6 +51,7 @@ assert(diff.some((f) => f.endsWith('.css')))
 const entries = []
 const type = {
   '.json': 'application/json',
+  '.txt': 'text/plain; charset=utf-8',
   '.js': 'text/javascript',
   '.css': 'text/css',
   '.html': 'text/html',
@@ -207,13 +209,16 @@ try {
     for (const n of await caches.keys()) {
       if (n.includes('shell')) {
         const resp = await (await caches.open(n)).match('./index.html')
-        snapshots.push({ n, css: (await resp?.text())?.match(/index-.*css/)[0] })
+        snapshots.push({ n, css: (await resp?.text())?.match(/(?:style|index)-[\w-]+\.css/)[0] })
       }
     }
     return snapshots
   })
   const nav = await page.reload()
-  info.served = { worker: nav.fromServiceWorker(), css: (await nav.text()).match(/index-.*css/)?.[0] }
+  info.served = {
+    worker: nav.fromServiceWorker(),
+    css: (await nav.text()).match(/(?:style|index)-[\w-]+\.css/)?.[0],
+  }
   info.pageSheet = await page.evaluate(() =>
     [...document.styleSheets].map((x) => x.href?.split('/').at(-1)),
   )

@@ -1,22 +1,12 @@
-import { z } from 'zod'
+import { writeRecord, removeRecord, readRecord } from '../lib/domains'
+import { guide, type Guide } from '../records/guide'
+export type { Guide } from '../records/guide'
 import { routes } from '../lib/course'
 import type { Profile } from '../lib/profile'
 import { stationCards } from './cards'
 
 export const guideKey = 'departure:v1'
 export const messageKey = (index: number) => 'departure:' + index
-const answer = z.object({
-  value: z.int().min(-1).max(2),
-  heard: z.boolean(),
-  shown: z.boolean(),
-})
-const guide = z.object({
-  first: z.union([z.literal(0), z.literal(2), z.literal(4)]),
-  seed: z.int().min(0).max(0x7fffffff),
-  answers: z.array(answer).max(9),
-  current: answer.partial({ value: true }),
-})
-export type Guide = z.infer<typeof guide>
 export type GuideAction =
   | { type: 'start'; first: Guide['first']; seed: number }
   | { type: 'answer'; value: number }
@@ -77,8 +67,12 @@ export function readGuide(raw?: string): Guide | undefined {
   }
 }
 
-export function changeGuide(p: Pick<Profile, 'drafts'>, raw: string | undefined, action: GuideAction) {
-  if (p.drafts[guideKey] !== raw) return false
+export function changeGuide(
+  p: Pick<Profile, 'drafts' | 'domains'>,
+  raw: string | undefined,
+  action: GuideAction,
+) {
+  if (readRecord(p, guideKey) !== raw) return false
   const state = readGuide(raw)
   if (action.type === 'start') {
     if (state) return false
@@ -89,13 +83,13 @@ export function changeGuide(p: Pick<Profile, 'drafts'>, raw: string | undefined,
       current: { shown: false, heard: false },
     })
     if (!fresh.success) return false
-    p.drafts[guideKey] = JSON.stringify(fresh.data)
+    writeRecord(p, guideKey, fresh.data)
     return true
   }
   if (!state) return false
   const position = locate(state)!
   if (action.type === 'restart' && position.complete) {
-    delete p.drafts[guideKey]
+    removeRecord(p, guideKey)
     return true
   }
   if (position.complete) return false
@@ -111,6 +105,6 @@ export function changeGuide(p: Pick<Profile, 'drafts'>, raw: string | undefined,
   else if (current.value === undefined && action.type === 'show' && !current.shown) current.shown = true
   else return false
   if (!locate(state)) return false
-  p.drafts[guideKey] = JSON.stringify(state)
+  writeRecord(p, guideKey, state)
   return true
 }

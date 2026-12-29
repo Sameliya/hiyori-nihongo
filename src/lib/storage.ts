@@ -1,5 +1,10 @@
+import { journalChange, changedRecords, replayRecords } from './operations'
 import { openDB } from 'idb'
-import { applyPatches, enablePatches, produceWithPatches, type Patch } from 'immer'
+import { legacySelection, liftSelection, priorSelection } from '../records/answers'
+import { domainOf, migrateRecords, readRecord, removeRecord, type Book } from './domains'
+import { reconcileBonds } from '../bonds/engine'
+import { migrateKnowledge, reconcileKnowledge } from '../knowledge/engine'
+import { produce, applyPatches, enablePatches, produceWithPatches, type Patch } from 'immer'
 enablePatches()
 import { Deflate, strFromU8, strToU8, zlibSync, unzlibSync } from 'fflate'
 import { z } from 'zod'
@@ -80,10 +85,11 @@ async function digest(body: string) {
   const hash = await crypto.subtle.digest('SHA-256', enc.encode(body))
   return encode64(new Uint8Array(hash))
 }
-function verify(s: unknown, full = true) {
+export function verify(s: unknown, full = true) {
   const parsed = profileSchema.safeParse(s)
   if (!parsed.success) throw Error('存档字段缺失或内容无效，已保留当前进度。')
   const next = parsed.data
+  migrateRecords(next)
   for (const group of [next.attempts, next.cards, next.mistakes, next.items]) {
     for (const [key, obj] of Object.entries(group))
       if (key !== obj.id) throw Error('存档索引损坏，未覆盖进度。')
@@ -163,11 +169,34 @@ export async function restore(raw: string, pass: string) {
   state.vault = await storeSecret(data.secret)
   return state
 }
+function upgrade(p: Profile) {
+  // Upgrades are also used by an explicit restore, which must never
+  // interpret a whole backup as a new round of practice.
+  migrateRecords(p)
+  if (!p.knowledge) migrateKnowledge(p)
+  if (!p.bonds) reconcileBonds(p, Date.now())
+  return p
+}
+function reflect(before: Profile, next: Profile) {
+  if (before === next) return next
+  if (
+    before.domains === next.domains &&
+    before.drafts === next.drafts &&
+    before.cards === next.cards &&
+    before.log === next.log
+  )
+    return next
+  return produce(next, (s) => {
+    const now = Date.now()
+    reconcileKnowledge(before, s, now)
+    if (before.domains?.adventure !== next.domains?.adventure || before.drafts !== next.drafts)
+      reconcileBonds(s, now)
+  })
+}
 function readRaw(raw: string | null) {
   if (!raw) return fresh()
-  return verify(
-    JSON.parse(raw.startsWith('~') ? strFromU8(unzlibSync(decode64(raw.slice(1)))) : raw),
-    false,
+  return upgrade(
+    verify(JSON.parse(raw.startsWith('~') ? strFromU8(unzlibSync(decode64(raw.slice(1)))) : raw), false),
   )
 }
 const compressionThreshold = 1_250_000
@@ -259,15 +288,56 @@ function snapshotWriter() {
 export function notify(detail: string) {
   window.dispatchEvent(new CustomEvent('hiyori-message', { detail }))
 }
-type Operation = {
-  created: number
+// Before the first write, two freshly opened tabs assign their own creation
+// times. Once a profile exists every action belongs to that specific learner.
+type Origin = { created: number; persisted?: boolean }
+type Operation = Origin & {
   patches: Patch[]
+  records?: ReturnType<typeof changedRecords>
   replace?: Profile
   draft?: [key: string, before: string | null]
   blocks?: [id: string, expected: string | null][]
 }
+function matchesRecord(snapshot: Profile, key: string, prior: string | null) {
+  const actual = readRecord(snapshot, key) ?? priorSelection(snapshot, key) ?? null
+  if (actual === prior) return true
+  if (actual === null || prior === null || !domainOf(key)) return false
+  // A pre-upgrade guard may have serialized fields in insertion order.
+  // Use exactly the same lossless schema migration as the saved snapshot.
+  const guard: Book = { drafts: { [key]: prior } }
+  migrateRecords(guard)
+  return readRecord(guard, key) === actual
+}
+function replayOperation(snapshot: Profile, op: Operation) {
+  const patched = applyPatches(snapshot, op.patches)
+  const legacy = new Set<string>()
+  const scalar = new Set<string>()
+  for (const { path } of op.patches) {
+    const [table, key] = path
+    if (table !== 'drafts' || path.length !== 2 || typeof key !== 'string') continue
+    if (domainOf(key)) legacy.add(key)
+    else if (legacySelection(key)) scalar.add(key)
+  }
+  if (!legacy.size && !scalar.size && !op.records?.length) return patched
+  return produce(patched, (draft) => {
+    for (const key of scalar) liftSelection(draft, key, true)
+    if (legacy.size) {
+      // readRaw already lifted the previous versions into typed books. Apply
+      // the old writer's final add/replace/remove to that same logical row,
+      // retaining unsupported text verbatim just as a cold upgrade would.
+      for (const key of legacy) {
+        const value = draft.drafts[key]
+        removeRecord(draft, key)
+        if (value !== undefined) draft.drafts[key] = value
+      }
+      migrateRecords(draft)
+    }
+    if (op.records?.length) replayRecords(draft, op.records)
+  })
+}
 function obsolete(op: Operation, snapshot: Profile) {
-  if (op.draft && (snapshot.drafts[op.draft[0]] ?? null) !== op.draft[1]) return true
+  if (op.records?.some((r) => !matchesRecord(snapshot, r.key, r.prior))) return true
+  if (op.draft && !matchesRecord(snapshot, op.draft[0], op.draft[1])) return true
   if (op.blocks) return op.blocks.some(([id, key]) => blockKey(snapshot.attempts[id]) !== key)
   // Older versions could journal both the hand-in and a late tap. An edit
   // below a removed sitting cannot be replayed after its score was saved.
@@ -283,6 +353,11 @@ function obsolete(op: Operation, snapshot: Profile) {
     )
   })
 }
+function differentProfile(origin: Origin, snapshot: Profile, persisted: boolean) {
+  if (!persisted) return origin.persisted === true
+  return snapshot.created !== origin.created
+}
+const changedProfile = '另一页已切换存档，已跳过原存档的操作。请核对当前学习进度。'
 const prefix = saveKey + '.pending.'
 // A synchronous, collision-free write-ahead entry survives an immediate reload.
 // Commit only changed paths over the latest snapshot under an origin-wide Web Lock.
@@ -331,36 +406,88 @@ export function createProfileStore() {
           : '未能保存，请导出当前进度。',
     )
   const hasPending = () => Object.keys(localStorage).some((k) => k.startsWith(prefix))
+  const pendingKeys = () =>
+    Object.keys(localStorage)
+      .filter((k) => k.startsWith(prefix))
+      .sort()
+  function readOperation(key: string): Operation | undefined {
+    const raw = localStorage.getItem(key)
+    if (raw !== null)
+      return JSON.parse(raw.startsWith('~') ? strFromU8(unzlibSync(decode64(raw.slice(1)))) : raw)
+  }
+  function enqueue(op: Operation) {
+    const key =
+      prefix +
+      String(Date.now()).padStart(15, '0') +
+      '.' +
+      writer +
+      '.' +
+      String(++sequence).padStart(9, '0')
+    localStorage.setItem(key, encode(op))
+  }
+  function origin(reserve = false): Origin {
+    const source = { created: current.created, persisted: cachedText !== null }
+    if (source.persisted || locked || localStorage.getItem(saveKey) !== null) return source
+    // Before a main file exists, concurrent first edits take the creation
+    // time of the first pending edit. A confirmation has no patches until
+    // it owns the lock, so reserve that time with an empty journal entry.
+    // This cannot authorize a later write to a newly imported profile.
+    for (const key of pendingKeys()) {
+      const op = readOperation(key)
+      if (op && op.persisted !== true) return { ...source, created: op.created }
+    }
+    if (reserve) enqueue({ ...source, patches: [] })
+    return source
+  }
   // Called under the profile lock. Fold a pending tap into the same snapshot
   // as a submission so no tab can see a second, intermediate answer sheet.
   function stage(replace: boolean) {
-    const keys = Object.keys(localStorage)
-      .filter((k) => k.startsWith(prefix))
-      .sort()
-    if (replace) return { keys, base: fresh(), changed: false }
+    const keys = pendingKeys()
+    if (replace) return { keys, base: fresh(), changed: false, switched: false, persisted: false }
     const ops: Operation[] = []
     for (const key of keys) {
-      const raw = localStorage.getItem(key)
-      if (raw === null) continue
-      ops.push(JSON.parse(raw.startsWith('~') ? strFromU8(unzlibSync(decode64(raw.slice(1)))) : raw))
+      const op = readOperation(key)
+      if (op) ops.push(op)
     }
-    const reset = ops.findLastIndex((op) => op.replace != null)
-    let snapshot = reset >= 0 ? ops[reset].replace! : readLatest()
-    let revision = reset >= 0 ? current.revision - 1 : snapshot.revision
-    if (reset < 0 && !cachedText && ops.length) snapshot = { ...snapshot, created: ops[0].created }
-    let changed = false
-    for (const op of ops.slice(Math.max(0, reset))) {
-      if (op.replace) snapshot = op.replace
-      else {
-        if (obsolete(op, snapshot)) continue
-        snapshot = applyPatches(snapshot, op.patches)
+    let snapshot = readLatest()
+    let revision = snapshot.revision
+    let persisted = cachedText !== null
+    let reset = -1
+    let switched = false
+    // A legacy replacement supersedes earlier taps only if it was actually
+    // made against this profile. Follow A → B → C in journal order so an
+    // unrelated late A → D cannot displace C or erase its pending changes.
+    for (const [index, op] of ops.entries()) {
+      if (!op.replace) continue
+      if (differentProfile(op, snapshot, persisted)) {
+        switched = true
+        continue
       }
+      snapshot = op.replace
+      persisted = true
+      reset = index
+      revision++
+    }
+    if (reset >= 0) snapshot = upgrade(verify(snapshot, false))
+    if (!persisted) {
+      const first = ops.find((op) => op.persisted !== true)
+      if (first) snapshot = { ...snapshot, created: first.created }
+    }
+    let changed = reset >= 0
+    for (const op of ops.slice(reset + 1)) {
+      if (op.replace || (!op.patches.length && !op.records?.length)) continue
+      if (differentProfile(op, snapshot, persisted)) {
+        switched = true
+        continue
+      }
+      if (obsolete(op, snapshot)) continue
+      snapshot = reflect(snapshot, replayOperation(snapshot, op))
       changed = true
       revision++
     }
-    return { keys, base: changed ? { ...snapshot, revision } : snapshot, changed }
+    return { keys, base: changed ? { ...snapshot, revision } : snapshot, changed, switched, persisted }
   }
-  function publish(change?: Change, replace = false) {
+  function publish(change?: Change, replace = false, origin?: Origin) {
     let staged: ReturnType<typeof stage>
     try {
       staged = stage(replace)
@@ -370,21 +497,31 @@ export function createProfileStore() {
       throw e
     }
     const { keys, base } = staged
+    // A stale callback must not even run against a replacement. Still flush
+    // any independent, valid operations submitted for the new profile.
+    const stale = !replace && !!origin && differentProfile(origin, base, staged.persisted)
     let next = base
-    if (change) {
+    if (change && !stale) {
       const [updated, patches] = produceWithPatches(base, (draft) => {
         change(draft)
       })
       if (replace || patches.length) {
-        next = { ...updated, revision: (replace ? current : base).revision + 1 }
+        const reconciled = replace
+          ? produce(updated, (p) => {
+              upgrade(p)
+            })
+          : reflect(base, updated)
+        next = { ...reconciled, revision: (replace ? current : base).revision + 1 }
       }
     }
+    if (!replace && (next !== base || staged.changed)) next = journalChange(cached, next)
     // Leave the journal intact on failure. A later retry can still include
     // the last tap. Stale journal entries alone never rewrite the main save.
     const raw = next !== base || staged.changed ? writeSnapshot(next) : cachedText
     for (const key of keys) localStorage.removeItem(key)
     accept(next, raw)
-    return true
+    if (stale || staged.switched) notify(changedProfile)
+    return !stale
   }
   function schedule() {
     if (scheduled) return
@@ -433,12 +570,37 @@ export function createProfileStore() {
     document.addEventListener('visibilitychange', () => {
       if (document.visibilityState === 'visible') reconcile()
     })
-  async function confirm(change: Change, replace = false) {
+  async function confirm(change: Change, replace = false, expected?: number) {
+    let source: Origin
     const persist = () => {
       if (locked && !replace) throw Error('存档无法读取。请先恢复备份，原数据未覆盖。')
-      return publish(change, replace)
+      if (expected !== undefined && (locked || hasPending())) return false
+      if (replace) {
+        let latest: Profile
+        try {
+          latest = readLatest()
+        } catch (e) {
+          // After a read error the user can explicitly restore a backup.
+          // If another tab has since repaired it, compare identities below.
+          if (locked) return publish(change, true, source)
+          locked = true
+          broadcast()
+          throw e
+        }
+        if (differentProfile(source, latest, cachedText !== null)) {
+          accept(latest, cachedText)
+          notify(changedProfile)
+          return false
+        }
+        if (expected !== undefined && latest.revision !== expected) {
+          accept(latest, cachedText)
+          return false
+        }
+      }
+      return publish(change, replace, source)
     }
     try {
+      source = replace ? { created: current.created, persisted: cachedText !== null } : origin(true)
       return navigator.locks ? await navigator.locks.request(saveKey, persist) : persist()
     } catch (e) {
       warn(e)
@@ -453,23 +615,20 @@ export function createProfileStore() {
         change(draft)
       })
       if (!patches.length) return true
-      const op: Operation = { created: current.created, patches }
+      const op: Operation = { ...origin(), patches }
+      if (base.domains !== next.domains) {
+        op.records = changedRecords(base, next)
+        op.patches = patches.filter((v) => v.path[0] !== 'domains')
+      }
       // Persist the tap before returning to the browser. When another tab
       // has already changed this decision, its revision takes precedence.
-      if (guardDraft) op.draft = [guardDraft, base.drafts[guardDraft] ?? null]
+      if (guardDraft) op.draft = [guardDraft, readRecord(base, guardDraft) ?? null]
       const touched = new Set<string>()
       for (const { path } of patches)
         if (path[0] === 'attempts' && typeof path[1] === 'string') touched.add(path[1])
       if (touched.size) op.blocks = Array.from(touched, (id) => [id, blockKey(base.attempts[id])])
-      const key =
-        prefix +
-        String(Date.now()).padStart(15, '0') +
-        '.' +
-        writer +
-        '.' +
-        String(++sequence).padStart(9, '0')
-      localStorage.setItem(key, encode(op))
-      current = { ...next, revision: current.revision + 1 }
+      enqueue(op)
+      current = { ...next, created: op.created, revision: current.revision + 1 }
       locked = false
       broadcast()
       schedule()
@@ -491,7 +650,7 @@ export function createProfileStore() {
       }
     },
     commit,
-    replace: (s: Profile) => confirm((next) => Object.assign(next, s), true),
+    replace: (s: Profile, expected?: number) => confirm((next) => Object.assign(next, s), true, expected),
   }
 }
 export function download(name: string, content: string | Blob, type = 'application/json') {

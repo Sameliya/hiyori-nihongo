@@ -1,8 +1,12 @@
+import { readRecord } from '../lib/domains'
 import { CastFace, cast } from '../cast/CastFace'
 import { firstMark, greeting } from '../cast/replies'
+import { FirstSoundChoice } from '../sound/Controls'
+import { CompanionLine, CompanionGift } from '../bonds'
+import { handoffStatus, RegionalLink, SeasonFork } from '../regional'
 import { ForwardNote, useEncounter, allowsEncounter } from '../encounter'
-import { FinaleLink, finaleStatus } from '../finale'
-import { useEffect, useRef, useState } from 'react'
+import { FinaleLink } from '../finale'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import {
   ArrowLeft,
   ArrowRight,
@@ -49,7 +53,7 @@ function Play({ station }: { station: Stop }) {
   const [seed] = useState(newSeed)
   const feedback = useRef<HTMLDivElement>(null)
   const key = sessionKey(station)
-  const raw = p.drafts[key]
+  const raw = readRecord(p, key)
   const s = resume(station, raw, seed)
   const task = taskFor(station, course, s)
   const encounter = useEncounter(station, course, s, raw, task)
@@ -60,7 +64,7 @@ function Play({ station }: { station: Stop }) {
   const [transcript, setTranscript] = useState(current.transcript)
   const title = useRef<HTMLHeadingElement>(null)
   const identity = s.seed + ':' + beat
-  useEffect(() => {
+  useLayoutEffect(() => {
     setTranscript(current.transcript)
     title.current?.focus({ preventScroll: true })
     window.scrollTo(0, 0)
@@ -178,6 +182,8 @@ function Play({ station }: { station: Stop }) {
         )}
         {task ? (
           <div className="stack scene-step" key={identity}>
+            {station.day === 1 && beat === 0 && !current.solved && <FirstSoundChoice />}
+            {beat === 0 && !current.solved && <CompanionLine day={station.day} />}
             {course.trip && beat === 0 && (
               <div className="trip-intro">
                 <Picture image={receiptImage} alt={chapterFor(station.day).place + '寄来的明信片'} />
@@ -293,9 +299,9 @@ function Play({ station }: { station: Stop }) {
                     course={course}
                     disabled={busy || !ready || locked || encounter.blocked}
                     edit={(field, value) => void dispatch({ type: 'edit', field, value })}
-                    submit={(value) => {
+                    submit={(value, repeat) => {
                       silence()
-                      void dispatch({ type: 'answer', value })
+                      void dispatch({ type: 'answer', value, repeat })
                     }}
                   />
                 )}
@@ -323,7 +329,9 @@ function Play({ station }: { station: Stop }) {
             )}
             <div ref={feedback} className="scene-outcome">
               <div role="status" aria-live="polite">
-                {failed && <p className="feedback warn">{task.feedback(current.last!)}</p>}
+                {failed && (
+                  <p className="feedback warn">{encounter.reminder ?? task.feedback(current.last!)}</p>
+                )}
                 {current.solved && (
                   <p className="feedback good">
                     {task.branch && station.day === 2
@@ -389,7 +397,7 @@ function Receipt({ station, session, replay }: { station: Stop; session: Session
   const route = course.trip?.fork
   const mark = firstMark(p, day, session)
   const reply = greeting(day, true)
-  const needsShift = (day === 7 || day === 11) && !finaleStatus(p, day).completed
+  const needsShift = arrived && !handoffStatus(p, day).completed
 
   const audio = history.filter((a) => a.plays || a.transcript)
   const listens = audio.reduce((n, a) => n + a.plays, 0)
@@ -444,29 +452,35 @@ function Receipt({ station, session, replay }: { station: Stop; session: Session
         </p>
       )}
       <ForwardNote day={day} session={session} />
+      <CompanionGift day={day} />
       <div className="stack route-onward">
         <FinaleLink day={day} />
-        {arrived && !answered && (
+        {arrived && day > 11 && <RegionalLink day={day} />}
+        {arrived && !answered && day !== 100 && (
           <button
             className={needsShift ? 'btn secondary' : 'btn primary'}
             onClick={() => go(letterPath(day))}
           >
-            {day === 100 ? '去教室门口迎新' : '翻开本章来信'} <ArrowRight />
+            翻开本章来信 <ArrowRight />
           </button>
         )}
-        {next && (
-          <button
-            className={arrived && !answered ? 'btn secondary' : 'btn primary'}
-            onClick={() => go(adventurePath(next))}
-          >
-            下一站 · {next.task} <ArrowRight />
-          </button>
-        )}
-        {day === 100 && answered && (
-          <button className="btn primary" onClick={() => go('keepsakes/100')}>
-            翻看整本手帐 <ArrowRight />
-          </button>
-        )}
+        <SeasonFork day={day}>
+          {next ? (
+            <button
+              className={arrived && (!answered || needsShift) ? 'btn secondary' : 'btn primary'}
+              onClick={() => go(adventurePath(next))}
+            >
+              下一站 · {next.task} <ArrowRight />
+            </button>
+          ) : (
+            <button
+              className={needsShift ? 'btn secondary' : 'btn primary'}
+              onClick={() => go(answered ? 'keepsakes/100' : letterPath(day))}
+            >
+              {answered ? '翻看整本手帐' : '去教室门口迎新'} <ArrowRight />
+            </button>
+          )}
+        </SeasonFork>
         {pending.length > 0 && (
           <button className="link" onClick={() => go(recallPath(day))}>
             有 {pending.length} 站可以回访 <ChevronRight />

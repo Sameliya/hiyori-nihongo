@@ -1,4 +1,7 @@
-import { z } from 'zod'
+import { writeRecord, readRecord } from '../lib/domains'
+import { caseDay, clock, record, type TypeRecord } from '../records/drawers'
+export { caseDay } from '../records/drawers'
+export type { TypeRecord } from '../records/drawers'
 import { shuffle } from '../lib/exam'
 import { logEvent, type Profile } from '../lib/profile'
 import { reading } from '../postoffice/game'
@@ -8,48 +11,7 @@ export const caseCursor = 'typecase:cursor'
 export const casePath = (day?: number, index?: number) =>
   day ? 'typecase/' + day + (index == null ? '' : '/' + (index + 1)) : 'typecase'
 export const drawerKey = (day: number, index: number) => 'typecase:v1:' + day + ':' + index
-export const caseDay = 86_400_000
 export const trayLetters = (tray: Tray) => tray.sorts.map((s) => s.glyph).join('')
-const clock = z
-  .int()
-  .min(0)
-  .max(253402300799999 - caseDay)
-const entry = z
-  .object({
-    first: z.string().min(1).max(24),
-    last: z.string().min(1).max(24),
-    tries: z.int().min(1).max(999),
-    assisted: z.boolean(),
-    firstHit: z.boolean(),
-    at: clock,
-  })
-  .refine((r) => r.tries !== 1 || r.first === r.last)
-const record = z
-  .object({
-    letters: z.string().refine((s) => [...s].length === 4 && new Set(s).size === 4),
-    printedAt: clock.optional(),
-    seed: z.int().nonnegative().max(0x7fffffff),
-    completed: z.array(entry).max(8),
-    current: entry.optional(),
-    help: z.boolean(),
-    solved: z.boolean(),
-  })
-  .refine((s) => {
-    if (s.completed.length >= 4 !== (s.printedAt != null)) return false
-    if (s.completed.length === 8 && (s.current || s.solved || s.help)) return false
-    if (s.solved && !s.current) return false
-    if (s.completed.length < 4 && s.help) return false
-    if (s.current && s.current.assisted !== s.help) return false
-    if (s.completed.slice(0, 4).some((r) => r.assisted)) return false
-    if (s.completed.some((r) => r.firstHit && (r.tries !== 1 || r.assisted))) return false
-    if (s.printedAt != null) {
-      if (s.completed.slice(0, 4).some((r) => r.at > s.printedAt!)) return false
-      if (s.completed.slice(4).some((r) => r.at < s.printedAt! + caseDay)) return false
-      if (s.current && s.current.at < s.printedAt + caseDay) return false
-    }
-    return true
-  })
-export type TypeRecord = z.infer<typeof record>
 export type TypeStep = 'cast' | 'dry' | 'read' | 'filed'
 export function phase(s: TypeRecord, now = Date.now()): TypeStep {
   if (s.completed.length === 8) return 'filed'
@@ -122,7 +84,7 @@ export function work(
   )
     return false
   const key = drawerKey(day, index)
-  if (p.drafts[key] !== raw) return false
+  if (readRecord(p, key) !== raw) return false
   const s = loadCase(raw, tray)
   if (action.type === 'begin') {
     if (s) return false
@@ -134,7 +96,7 @@ export function work(
       solved: false,
     })
     if (!started.success) return false
-    p.drafts[key] = JSON.stringify(started.data)
+    writeRecord(p, key, started.data)
     p.drafts[caseCursor] = String(day)
     return true
   }
@@ -171,17 +133,21 @@ export function work(
     }
     s.solved = ok
   }
-  p.drafts[key] = JSON.stringify(s)
+  writeRecord(p, key, s)
   p.drafts[caseCursor] = String(day)
   return true
 }
 
-export function inventory(p: Pick<Profile, 'drafts'>, links: CabinetLink[], now = Date.now()) {
+export function inventory(
+  p: Pick<Profile, 'drafts' | 'domains'>,
+  links: CabinetLink[],
+  now = Date.now(),
+) {
   const boxes = links.map(({ day, keys }) => {
     const letters = [...keys]
     const trays = Array.from({ length: letters.length / 4 }, (_, index) => {
       const glyphs = letters.slice(index * 4, index * 4 + 4).join('')
-      const data = loadCase(p.drafts[drawerKey(day, index)])
+      const data = loadCase(readRecord(p, drawerKey(day, index)))
       const s = data?.letters === glyphs ? data : undefined
       const status = s ? phase(s, now) : 'fresh'
       return { day, index, glyphs, s, status }

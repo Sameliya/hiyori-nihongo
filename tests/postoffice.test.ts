@@ -1,3 +1,4 @@
+import { readRecord } from '../src/lib/domains'
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { toKatakana } from 'wanakana'
@@ -354,15 +355,15 @@ test('旧版档案、课程草稿、复习评级可往返备份。仅手动加�
   enqueue(p, existing, t0 - day)
   reviewCard(p, existing.id, 3, 10, t0 - day)
   p = await restore(await backup(p, ''), '')
-  assert.deepEqual(readOffice(p.drafts[key], bag), blank())
-  assert.equal(p.drafts[key], undefined)
+  assert.deepEqual(readOffice(readRecord(p, key), bag), blank())
+  assert.equal(readRecord(p, key), undefined)
   const before = structuredClone(p)
-  const send = (m: Move) => post(p, bag, p.drafts[key], m, t0)
+  const send = (m: Move) => post(p, bag, readRecord(p, key), m, t0)
   assert.ok(send(begin('new')))
   assert.equal(send(queue), false)
   let newId = ''
   for (let i = 0; i < 8; i++) {
-    const s = readOffice(p.drafts[key], bag)!
+    const s = readOffice(readRecord(p, key), bag)!
     const task = active(s)
     const id = wordId(task.w)
     if (task.listen || needsAudio(task.w)) assert.ok(send(heard))
@@ -390,12 +391,12 @@ test('旧版档案、课程草稿、复习评级可往返备份。仅手动加�
   assert.equal(p.log.length, before.log.length + 1)
   assert.equal(currentXp(p), currentXp(before) + 4)
   const log = structuredClone(p.log)
-  const latest = p.drafts[key]
+  const latest = readRecord(p, key)
   assert.equal(post(p, bag, latest, queue, Number.MAX_SAFE_INTEGER), false)
   assert.deepEqual(p.cards, before.cards)
   assert.ok(send(queue))
   assert.equal(send(queue), false)
-  assert.equal(p.drafts[key], latest)
+  assert.equal(readRecord(p, key), latest)
   assert.deepEqual(p.log, log)
   assert.deepEqual(p.cards[existing.id], before.cards[existing.id])
   assert.deepEqual(Object.keys(p.cards).sort(), [existing.id, wordCue(bag.words[1], 1).id, newId].sort())
@@ -411,7 +412,7 @@ test('旧版档案、课程草稿、复习评级可往返备份。仅手动加�
   assert.ok(send(close))
   assert.equal(post(p, bag, latest, queue, t0), false)
   assert.ok(send(begin('practice', 55)))
-  assert.equal(live(readOffice(p.drafts[key], bag)!).mode, 'practice')
+  assert.equal(live(readOffice(readRecord(p, key), bag)!).mode, 'practice')
 })
 
 test('无可选词时无副作用，整袋收齐后可重练但不再加经验，满计数仍可保存', () => {
@@ -439,8 +440,8 @@ test('无可选词时无副作用，整袋收齐后可重练但不再加经验�
   assert.equal(live(s).misses, 99)
   for (let i = 0; i < 7; i++) s = apply(answer(s), bag, next, t0)
   p.drafts[key] = JSON.stringify(answer(s))
-  assert.ok(post(p, bag, p.drafts[key], next, t0))
-  const saved = readOffice(p.drafts[key], bag)!
+  assert.ok(post(p, bag, readRecord(p, key), next, t0))
+  const saved = readOffice(readRecord(p, key), bag)!
   assert.equal(saved.sets, 9999)
   assert.equal(saved.ledger[first].mistakes, 9999)
   assert.equal(saved.ledger[first].visits, 9999)
@@ -452,32 +453,32 @@ test('无可选词时无副作用，整袋收齐后可重练但不再加经验�
 test('旧页面的播放和结算事件过期后不修改新进度，各课独立保存', () => {
   const p = fresh()
   assert.ok(post(p, bag, undefined, begin('new'), t0))
-  const old = p.drafts[key]
+  const old = readRecord(p, key)
   assert.ok(post(p, bag, old, heard, t0))
   const snapshot = structuredClone(p)
   assert.equal(post(p, bag, old, help, t0), false)
   assert.equal(post(p, bag, undefined, begin('new', 1), t0), false)
   for (const wrong of [-1, NaN, Infinity, 1.5])
-    assert.equal(post(p, bag, p.drafts[key], help, wrong), false)
+    assert.equal(post(p, bag, readRecord(p, key), help, wrong), false)
   assert.deepEqual(p, snapshot)
   assert.ok(post(p, bags[1], undefined, begin('new', 88), t0))
-  assert.equal(p.drafts[key], snapshot.drafts[key])
+  assert.equal(readRecord(p, key), readRecord(snapshot, key))
   assert.equal(p.drafts[officePage], '2')
-  const newSave = p.drafts[officeKey(2)]
+  const newSave = readRecord(p, officeKey(2))
   // Submit actual actions against the profile, then replay the obsolete finish event.
-  let s = readOffice(p.drafts[key], bag)!
+  let s = readOffice(readRecord(p, key), bag)!
   for (let i = 0; i < 7; i++) s = apply(answer(s), bag, next, t0)
   const beforeFinish = JSON.stringify(answer(s))
   p.drafts[key] = beforeFinish
   assert.ok(post(p, bag, beforeFinish, next, t0))
-  assert.equal(readOffice(p.drafts[key], bag)?.sets, 1)
+  assert.equal(readOffice(readRecord(p, key), bag)?.sets, 1)
   assert.equal(p.log.length, 1)
   assert.equal(currentXp(p), 4)
   const saved = structuredClone(p)
   assert.equal(post(p, bag, beforeFinish, next, t0 + 600), false)
-  assert.equal(post(p, bag, p.drafts[key], next, t0 + 600), false)
+  assert.equal(post(p, bag, readRecord(p, key), next, t0 + 600), false)
   assert.deepEqual(p, saved)
-  assert.equal(p.drafts[officeKey(2)], newSave)
+  assert.equal(readRecord(p, officeKey(2)), newSave)
 })
 
 test('损坏 JSON、非法键、负数、重复进度和错序结果不能推进或覆盖现有存档', () => {
@@ -514,7 +515,7 @@ test('损坏 JSON、非法键、负数、重复进度和错序结果不能推进
     p.drafts[key] = raw
     assert.equal(readOffice(raw, bag), null, raw)
     assert.equal(post(p, bag, raw, begin('new'), t0), false, raw)
-    assert.equal(p.drafts[key], raw)
+    assert.equal(readRecord(p, key), raw)
   }
   const moved = JSON.stringify({ ...start, round: { ...r, ids: ['旧版・きゅうはん'] } })
   assert.deepEqual(readOffice(moved, bag), blank())

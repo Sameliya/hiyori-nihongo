@@ -1,3 +1,4 @@
+import { readRecord } from '../lib/domains'
 import { useLayoutEffect, useRef } from 'react'
 import { ArrowRight, BookOpen, Check, Paperclip, RotateCcw } from 'lucide-react'
 import { useApp, cx } from '../lib/app'
@@ -21,7 +22,7 @@ export function CloseReading({
 }) {
   const { p, commit, locked } = useApp()
   const key = clueKey(d.day)
-  const raw = p.drafts[key]
+  const raw = readRecord(p, key)
   const { selected, marked, first } = readClue(p, d)
   const { prompt, choices, why, correct } = d.clue
   const right = selected === correct

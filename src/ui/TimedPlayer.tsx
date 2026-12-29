@@ -6,6 +6,7 @@ import { useApp } from '../lib/app'
 import { mmss } from '../lib/app'
 import { stop } from '../lib/voice'
 import { resource, catalog } from '../lib/resources'
+import { listeningRequest } from '../native/lifecycle'
 import type { Sitting } from '../lib/profile'
 
 export const timelineFor = (id: string) => catalog?.voice.editions[id]?.timeline ?? base
@@ -27,6 +28,7 @@ export function TimedPlayer({ sitting, startHere, elapsed, following, follow }: 
   const { commit } = useApp()
   const timeline = timelineFor(sitting.id)
   const el = useRef<HTMLAudioElement>(null)
+  const request = useRef(0)
   const [status, setStatus] = useState<'loading' | 'live' | 'retry' | 'blocked'>('loading')
   const [version, retry] = useState(0)
   const track = catalog.voice.editions[sitting.id]?.path ?? catalog.voice.timed
@@ -41,25 +43,24 @@ export function TimedPlayer({ sitting, startHere, elapsed, following, follow }: 
   async function begin() {
     const audio = el.current
     if (!audio || document.hidden || !Number.isFinite(audio.duration)) return
+    const id = ++request.current
     audio.currentTime = position(sitting.deadline, timeline)
     try {
       await audio.play()
-      if (el.current === audio) setStatus('live')
+      if (el.current === audio && id === request.current) setStatus('live')
     } catch {
-      if (el.current === audio) setStatus('blocked')
+      if (el.current === audio && id === request.current) setStatus('blocked')
     }
   }
   useEffect(() => {
     const audio = el.current!
     stop()
     const controller = new AbortController()
-    let asked = startHere || version > 0
-    const onHide = () => {
-      if (!document.hidden) return
-      asked = false
+    const pending = listeningRequest(startHere || version > 0, () => {
+      request.current++
       audio.pause()
-    }
-    document.addEventListener('visibilitychange', onHide)
+      if (audio.readyState && !audio.ended) setStatus('blocked')
+    })
     let url = ''
     async function load() {
       try {
@@ -69,7 +70,7 @@ export function TimedPlayer({ sitting, startHere, elapsed, following, follow }: 
         if (controller.signal.aborted) return
         url = URL.createObjectURL(blob)
         audio.onloadedmetadata = () => {
-          if (asked && !document.hidden) void begin()
+          if (pending.take()) void begin()
           else setStatus('blocked')
         }
         audio.onerror = () => setStatus('retry')
@@ -83,7 +84,8 @@ export function TimedPlayer({ sitting, startHere, elapsed, following, follow }: 
     }
     void load()
     return () => {
-      document.removeEventListener('visibilitychange', onHide)
+      pending.remove()
+      request.current++
       controller.abort()
       audio.onerror = audio.onloadedmetadata = audio.onpause = null
       audio.pause()

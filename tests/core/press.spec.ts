@@ -1,3 +1,4 @@
+import { readRecord } from '../../src/lib/domains'
 import { listenForMP3 } from '../media'
 import type { Page } from '@playwright/test'
 import { test, expect } from '../observe'
@@ -24,7 +25,7 @@ for (const [width, height] of [
       await page.emulateMedia({ reducedMotion: width === 320 ? 'reduce' : 'no-preference' })
       await context.clock.install({ time: openHour })
       await context.clock.setFixedTime(openHour)
-      const edition = async () => readIssue((await read(page)).drafts[issueKey(61)])
+      const edition = async () => readIssue(readRecord(await read(page), issueKey(61)))
       const choices = page.locator('.press-choices button')
       await page.goto('/#lesson/61/0')
       await page.locator('.status-dot.ready').waitFor()

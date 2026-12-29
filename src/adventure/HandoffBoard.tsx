@@ -6,7 +6,7 @@ import { cached, catalog } from '../lib/resources'
 import { Picture } from '../ui/Loading'
 import type { SceneProps } from './Scene'
 import { umbrellas } from './scenes'
-import { selectedParts } from './session'
+import { canResubmit, selectedParts } from './session'
 import './handoff-board.css'
 
 type Point = { x: number; y: number }
@@ -175,6 +175,9 @@ export function TicketHandoff(props: SceneProps) {
   // same physical order as the two listening controls.
   const name = task.prompt.match(/「([^」]+)」/)?.[1] ?? '切符'
   const ticket = <RailTicket name={name} />
+  const accepts = task.choices.filter(
+    (value) => value !== session.current.last || canResubmit(props.course.day, session),
+  )
   const artwork = useArtwork('handoff-seats')
   return (
     <div className="handoff-board ticket-cabin" {...hand.handlers}>
@@ -191,7 +194,7 @@ export function TicketHandoff(props: SceneProps) {
           <button
             key={value}
             {...hand.zone(value)}
-            disabled={disabled}
+            disabled={disabled || !accepts.includes(value)}
             onClick={() => submit(value)}
             className={cx('decision', session.current.last === value && 'tried')}
           >
@@ -203,7 +206,7 @@ export function TicketHandoff(props: SceneProps) {
       <div className="ticket-sill">
         <span
           className="ticket-grip"
-          {...hand.grip({ id: 'ticket', art: ticket, accepts: task.choices, release: submit })}
+          {...hand.grip({ id: 'ticket', art: ticket, accepts, release: submit })}
         >
           {ticket}
         </span>
@@ -222,6 +225,8 @@ export function UmbrellaHandoff(props: SceneProps) {
   const { disabled, session, submit } = props
   const hand = useHandoff(props)
   const artwork = useArtwork('letter-rain')
+  const usable = (color: string) =>
+    color !== session.current.last || canResubmit(props.course.day, session)
   return (
     <div className="handoff-board handoff-porch" {...hand.handlers}>
       <div className="umbrella-rack" role="group" aria-label="玄关的伞架">
@@ -233,20 +238,23 @@ export function UmbrellaHandoff(props: SceneProps) {
         {umbrellas.map((color) => (
           <button
             key={color}
-            disabled={disabled}
+            disabled={disabled || !usable(color)}
             className={cx(session.current.last === color && 'tried')}
             onClick={() => submit(color)}
-            {...hand.grip({
-              id: color,
-              accepts: ['lin'],
-              release: () => submit(color),
-              art: (
-                <span className="umbrella-token" data-color={color}>
-                  <Umbrella />
-                  {color}
-                </span>
-              ),
-            })}
+            {...hand.grip(
+              {
+                id: color,
+                accepts: ['lin'],
+                release: () => submit(color),
+                art: (
+                  <span className="umbrella-token" data-color={color}>
+                    <Umbrella />
+                    {color}
+                  </span>
+                ),
+              },
+              usable(color),
+            )}
           >
             <Umbrella data-color={color} aria-hidden="true" />
             <span>{color}</span>
@@ -395,7 +403,11 @@ export function KitchenHandoff(props: SceneProps) {
       <button
         className="btn primary"
         aria-label="端上桌"
-        disabled={!count || disabled || current === session.current.last}
+        disabled={
+          !count ||
+          disabled ||
+          (!canResubmit(props.course.day, session) && current === session.current.last)
+        }
         onClick={() => submit(current)}
       >
         端上桌{' '}

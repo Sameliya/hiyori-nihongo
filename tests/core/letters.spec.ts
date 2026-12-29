@@ -81,7 +81,7 @@ test('窄屏手帐可按邮戳和章名翻页，翻页不会改写上次学习�
     const action = (await page.locator('.journal-start').boundingBox())!
     expect(action.y + action.height).toBeLessThanOrEqual(bottom)
   }
-  await page.getByRole('button', { name: /日和日语.*沿途来信.*首页/ }).click()
+  await page.getByRole('button', { name: '日和日语 首页', exact: true }).click()
   await expect(page.locator('.journal-day')).toHaveText('第 01 课')
   await button('送出车票').click()
   await expect(page.locator('.platform-calls button')).toHaveCount(2)

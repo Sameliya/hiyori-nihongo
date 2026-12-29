@@ -1,4 +1,5 @@
-import { z } from 'zod'
+import { schema, type Attempt, type Session } from '../records/adventure'
+export type { Session } from '../records/adventure'
 import { arrangement, changeBoard, legalBoard, entryValue, type Beat, type MovePiece } from './boards'
 import type { Stop } from './route'
 
@@ -7,30 +8,6 @@ import type { Stop } from './route'
 export const sessionKey = (stop: Stop) => 'adventure:v1:' + stop.day
 
 export const newSeed = () => Math.floor(Math.random() * 0x80000000)
-const counter = z.int().min(0).max(999)
-const recordSchema = z.object({
-  ink: z.array(z.int().min(-1).max(20)).max(10).optional(),
-  plays: counter,
-  voices: z.tuple([counter, counter]).optional(),
-  transcript: z.boolean(),
-  hint: z.boolean(),
-  first: z.string().max(180).optional(),
-  last: z.string().max(180).optional(),
-  misses: counter,
-  solved: z.boolean(),
-  parts: z.array(z.string().max(32)).max(4).optional(),
-})
-type Attempt = z.infer<typeof recordSchema>
-const schema = z.object({
-  seed: z.int().min(0).max(0x7fffffff),
-  firstAt: z.int().nonnegative().optional(),
-  updated: z.int().nonnegative().optional(),
-  cleared: z.int().nonnegative().optional(),
-  history: z.array(recordSchema).max(4),
-  current: recordSchema,
-  firstRun: z.array(recordSchema).max(4).optional(),
-})
-export type Session = z.infer<typeof schema>
 const blank = (): Attempt => ({ plays: 0, transcript: false, hint: false, misses: 0, solved: false })
 export const start = (seed: number): Session => ({ seed, history: [], current: blank() })
 export function resume(stop: Stop, raw: string | undefined, seed: number): Session {
@@ -75,12 +52,26 @@ export type Task = {
 }
 export type Action =
   | MovePiece
-  | { type: 'deliver' }
+  | { type: 'deliver'; repeat?: boolean }
   | { type: 'heard' | 'showText' | 'help' | 'next' }
   | { type: 'voice'; side: 0 | 1 }
   | { type: 'replay'; seed: number }
-  | { type: 'answer'; value: string }
+  | { type: 'answer'; value: string; repeat?: boolean }
   | { type: 'edit'; field: number; value: string }
+
+// A plain replay of the previous event stays idempotent. The same answer
+// can only be submitted again after deliberate confirmation on a first miss.
+export function canResubmit(day: number | undefined, s: Session) {
+  return (
+    day != null &&
+    day >= 1 &&
+    day <= 11 &&
+    s.history.length < 4 &&
+    s.current.misses === 1 &&
+    !s.current.solved &&
+    !!s.current.last
+  )
+}
 
 export function selectedParts(task: Task, session: Session) {
   return (
@@ -167,11 +158,11 @@ export function advance(stop: Stop, state: Session, task: Task | undefined, acti
         value = action.value
         if (!task.choices.includes(value)) return state
       }
-      if (
-        value === current.last ||
-        (current.parts && selectedParts(task, state).join(task.join ?? '') !== value)
-      )
-        return state
+      if (current.parts && selectedParts(task, state).join(task.join ?? '') !== value) return state
+      if (action.repeat === true) {
+        if (!canResubmit(stop.day, state) || value !== current.last || task.branch || task.accepts(value))
+          return state
+      } else if (value === current.last) return state
       const solved = task.accepts(value)
       return patch({
         first: current.first ?? value,

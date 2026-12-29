@@ -1,3 +1,4 @@
+import { readRecord } from '../../src/lib/domains'
 import { listenForMP3 } from '../media'
 import type { Page } from '@playwright/test'
 import type { Profile } from '../../src/lib/profile'
@@ -10,7 +11,7 @@ test.use({ isMobile: true, hasTouch: true, viewport: { width: 390, height: 844 }
 
 const read = (page: Page): Promise<Profile> =>
   page.evaluate(() => JSON.parse(localStorage.getItem('hiyori.v1') || '{}'))
-const guide = async (page: Page): Promise<Guide> => JSON.parse((await read(page)).drafts[guideKey])
+const guide = async (page: Page): Promise<Guide> => JSON.parse(readRecord(await read(page), guideKey)!)
 const choices = (page: Page) => page.locator('.guide-choices button')
 const resume = async (page: Page) => {
   if (!(await page.locator('.journal-depart').isVisible())) await page.locator('.leaf-more').tap()
@@ -47,7 +48,8 @@ async function answer(page: Page, index: number, hit = true) {
 
 function checkProgress(p: Profile, day: number) {
   expect(p.day).toBe(day)
-  expect(Object.keys(p.drafts)).toEqual([guideKey])
+  expect(p.drafts).toEqual({})
+  expect(p.domains?.departure?.start).toBeTruthy()
   expect(p.steps).toEqual({})
   expect(p.kanaLog).toEqual({})
   expect(p.cards).toEqual({})

@@ -11,7 +11,7 @@ import { fileURLToPath } from 'node:url'
 import { parseArgs } from 'node:util'
 import { chromium, type Browser, type Page } from '@playwright/test'
 import { trips } from '../content/journey/index'
-import { fileSlip } from '../tests/encounter-helper'
+import { firstReminder } from '../src/encounter/reminders'
 import type { Beat, Trip } from '../content/journey/types'
 import type { Session } from '../src/adventure/session'
 import { entryValue, fitsBeat, renderBoard } from '../src/adventure/boards'
@@ -118,9 +118,9 @@ async function submit(page: Page, b: Beat, ink: number[]) {
 
 async function saved(page: Page, day: number): Promise<Session> {
   return page.evaluate((day) => {
-    const { drafts } = JSON.parse(localStorage.getItem('hiyori.v1')!)
+    const { drafts, domains } = JSON.parse(localStorage.getItem('hiyori.v1')!)
     if (drafts['adventure:cursor'] !== String(day)) throw Error('Unexpected journey cursor')
-    return JSON.parse(drafts['adventure:v1:' + day])
+    return domains.adventure[day]
   }, day)
 }
 
@@ -172,8 +172,10 @@ async function checkRetry(page: Page, day: number, b: Beat) {
     'No single wrong submission',
   )
   await submit(page, b, wrong)
-  await outcome(page, b.miss, false)
+  await page.locator('.scene-outcome .feedback.warn').waitFor()
   const before = await saved(page, day)
+  const message = firstReminder(day, before)?.[1] ?? b.miss
+  await outcome(page, message, false)
   const { current } = before
   assert.equal(before.history.length, 0)
   assert.equal(current.solved, false)
@@ -182,20 +184,18 @@ async function checkRetry(page: Page, day: number, b: Beat) {
   assert.equal(current.misses, 1)
   assert.equal(current.transcript, true)
   await page.reload({ waitUntil: 'domcontentloaded' })
-  await outcome(page, b.miss, false)
+  await outcome(page, message, false)
   assert.deepEqual(await saved(page, day), before)
   await page.locator('.scene-script').waitFor()
-  if (day <= 11) {
-    await fileSlip(page, day)
-    assert.deepEqual(await saved(page, day), before)
-  }
+  assert.equal(await page.locator('.encounter-proof').count(), 0)
+  assert.equal(!!firstReminder(day, before), day <= 11)
   if (b.mode !== 'dial' && single(b)) {
     const tried = page.locator('.decisions button.tried')
     assert.equal(await tried.textContent(), b.items[wrong[0]])
-    assert(await tried.isDisabled())
+    assert.equal(await tried.isDisabled(), day > 11)
   } else {
     assert.deepEqual(current.ink, wrong)
-    assert(await page.locator('.board-submit').isDisabled())
+    assert.equal(await page.locator('.board-submit').isDisabled(), day > 11)
     const selected = page.locator('.mission-board button[aria-pressed=true]')
     assert.equal(await selected.count(), wrong.length)
     for (const [row, i] of wrong.entries()) {
@@ -316,10 +316,10 @@ async function travel(browser: Browser, { width, height, path }: (typeof routes)
         )
     }
     const cleared = await page.evaluate(() => {
-      const { drafts } = JSON.parse(localStorage.getItem('hiyori.v1')!)
-      return Object.keys(drafts)
-        .filter((k) => k.startsWith('adventure:v1:') && JSON.parse(drafts[k]).firstRun)
-        .map((k) => Number(k.split(':').pop()))
+      const { domains } = JSON.parse(localStorage.getItem('hiyori.v1')!)
+      return Object.keys(domains.adventure)
+        .filter((k) => domains.adventure[k].firstRun)
+        .map(Number)
         .sort((a, b) => a - b)
     })
     assert.deepEqual(

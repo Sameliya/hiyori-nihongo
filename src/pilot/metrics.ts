@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import { transferDay } from './schema'
+import { autoSchema, pause, meter, windows, minute, dayMinutes, type Upload } from './records'
 import { station, week, type Learner } from './transfer'
 
 export const rooms = [
@@ -24,6 +25,7 @@ export const rooms = [
   'departure',
   'advanced',
   'trial',
+  'edition',
   'exam',
   'readiness',
   'revisit',
@@ -108,6 +110,7 @@ export const localSchema = z.strictObject({
   zone: z.string().min(1).max(80),
   omit: items,
   learnt: z.record(transferDay, instant),
+  upload: autoSchema.optional(),
 })
 export type Pilot = z.infer<typeof localSchema>
 
@@ -155,6 +158,20 @@ export function enroll(p: Learner, group: Group, now: number, zone: string, samp
   })
 }
 
+// A cloud download or JSON import is not a local first encounter. Keep
+// enrollment and already observed evidence, including the original denominator.
+// Suppress inherited stations and their delayed follow-up on this installation.
+export function excludeImported(p: Pilot, before: Learner, after: Learner) {
+  for (let day = 1; day <= 11; day++) {
+    if (p.omit.includes(day) || p.learnt[day]) continue
+    const trip = station(after, day)
+    if (
+      (trip && JSON.stringify(trip) !== JSON.stringify(station(before, day))) ||
+      (after.transfer?.[day] && !before.transfer?.[day])
+    )
+      p.omit.push(day)
+  }
+}
 function touch(p: Pilot, day: number, area: Room, active: boolean) {
   let v = p.days.find((d) => d.day === day)
   if (!v) {
@@ -172,12 +189,14 @@ export function observe(p: Pilot, learner: Learner, route: string, active: boole
   const n = since(p, now)
   const area = areaOf(route)
   if (!area || n < 0 || n >= limit || now < p.joined) return
+  if (p.upload) pause(p.upload, now)
   touch(p, n, area, active)
   if (area !== 'adventure') return
   const match = /^#?\/?adventure\/([1-9]|1[01])$/.exec(route)
   const day = Number(match?.[1])
   if (!match || p.omit.includes(day)) return
   const trip = station(learner, day)
+  if (p.upload) meter(p.upload, day, trip, now)
   if (trip?.firstRun && trip.firstAt && trip.firstAt >= p.joined && trip.firstAt <= now) {
     p.learnt[day] ??= trip.firstAt
   }
@@ -239,3 +258,50 @@ export function exportReport(p: Pilot, now: number): Report {
     responses: p.responses,
   })
 }
+
+// Determine the next local midnights once at enrollment. Only relative
+// minutes go on the wire. No time zone identifier or absolute timestamp does.
+export function optIn(p: Pilot, credentials: Pick<Upload, 'id' | 'write' | 'erase'>) {
+  if (p.upload || p.version || p.days.length || Object.keys(p.learnt).length)
+    throw Error('需要全新的自动回传记录。')
+  const cutoffs = windows.map((index) => {
+    let low = 0,
+      high = (index + 1) * dayMinutes
+    while (low + 1 < high) {
+      const mid = Math.floor((low + high) / 2)
+      if (since(p, p.joined + mid * minute) < index) low = mid
+      else high = mid
+    }
+    return high
+  })
+  p.upload = autoSchema.parse({ ...credentials, cutoffs, steps: [], ack: 0, failures: 0, retryAt: 0 })
+}
+
+export function expiresAt(p: Pilot, grace: number) {
+  return p.upload ? p.joined + (p.upload.cutoffs[4] + grace * dayMinutes) * minute : Infinity
+}
+
+export function wireReport(p: Pilot, now: number) {
+  const u = p.upload
+  if (!u || p.version < 1 || now < p.joined || now >= expiresAt(p, 7)) return
+  const report = exportReport(p, now)
+  const due = Object.fromEntries(
+    Object.entries(p.learnt)
+      .filter(([key, at]) => eligible(p, key, at + week))
+      .map(([key, at]) => [key, Math.ceil((at + week - p.joined) / minute)]),
+  )
+  return {
+    format: 'hiyori.auto.1',
+    id: u.id,
+    revision: report.version,
+    elapsed: Math.floor((now - p.joined) / minute),
+    cutoffs: u.cutoffs,
+    group: report.group,
+    first: report.first,
+    days: report.days,
+    due,
+    steps: u.steps.map(({ elapsed, ...fields }) => ({ ...fields, seconds: Math.round(elapsed / 1000) })),
+    responses: report.responses,
+  }
+}
+export type WireReport = NonNullable<ReturnType<typeof wireReport>>

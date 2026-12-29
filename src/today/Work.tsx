@@ -1,3 +1,4 @@
+import { readRecord } from '../lib/domains'
 import { useEffect, useState } from 'react'
 import { AppContext, useApp } from '../lib/app'
 import { catalog, cached, resource, retryFailed, useMailbag } from '../lib/resources'
@@ -14,9 +15,13 @@ import { Loading } from '../ui/Loading'
 import { Flashcard } from './Flashcard'
 import { openParcel, type TodayRow } from './plan'
 import type { Ticket } from './schema'
+import { KnowledgeDrill, knowledgeResource, type ReviewResult } from '../knowledge/Drill'
 
-function resourceOf({ task, card }: TodayRow, mistakes: ReturnType<typeof useApp>['p']['mistakes']) {
+function resourceOf({ task, card, item }: TodayRow, p: ReturnType<typeof useApp>['p']) {
+  const mistakes = p.mistakes
   switch (task.kind) {
+    case 'knowledge':
+      return item ? knowledgeResource(p.knowledge?.nodes[item.id]) : ''
     case 'press':
       return catalog.press.find((issue) => issue.day === task.day)?.path
     case 'recall':
@@ -42,7 +47,7 @@ export function useLocalRows(rows: TodayRow[], resume?: TodayRow) {
   )
   const online = network === 'online'
   const [lookup, save] = useState<{ key: string; paths: string[] }>()
-  const files = rows.map((r) => resourceOf(r, p.mistakes))
+  const files = rows.map((r) => resourceOf(r, p))
   const key = JSON.stringify(files.filter(Boolean))
   useEffect(() => {
     const check = () => update(navigator.onLine ? 'reconnecting' : 'offline')
@@ -72,7 +77,7 @@ export function useLocalRows(rows: TodayRow[], resume?: TodayRow) {
   // 'online' may reach the document before service-worker fetches work.
   // Read only the resumed task here. A 503 must not poison the shared
   // Suspense promise cache. A continued outage leaves the work untouched.
-  const resumePath = resume && resourceOf(resume, p.mistakes)
+  const resumePath = resume && resourceOf(resume, p)
   useEffect(() => {
     if (network !== 'reconnecting') return
     if (!resumePath) {
@@ -120,7 +125,7 @@ export function useLocalRows(rows: TodayRow[], resume?: TodayRow) {
 function Parcel({ task }: { task: Extract<Ticket, { kind: 'office' }> }) {
   const { p, confirm, locked } = useApp()
   const bag = useMailbag(task.day)
-  const raw = p.drafts[officeKey(task.day)]
+  const raw = readRecord(p, officeKey(task.day))
   const round = readOffice(raw, bag)?.round
   const open = round?.mode === 'return' && !finished(round)
   const [failed, fail] = useState(false)
@@ -145,10 +150,10 @@ function Parcel({ task }: { task: Extract<Ticket, { kind: 'office' }> }) {
   )
 }
 
-export function Work({ row }: { row: TodayRow }) {
+export function Work({ row, onResult }: { row: TodayRow; onResult: (result: ReviewResult) => void }) {
   const app = useApp()
-  const { task, card } = row
-  const key = task.kind + ':' + (card?.id ?? '')
+  const { task, card, item } = row
+  const key = task.kind + ':' + (card?.id ?? item?.id ?? '')
   useEffect(() => {
     window.scrollTo({ top: 0, behavior: 'instant' })
     return stop
@@ -169,6 +174,7 @@ export function Work({ row }: { row: TodayRow }) {
     <div className="today-work">
       <AppContext.Provider value={context}>
         <Loading key={key} route="today">
+          {task.kind === 'knowledge' && item && <KnowledgeDrill item={item} onResult={onResult} />}
           {task.kind === 'recall' && <ReturnVisit source={task.day} photo />}
           {task.kind === 'duty' && <Duty id={task.id} />}
           {task.kind === 'office' && <Parcel task={task} />}

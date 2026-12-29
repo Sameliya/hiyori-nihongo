@@ -71,7 +71,15 @@ test('首次出错、刷新、再答与重复订正均保留第一次选择，�
   })
   record(saved, sound, kana(' ショウヘキ '))
   assert.equal(progress(saved, sound).correct, true)
-  assert.deepEqual({ ...saved, drafts: {} }, freshFor(saved.created))
+  const { domains, ...other } = saved
+  assert.deepEqual(domains, {
+    version: 1,
+    supplement: {
+      ['context:' + w.term]: { first: w.alternatives[0], fixed: w.term },
+      ['sound:' + w.term]: { first: w.reading },
+    },
+  })
+  assert.deepEqual(other, freshFor(saved.created))
   function freshFor(created: number) {
     return { ...fresh(), created }
   }

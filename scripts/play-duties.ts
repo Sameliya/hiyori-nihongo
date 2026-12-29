@@ -1,3 +1,4 @@
+import { readRecord } from '../src/lib/domains'
 import { quiet, quietMedia } from './quiet-media.mjs'
 // On a loopback production server, take all 17 shifts and all 17 next-day
 // calls. The clock jumps only between rounds. By default the media events
@@ -150,7 +151,7 @@ try {
   await expect(page.locator('.duty-tally dd')).toHaveText(['17 / 17', '17 / 17', '17 / 17'])
   const final = await save()
   for (const q of papers) {
-    const r = readDuty(final.drafts[dutyKey(q.id)], q)
+    const r = readDuty(readRecord(final, dutyKey(q.id)), q)
     assert(r && r.cards.length === 3 && r.cards.every((c) => c.closed && credit(c)))
   }
   assert.equal(final.scores.length, 0)

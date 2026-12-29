@@ -1,0 +1,103 @@
+.output-actions > .coach {
+  flex: 1 0 100%;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 7px;
+  width: 100%;
+  color: var(--note-ink);
+}
+.coach-launch,
+.coach-personal > div {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+}
+.coach .coach-personal > summary {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  min-height: 44px;
+  list-style: none;
+  cursor: pointer;
+  color: var(--teal);
+  font-size: 14px;
+}
+.coach-personal > summary::-webkit-details-marker {
+  display: none;
+}
+.coach-personal > summary svg {
+  width: 16px;
+  height: 16px;
+}
+.coach-personal > summary::after {
+  content: '＋';
+  margin-left: auto;
+}
+.coach-personal[open] > summary::after {
+  content: '−';
+}
+.coach .coach-paper {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 9px;
+  width: 100%;
+  border-block: 1px dashed var(--note-line);
+  padding: 8px 12px 14px;
+  background: var(--paper-grain), #fff9e9;
+  overflow-wrap: anywhere;
+  line-height: 1.7;
+}
+.coach-paper h4 {
+  font-size: 17px;
+  scroll-margin-block: 82px;
+}
+.coach-paper :is(.link, .icon, .btn) {
+  min-height: 44px;
+}
+.coach-paper .icon {
+  min-width: 44px;
+}
+.coach .coach-paper small {
+  color: var(--note-muted);
+  font-size: 13px;
+}
+.coach-paper blockquote {
+  margin: 0;
+  padding: 8px 0 8px 10px;
+  border-left: 3px solid var(--note-line);
+  max-height: min(28svh, 240px);
+  overflow: auto;
+  white-space: pre-wrap;
+  font-size: 17px;
+}
+.coach-edit {
+  padding-bottom: 9px;
+  border-top: 1px dashed var(--note-line);
+}
+.coach-diff {
+  display: grid;
+  gap: 5px;
+  margin: 0 0 6px;
+}
+.coach-diff > span {
+  display: grid;
+  grid-template-columns: 2.4em minmax(0, 1fr);
+  align-items: baseline;
+  gap: 6px;
+}
+.coach-diff [lang='ja'] {
+  font-size: 17px;
+}
+.coach-diff strong {
+  color: var(--teal);
+}
+.coach-notice,
+.coach-rehearse {
+  padding: 7px 10px;
+  background: var(--paper-grain), #f1e5c7;
+}
+.coach-rehearse b {
+  display: block;
+  color: var(--note-stamp);
+}

@@ -1,3 +1,4 @@
+import { readRecord } from '../src/lib/domains'
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { routeFor } from '../content/journey'
@@ -28,6 +29,7 @@ import {
 } from '../src/encounter/engine'
 import { encounterSchema, type Sender } from '../src/encounter/schema'
 import { readingAid } from '../src/encounter/clues'
+import { firstReminder } from '../src/encounter/reminders'
 
 const courses = readSources().courses.map((d) => ({ ...d, ...routeFor(d.day) }))
 const stopFor = (day: number): Stop =>
@@ -38,7 +40,7 @@ const stopFor = (day: number): Stop =>
     steps: 4,
   }
 const courseOf = (d: Stop) => courses[d.day - 1]
-const raw = (p: Profile, d: Stop) => p.drafts[sessionKey(d)]
+const raw = (p: Profile, d: Stop) => readRecord(p, sessionKey(d))
 const restore = (p: Profile, d: Stop) => resume(d, raw(p, d), 0)
 const blocked: Action[] = [
   { type: 'answer', value: '白伞' },
@@ -103,7 +105,20 @@ function pin(p: Profile, d: Stop, s: Session, action: PaperAction) {
   return paperMove(p, d, courseOf(d), raw(p, d), card, action)
 }
 
-test('前十一站所有可判对错的步骤和两条支线都能夹证据，再次作答必须保留首错', () => {
+function resubmit(d: Stop, s: Session, t: Task) {
+  const attempt = t.choices.length
+    ? ({ type: 'answer', value: s.current.last! } as const)
+    : ({ type: 'deliver' } as const)
+  assert.equal(advance(d, s, t, attempt), s)
+  const again = advance(d, s, t, { ...attempt, repeat: true })
+  assert.equal(again.current.misses, 2)
+  assert.equal(again.current.first, s.current.first)
+  assert.equal(again.current.last, s.current.last)
+  assert.equal(advance(d, again, t, { ...attempt, repeat: true }), again)
+  assert.equal(firstReminder(d.day, again), undefined)
+  return again
+}
+test('前十一站的首错可直接改，同一步再错要核对原句，保留首次作答', () => {
   const covered = new Set<string>(),
     asks = new Set<string>(),
     strips = new Map<string, number[]>(),
@@ -126,7 +141,19 @@ test('前十一站所有可判对错的步骤和两条支线都能夹证据，�
           } else {
             const bad = wrongs(d, s, task)
             assert(bad.length > 0, 'no mistake ' + day + '.' + step)
-            for (const wrong of bad) {
+            for (const first of bad) {
+              assert.equal(first.current.misses, 1)
+              assert.equal(first.current.solved, false)
+              assert.equal(encounterFor(p, d, course, first), null)
+              assert.equal(sceneEvidence(p, d, course, first), null)
+              assert(firstReminder(day, first)?.[1].length)
+              for (const action of blocked) assert(allowsEncounter(p, d, course, first, action))
+              const corrected = solve(d, first, task)
+              assert(corrected.current.solved)
+              assert.equal(corrected.current.misses, 1)
+              assert.equal(corrected.current.first, first.current.first)
+              assert.equal(firstReminder(day, corrected), undefined)
+              const wrong = resubmit(d, first, task)
               p.drafts[sessionKey(d)] = JSON.stringify(wrong)
               delete p.encounters
               const card = encounterFor(p, d, course, wrong)
@@ -148,7 +175,7 @@ test('前十一站所有可判对错的步骤和两条支线都能夹证据，�
                 ordered.map((label) => Array.from(label.replace(/[^\p{L}\p{N}]/gu, '')).length),
               )
               covered.add(card.slot)
-              assert.equal(wrong.current.misses, 1)
+              assert.equal(wrong.current.misses, 2)
               assert.equal(wrong.current.first, wrong.current.last)
               for (const a of blocked) assert(!allowsEncounter(p, d, course, wrong, a))
               for (const type of ['showText', 'heard', 'help'] as const)
@@ -161,7 +188,7 @@ test('前十一站所有可判对错的步骤和两条支线都能夹证据，�
               const repaired = solve(d, wrong, task)
               assert(repaired.current.solved)
               assert.equal(repaired.current.first, wrong.current.first)
-              assert.equal(repaired.current.misses, 1)
+              assert.equal(repaired.current.misses, 2)
               assert.equal(encounterFor(p, d, course, repaired), null)
               total++
             }
@@ -196,7 +223,8 @@ test('错后点纸条、求助、错夹、重开和改夹都有独立状态，�
     d = stopFor(2),
     course = courseOf(d)
   const t = taskFor(d, course, start(3))!
-  const s = advance(d, ready(d, start(3), t), t, { type: 'answer', value: '红伞' })
+  const first = advance(d, ready(d, start(3), t), t, { type: 'answer', value: '红伞' })
+  const s = resubmit(d, first, t)
   const original = (p.drafts[sessionKey(d)] = JSON.stringify(s))
   const initial = encounterFor(p, d, course, s)!
   for (const index of [-1, 3, 0.5, NaN]) {
@@ -239,17 +267,19 @@ test('错后点纸条、求助、错夹、重开和改夹都有独立状态，�
   assert.deepEqual(saved.steps, {})
   assert.deepEqual(saved.cards, {})
   assert.deepEqual(saved.scores, [])
-  const second = advance(d, s, t, { type: 'answer', value: '白伞' })
-  assert.equal(second.current.misses, 2)
-  assert.notEqual(encounterFor(saved, d, course, second)?.key, initial.key)
-  assert(!encounterFor(saved, d, course, second)?.slip)
+  const third = advance(d, s, t, { type: 'answer', value: '白伞' })
+  assert.equal(third.current.misses, 3)
+  const newer = encounterFor(saved, d, course, third)
+  assert(newer)
+  assert.notEqual(newer.key, initial.key)
+  assert(!newer.slip)
 })
 
 function passHakata(p: Profile, who: Sender, seed = 4) {
   const d = stopFor(1)
   const course = courseOf(d)
   const act = (action: Action) => {
-    const raw = p.drafts[sessionKey(d)]
+    const raw = readRecord(p, sessionKey(d))
     const s = resume(d, raw, seed)
     assert(allowsEncounter(p, d, course, s, action))
     assert(perform(p, d, course, s, raw, action, 1234))
@@ -378,7 +408,7 @@ test('领回的画册与取信牌分别改变第十站和第十一站的核证�
       s = ready(stop, s, first)
       if (day === 11) s = advance(stop, solve(stop, s, first), first, { type: 'next' })
       const t = taskFor(stop, course, s)!
-      const wrong = wrongs(stop, s, t)[0]
+      const wrong = resubmit(stop, wrongs(stop, s, t)[0], t)
       const raw = (p.drafts[sessionKey(stop)] = JSON.stringify(wrong))
       const original = encounterFor(fresh(), stop, course, wrong)!
       const changed = encounterFor(p, stop, course, wrong)!
@@ -391,7 +421,7 @@ test('领回的画册与取信牌分别改变第十站和第十一站的核证�
       }
       assert(pin(p, stop, wrong, { type: 'place', index: changed.right }))
       assert.equal(encounterFor(p, stop, course, wrong), null)
-      assert.equal(p.drafts[sessionKey(stop)], raw)
+      assert.equal(readRecord(p, sessionKey(stop)), raw)
     }
   }
 })

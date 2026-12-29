@@ -1,3 +1,4 @@
+import { readRecord } from '../src/lib/domains'
 import assert from 'node:assert/strict'
 import { readdirSync, readFileSync } from 'node:fs'
 import { test } from 'node:test'
@@ -16,6 +17,8 @@ import {
 import { assess, matches, memoryKey, perform, readStamps } from '../src/adventure/memory'
 import { stops, type Stop } from '../src/adventure/route'
 import { taskFor } from '../src/adventure/scenes'
+import { encounterFor } from '../src/encounter/engine'
+import { firstReminder } from '../src/encounter/reminders'
 import { advance, resume, sessionKey, start, type Action, type Session } from '../src/adventure/session'
 import { normalize } from '../src/lib/japanese'
 import { fresh, profileSchema } from '../src/lib/profile'
@@ -251,19 +254,19 @@ function playBoth(trip: Trip) {
   let state = start(trip.day)
   let at = Date.UTC(2026, 0, 1)
   function move(action: Action, changed = true) {
-    const prior = p.drafts[key],
+    const prior = readRecord(p, key),
       visible = state
     const label = stop.day + '/' + state.history.length + ' ' + JSON.stringify(action)
     assert.equal(perform(p, stop, d, visible, prior, action, ++at), changed, label)
-    if (!changed) return assert.equal(p.drafts[key], prior, label)
+    if (!changed) return assert.equal(readRecord(p, key), prior, label)
     // A delayed event with the old revision must not mutate the next screen.
     if (action.type !== 'heard') {
-      const now = p.drafts[key]
+      const now = readRecord(p, key)
       assert.equal(perform(p, stop, d, visible, prior, action, ++at), false, label)
-      assert.equal(p.drafts[key], now, label)
+      assert.equal(readRecord(p, key), now, label)
     }
-    state = resume(stop, p.drafts[key], 0)
-    assert.deepEqual(state, JSON.parse(p.drafts[key]), label)
+    state = resume(stop, readRecord(p, key), 0)
+    assert.deepEqual(state, JSON.parse(readRecord(p, key)!), label)
   }
   let first: Session | undefined
   for (const path of [0, 1]) {
@@ -321,6 +324,8 @@ function playBoth(trip: Trip) {
         for (const action of failed) move(action)
         assert.equal(state.current.solved, false, where)
         assert.equal(state.current.first, value(wrong))
+        assert.equal(encounterFor(p, stop, d, state), null)
+        assert.equal(!!firstReminder(stop.day, state), stop.day <= 11)
         move(failed.at(-1)!, false)
         move({ type: 'next' }, false)
         move({ type: 'help' })
@@ -433,14 +438,14 @@ test('回访的订正不覆盖首答，越界输入和重复发送不改记录',
       const right = q.accept[0],
         wrong = q.distractors?.[0] ?? 'テスト用誤答'
       function mark(action: Parameters<typeof assess>[4], ok: boolean) {
-        const prior = p.drafts[key]
+        const prior = readRecord(p, key)
         assert.equal(assess(p, d, prior, i, action, at), ok, d.day + ' · ' + q.line + ' ' + action.kind)
-        const saved = p.drafts[key]
+        const saved = readRecord(p, key)
         if (!ok) assert.equal(saved, prior)
         assert.equal(assess(p, d, prior, i, action, at), false)
-        assert.equal(p.drafts[key], saved)
+        assert.equal(readRecord(p, key), saved)
       }
-      assert.equal(assess(p, d, p.drafts[key], 2, { kind: 'respond', text: right }, at), false)
+      assert.equal(assess(p, d, readRecord(p, key), 2, { kind: 'respond', text: right }, at), false)
       for (const text of [' 　。', 'あ'.repeat(65), ...(i === 0 ? ['不在选项中'] : [])])
         mark({ kind: 'respond', text }, false)
       mark({ kind: 'respond', text: wrong }, true)
@@ -448,14 +453,14 @@ test('回访的订正不覆盖首答，越界输入和重复发送不改记录',
       mark({ kind: 'fix', text: wrong }, false)
       mark({ kind: 'fix', text: right }, true)
       mark({ kind: 'fix', text: right }, false)
-      const corrected = readStamps(p.drafts[key])[i]
+      const corrected = readStamps(readRecord(p, key))[i]
       assert.equal(corrected.corrected, true)
       assert.equal(corrected.hit, false)
       mark({ kind: 'close' }, true)
       at += 30 * 86400000
       mark({ kind: 'respond', text: q.accept.at(-1)! }, true)
       mark({ kind: 'close' }, true)
-      const stamp = readStamps(p.drafts[key])[i]
+      const stamp = readStamps(readRecord(p, key))[i]
       assert.deepEqual([stamp.first, stamp.firstHit, stamp.hit, stamp.tries], [wrong, false, true, 2])
       at += 30 * 86400000
     }

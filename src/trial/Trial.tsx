@@ -1,3 +1,4 @@
+import { readRecord } from '../lib/domains'
 import { useState, useRef, useEffect, useLayoutEffect, useMemo } from 'react'
 import {
   ArrowLeft,
@@ -94,7 +95,7 @@ function Results({ rounds, hits }: { rounds: Round[]; hits: number[] }) {
 
 function TrialList() {
   const { p, go } = useApp()
-  const entries = catalog.trials.map((t) => ({ ...t, record: readTrial(p.drafts[trialKey(t.id)]) }))
+  const entries = catalog.trials.map((t) => ({ ...t, record: readTrial(readRecord(p, trialKey(t.id))) }))
   const fresh = entries.filter((e) => e.record === undefined).length
   const taken = entries.flatMap((e) =>
     e.record?.firstStats && e.record.first ? [{ ...e.record.firstStats, round: e.record.first }] : [],
@@ -203,7 +204,7 @@ function TestPacket({ entry }: { entry: (typeof catalog.trials)[number] }) {
     />
   )
   const { p, go, locked, confirm } = useApp()
-  const raw = p.drafts[trialKey(packet.id)]
+  const raw = readRecord(p, trialKey(packet.id))
   const state = useMemo(() => readTrial(raw), [raw])
   const [busy, wait] = useState(false)
   const [notice, write] = useState('')
@@ -641,7 +642,7 @@ function TrialResult({
   const [first, choose] = useState(false)
   const r = first ? state.first! : state.current
   const { checks, sections: results, independent, total, answered } = score(qs, r)
-  const drill = repairSession(state, qs, p.drafts[repairKey(packet.id)])
+  const drill = repairSession(state, qs, readRecord(p, repairKey(packet.id)))
   const repair = drill && repairCounts(drill)
   const [analysis, display] = useState(false)
   const [focus, read] = useState(Math.max(0, checks.indexOf(false)))

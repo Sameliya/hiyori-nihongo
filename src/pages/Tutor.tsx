@@ -33,6 +33,7 @@ import { availableHistory, isolatePreviousChats, rememberBoundary } from '../lib
 import { JapaneseInput } from '../ui/Output'
 import { PilotSettings } from '../pilot'
 import { SoundSettings } from '../sound/Controls'
+import { ReminderSettings } from '../native'
 
 export function Connection({ showModel = false }: { showModel?: boolean }) {
   const { p, confirm, open } = useApp()
@@ -154,6 +155,7 @@ export function Connection({ showModel = false }: { showModel?: boolean }) {
         <input maxLength={24} value={name} onChange={(e) => setName(e.target.value)} />
       </label>
       <SoundSettings />
+      <ReminderSettings />
       <PilotSettings />
       <h3 className="model-heading">
         <button
@@ -336,6 +338,14 @@ export function Connection({ showModel = false }: { showModel?: boolean }) {
       <a href="./credits.txt" target="_blank" rel="noreferrer" className="small">
         教学数据与素材来源
       </a>
+      <div className="small row wrap">
+        <a href="./licenses/kanjivg/strokes.json" download="strokes.json">
+          下载假名笔顺数据
+        </a>
+        <a href="./licenses/kanjivg/NOTICE.txt" target="_blank" rel="noreferrer">
+          KanjiVG · CC BY-SA 3.0
+        </a>
+      </div>
     </div>
   )
 }

@@ -1,5 +1,5 @@
 import { dayLabel, region, type Course } from './course'
-import { errors, diagnostics, plan, type Profile, type Settings } from './profile'
+import { errors, diagnostics, due, plan, type Profile, type Settings } from './profile'
 import { correctOutput } from './correction'
 import { validEndpoint } from './storage'
 import { hasRelay, usesTemperature } from './connections'
@@ -164,7 +164,7 @@ export function buildMessages(
             .slice(-4)
             .map(([key, t]) => [key.split(':').at(-1), t.slice(0, 450)])
         : undefined,
-    待复习: Object.values(state.cards).filter((c) => Date.parse(c.memory.due) <= Date.now()).length,
+    待复习: due(state).length,
     难度: focus.hard
       ? '慢速、单句、先给提示再提问'
       : focus.strong

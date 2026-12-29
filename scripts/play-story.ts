@@ -1,3 +1,4 @@
+import { readRecord } from '../src/lib/domains'
 import { quietMedia } from './quiet-media.mjs'
 // Run against a production build: npm run test:story [-- --width=320 --save-state=mobile.json]
 // The only navigation from outside the app is the initial visit and a reload.
@@ -11,6 +12,12 @@ import { parseArgs } from 'node:util'
 import { fileURLToPath } from 'node:url'
 import { chromium, type Page } from '@playwright/test'
 import { trips } from '../content/journey/index'
+import {
+  complete as finishRegion,
+  mission as findRegion,
+  saved as loadProgress,
+} from '../tests/regional-actions'
+import { memory as branchFor } from '../src/regional/engine'
 import { fileSlip } from '../tests/encounter-helper'
 import type { Beat } from '../content/journey/types'
 import type { Profile } from '../src/lib/profile'
@@ -226,7 +233,7 @@ async function closingShift(page: Page, day: 7 | 11) {
     for (const item of ['下雨', '画框里', '山里']) await put(item)
     await forward()
     const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('hiyori.v1')!) as Profile)
-    const walk = (JSON.parse(saved.drafts['adventure:v1:9']) as Session).firstRun?.[2]?.last
+    const walk = (JSON.parse(readRecord(saved, 'adventure:v1:9')!) as Session).firstRun?.[2]?.last
     const lead = walk === '替林圈条小路' ? 60 : 30
     assert.equal(saved.finale?.['11']?.walk, lead === 60 ? 'trail' : 'direct')
     assert((await page.locator('.final-lead b').innerText()).includes(String(lead)))
@@ -248,7 +255,21 @@ async function closingShift(page: Page, day: 7 | 11) {
 async function send(page: Page, c: Chapter) {
   const last = c.end === 100
   if ((values.opening || !alternate) && (c.end === 7 || c.end === 11)) await closingShift(page, c.end)
-  else await tap(page, '.route-onward', last ? '去教室门口迎新' : '翻开本章来信')
+  else if (c.end > 11) {
+    const task = findRegion(c.id)
+    const branch = branchFor(task, await loadProgress(page))
+    assert.notEqual(branch, undefined, 'No branch memory in ' + c.id)
+    await page.locator('.route-onward .region-link').tap()
+    await page.locator('.region-heading h1').waitFor()
+    await finishRegion(page, task, branch!)
+    const receipt = (await loadProgress(page)).regional![c.end]
+    assert.equal(receipt.branch, branch)
+    assert.equal(receipt.slips.length, 3)
+    assert.equal(receipt.original, undefined)
+    assert.equal(receipt.remembered, true)
+    assert.ok(receipt.slips.every((row) => row.reads && row.heard === 0 && !row.misses))
+    await tap(page, '.region-result', last ? '去教室门口迎新' : '翻开本章来信')
+  } else await tap(page, '.route-onward', last ? '去教室门口迎新' : '翻开本章来信')
   await page.waitForURL((url) => url.hash === '#letters/' + c.end)
   if (last) {
     await heading(page, '他指着地图，停住了')
@@ -394,15 +415,13 @@ async function photos(page: Page) {
 }
 async function audit(page: Page) {
   return page.evaluate(() => {
-    const { steps, scores, attempts, drafts, log } = JSON.parse(
+    const { steps, scores, attempts, drafts, domains, log } = JSON.parse(
       localStorage.getItem('hiyori.v1')!,
     ) as Profile
-    const keys = Object.keys(drafts)
-    const stations = keys
-      .filter((k) => k.startsWith('adventure:v1:'))
+    const stations = Object.keys(domains!.adventure!)
       .map((k) => {
-        const { firstRun, firstAt, cleared } = JSON.parse(drafts[k]) as Session
-        const day = Number(k.split(':').pop())
+        const { firstRun, firstAt, cleared } = domains!.adventure![k]
+        const day = Number(k)
         if (
           cleared !== day ||
           !firstAt ||
@@ -413,7 +432,10 @@ async function audit(page: Page) {
         return day
       })
       .sort((a, b) => a - b)
-    const sent = keys.filter((k) => k.startsWith('letters:v1:') && JSON.parse(drafts[k]).sent).sort()
+    const sent = Object.entries(domains!.letters!)
+      .filter(([, v]) => v.sent)
+      .map(([k]) => 'letters:v1:' + k)
+      .sort()
     if (log.some((e) => e.kind !== '过关' || !e.good)) throw Error('Unexpected study log entry')
     return {
       stations,
@@ -586,7 +608,7 @@ async function startServer() {
 }
 const child = await startServer()
 try {
-  const browser = await chromium.launch()
+  const browser = await chromium.launch({ args: ['--mute-audio', '--disable-audio-output'] })
   try {
     const ctx = await browser.newContext({
       baseURL,

@@ -1,4 +1,7 @@
-import { z } from 'zod'
+import { writeRecord, readRecord } from '../lib/domains'
+import { instant, hours24, choice, state, type Edition } from '../records/press'
+export { hours24 } from '../records/press'
+export type { Edition } from '../records/press'
 import type { Issue, PressNote } from '../../content/press/types'
 import type { Profile } from '../lib/profile'
 import { logEvent } from '../lib/profile'
@@ -7,7 +10,6 @@ import { shuffle } from '../lib/exam'
 export type Side = 'proof' | 'news'
 export const firstDay = 61
 export const count = 40
-export const hours24 = 86_400_000
 export const issueKey = (day: number) => 'press:v1:' + day
 export const articleKey = (day: number, n: number) => 'press:' + day + ':' + n
 export const lastIssueKey = 'press:desk'
@@ -17,33 +19,6 @@ export const indexOfDay = (day: number) =>
 export const issuePath = (day?: number) => 'press' + (day ? '/' + day : '')
 export const optionsFor = (seed: number, day: number, n: number, side: Side) =>
   shuffle(3, seed + day * 1103 + n * 131 + (side === 'news' ? 7993 : 37))
-const choice = z.int().min(0).max(2)
-const instant = z
-  .int()
-  .min(0)
-  .max(253402300799999 - hours24)
-const result = z
-  .object({
-    first: choice,
-    at: instant,
-    last: choice.optional(),
-    tries: z.int().min(1).max(999),
-  })
-  .refine((a) => a.tries !== 1 || a.last === undefined || a.last === a.first)
-  .refine((a) => a.first !== 0 || (a.last === 0 && a.tries === 1))
-const section = z
-  .object({ done: z.array(result).max(3), active: result.optional() })
-  .refine((s) => s.done.every((a) => a.last === 0) && (!s.active || s.done.length < 3))
-const state = z
-  .object({ proof: section, news: section, published: instant.optional() })
-  .refine((s) => (s.published !== undefined) === (s.proof.done.length === 3))
-  .refine((s) => s.published === undefined || s.proof.done.every((a) => s.published! >= a.at))
-  .refine((s) =>
-    [...s.news.done, ...(s.news.active ? [s.news.active] : [])].every(
-      (a) => s.published !== undefined && a.at >= s.published + hours24,
-    ),
-  )
-export type Edition = z.infer<typeof state>
 export const blankIssue = (): Edition => ({ proof: { done: [] }, news: { done: [] } })
 export function readIssue(raw?: string): Edition {
   if (raw)
@@ -74,10 +49,10 @@ export function issueState(s: Edition, now = Date.now()) {
     collect: n === 3,
   }
 }
-export function readingOrder(p: Pick<Profile, 'drafts'>, now = Date.now()) {
+export function readingOrder(p: Pick<Profile, 'drafts' | 'domains'>, now = Date.now()) {
   const list = Array.from({ length: count }, (_, i) => {
     const day = firstDay + i,
-      s = readIssue(p.drafts[issueKey(day)])
+      s = readIssue(readRecord(p, issueKey(day)))
     return { day, s, ...issueState(s, now) }
   })
   const due = list.filter((v) => v.available && !v.complete).sort((a, b) => a.due! - b.due!)
@@ -128,7 +103,7 @@ export function editIssue(
   )
     return false
   const key = issueKey(day)
-  if (p.drafts[key] !== raw) return false
+  if (readRecord(p, key) !== raw) return false
   const s = readIssue(raw)
   const here = issueState(s, now)
   if (here.collect || here.mode !== side || here.n !== n) return false
@@ -162,7 +137,7 @@ export function editIssue(
       now,
     )
   } else return false
-  p.drafts[key] = JSON.stringify(s)
+  writeRecord(p, key, s)
   p.drafts[lastIssueKey] = String(day)
   return true
 }

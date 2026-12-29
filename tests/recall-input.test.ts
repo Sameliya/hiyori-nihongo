@@ -1,3 +1,4 @@
+import { readRecord } from '../src/lib/domains'
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { returnsFor, routeFor } from '../content/journey'
@@ -80,11 +81,11 @@ test('第 2 站首答只认原选项，订正可用「ソレ。」且不改变�
   p.drafts[sessionKey(stop)] = JSON.stringify(s)
   assert.equal(assess(p, course, undefined, 0, { kind: 'respond', text: 'ソレ。' }), false)
   assert.equal(assess(p, course, undefined, 0, { kind: 'respond', text: 'あれ' }), true)
-  const raw = p.drafts[key]
+  const raw = readRecord(p, key)
   const [before] = readStamps(raw)
   assert.equal(assess(p, course, raw, 0, { kind: 'fix', text: 'コレ。' }), false)
   assert.equal(assess(p, course, raw, 0, { kind: 'fix', text: 'ソレ。' }), true)
   assert.equal(assess(p, course, raw, 0, { kind: 'fix', text: 'ソレ。' }), false)
-  assert.deepEqual(readStamps(p.drafts[key]), [{ ...before, corrected: true }])
+  assert.deepEqual(readStamps(readRecord(p, key)), [{ ...before, corrected: true }])
   assert.equal(p.log.length, 1)
 })

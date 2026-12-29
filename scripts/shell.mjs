@@ -2,6 +2,11 @@ import { appIcons } from './app-icons.mjs'
 import { renameSync, readFileSync, writeFileSync, readdirSync, copyFileSync } from 'node:fs'
 import path from 'node:path'
 import { digest } from './parts.mjs'
+export const shellNotices = [
+  'credits.txt',
+  'licenses/kanjivg/NOTICE.txt',
+  'licenses/kanjivg/strokes.json',
+]
 export function makeShell(stage, catalog) {
   let html = readFileSync(path.join(stage, 'index.html'), 'utf8').replace(
     './catalog.json',
@@ -26,7 +31,9 @@ export function makeShell(stage, catalog) {
   writeFileSync(path.join(stage, 'index.html'), html)
   const shell = {}
   let size = 0
+  const notices = shellNotices
   const files = [
+    ...notices,
     'index.html',
     'hiyori.svg',
     'manifest.webmanifest',
@@ -35,6 +42,7 @@ export function makeShell(stage, catalog) {
   ].sort()
   for (const name of files) {
     if (
+      !notices.includes(name) &&
       !appIcons.includes(name) &&
       !/^(?:index\.html|hiyori\.svg|manifest\.webmanifest|assets\/[\w.-]+\.(?:js|css|woff2))$/.test(name)
     )
