@@ -10,12 +10,6 @@
 .modal-body {
   line-height: 1.8;
 }
-.tool-list {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-  gap: 0 24px;
-}
-.tool-list > button,
 .error-item {
   display: flex;
   align-items: center;
@@ -25,36 +19,9 @@
   border: 1px solid var(--line);
   text-align: left;
 }
-.tool-list > button:hover,
 .error-item:hover {
   background: var(--wash);
   border-color: var(--line);
-}
-.tool-list svg:first-child {
-  color: var(--secondary);
-  width: 18px;
-  height: 18px;
-}
-.tool-list > button {
-  border: none;
-  border-bottom: 1px solid var(--line);
-  border-radius: 0;
-  padding: 16px 8px;
-}
-.tool-list > button:hover svg:first-child {
-  color: var(--red);
-}
-.tool-list b,
-.tool-list small {
-  display: block;
-}
-.tool-list small {
-  color: var(--faint);
-  margin-top: 4px;
-}
-.tool-list svg:last-child {
-  margin-left: auto;
-  color: var(--faint);
 }
 .btn.file {
   position: relative;
@@ -193,7 +160,8 @@
   align-items: center;
   font-weight: 600;
 }
-.settings label:not(.row) {
+.settings > label:not(.row),
+.settings #model-fields label:not(.row) {
   display: grid;
   gap: 6px;
   font-weight: 600;
@@ -438,22 +406,6 @@
   flex-shrink: 0;
 }
 @media (max-width: 600px) {
-  .tool-list {
-    gap: 7px;
-  }
-  .tool-list > button {
-    gap: 7px;
-    flex-direction: column;
-    text-align: center;
-    padding: 13px 4px;
-    font-size: 14px;
-  }
-  .tool-list > button > svg:last-child {
-    display: none;
-  }
-  .tool-list small {
-    font-size: 11px;
-  }
   .tutor .segments button,
   .modal .segments button {
     padding: 7px 5px;
@@ -552,9 +504,6 @@
 .review .soft > .row .btn {
   min-height: 40px;
 }
-.tool-list svg {
-  flex-shrink: 0;
-}
 .past-paper {
   border-top: 1px solid var(--line);
   padding-top: 16px;
@@ -585,6 +534,54 @@
 }
 .settings .provider-row {
   gap: 6px;
+}
+.settings > .pilot-settings {
+  margin-block: 0;
+}
+.settings > .pilot-settings > summary {
+  font-size: 16px;
+  color: var(--note-ink);
+}
+.settings > .pilot-settings > summary span {
+  font-weight: 500;
+  font-size: 13px;
+  color: var(--teal);
+}
+.settings .model-toggle {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 48px;
+  padding-block: 8px;
+  text-align: left;
+  color: var(--note-ink);
+  font-size: 16px;
+}
+.settings .model-heading {
+  display: grid;
+  align-items: center;
+}
+.model-heading > * {
+  grid-area: 1/1;
+}
+.model-toggle span {
+  padding-right: 3.5rem;
+}
+.model-toggle svg {
+  margin-left: auto;
+  flex-shrink: 0;
+}
+.model-heading small {
+  pointer-events: none;
+  justify-self: end;
+  padding-right: 36px;
+  color: var(--teal);
+  font-weight: 500;
+  font-size: 14px;
+}
+.model-toggle[aria-expanded='true'] svg {
+  transform: rotate(180deg);
 }
 .connect-help {
   padding: 12px;
@@ -639,16 +636,203 @@
   .settings .local-presets {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
-  .tool-list > button {
-    padding: 10px 2px;
-    font-size: 13px;
-  }
-  .tool-list > button small {
-    font-size: 11px;
-    text-wrap: balance;
-  }
   .dictionary .word-detail span:last-child {
     flex: 0 0 100%;
     font-size: 16px;
+  }
+}
+
+/* The index uses paper tabs, with a single open section. */
+.modal.wide:has(.tool-groups) {
+  width: min(490px, calc(100% - 18px));
+}
+.tool-groups {
+  --accent: #285d54;
+  color: var(--note-ink);
+}
+.tool-exam.link {
+  min-height: 44px;
+  padding-block: 2px 10px;
+  line-height: 1.55;
+  text-align: left;
+  color: var(--note-stamp);
+}
+.tool-query {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  min-height: 46px;
+  padding-left: 12px;
+  margin-bottom: 8px;
+  border: 1px solid #c3b299;
+  border-radius: 6px;
+  background: var(--paper-grain), #fffef9;
+  box-shadow:
+    0 -5px 0 var(--paper),
+    0 4px 0 var(--paper);
+  color: var(--note-muted);
+}
+.tool-query:focus-within {
+  border-color: var(--accent);
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+.tool-query > svg {
+  width: 18px;
+  height: 18px;
+  flex-shrink: 0;
+}
+.tool-groups .tool-query input[type='search'] {
+  flex: 1;
+  min-height: 44px;
+  min-width: 0;
+  font-size: 16px;
+  color: var(--note-ink);
+  border: none;
+  outline: none;
+  padding: 6px 8px;
+  background: none;
+  appearance: none;
+}
+.tool-query input::-webkit-search-cancel-button {
+  display: none;
+}
+.tool-query button {
+  width: 44px;
+  height: 44px;
+  display: grid;
+  place-items: center;
+}
+.tool-results:not(:empty) {
+  color: var(--note-muted);
+  font-size: 14px;
+  margin: 12px 2px;
+}
+.tool-section {
+  --tab: var(--note-pink);
+  border-bottom: 1px dashed var(--note-line);
+}
+.tool-section[data-kind='recall'] {
+  --tab: var(--note-sage);
+}
+.tool-section[data-kind='study'] {
+  --tab: var(--note-blue);
+}
+.tool-section[data-kind='exams'] {
+  --tab: var(--note-gold);
+}
+.tool-section[data-kind='notebook'] {
+  --tab: #e0cfdf;
+}
+.tool-tab,
+.tool-list button {
+  width: 100%;
+  display: grid;
+  grid-template-columns: 35px minmax(0, 1fr) 17px;
+  align-items: center;
+  gap: 11px;
+  padding: 10px 4px 10px 0;
+  min-height: 56px;
+  text-align: left;
+  scroll-margin-block: 54px 6px;
+}
+.tool-tab {
+  font: 400 20px/1.35 var(--hand);
+  color: var(--note-ink);
+  text-wrap: wrap;
+}
+.tool-tab span[id] {
+  -webkit-text-stroke: 0.35px;
+}
+.tool-mark {
+  align-self: stretch;
+  display: grid;
+  place-items: center;
+  background: var(--paper-grain), var(--tab);
+  clip-path: polygon(0 4%, 100% 0, 98% 100%, 50% 83%, 2% 100%);
+  padding-bottom: 5px;
+}
+.tool-mark svg {
+  width: 20px;
+  height: 20px;
+}
+.tool-tab > svg,
+.tool-list button > svg:last-child {
+  width: 16px;
+  height: 16px;
+  color: var(--note-muted);
+}
+.tool-tab[aria-expanded='true'] > svg {
+  transform: rotate(180deg);
+}
+.tool-tab[aria-expanded='true'] span[id] {
+  color: var(--accent);
+}
+.tool-list {
+  display: grid;
+  background: var(--paper-grain), #f9f3e6;
+}
+.tool-section .tool-list {
+  margin-bottom: 10px;
+  border-left: 3px solid var(--tab);
+}
+.tool-list button {
+  color: var(--accent);
+  padding-inline: 10px;
+  grid-template-columns: 20px minmax(0, 1fr) 16px;
+  font-size: 16px;
+}
+.tool-list button + button {
+  border-top: 1px solid var(--note-line);
+}
+.tool-groups small {
+  display: block;
+  font: 400 13px/1.55 var(--ui);
+  color: var(--note-muted);
+  margin-top: 1px;
+  text-wrap: pretty;
+}
+.tool-utilities {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  margin-top: 10px;
+}
+.tool-utilities button {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 5px;
+  justify-content: center;
+  padding: 6px 0;
+  min-height: 54px;
+  color: var(--accent);
+  font-size: 14px;
+}
+.tool-utilities button + button {
+  border-left: 1px solid var(--note-line);
+}
+.tool-groups button:focus-visible {
+  outline-offset: -2px;
+}
+@media (hover: hover) {
+  .tool-groups button:hover {
+    background-color: var(--wash);
+  }
+}
+@media (max-width: 360px), (max-height: 620px) {
+  .tool-tab {
+    font-size: 18px;
+    padding-block: 6px;
+    grid-template-columns: 32px minmax(0, 1fr) 16px;
+    gap: 8px;
+  }
+  .tool-list button {
+    gap: 7px;
+    padding-inline: 6px;
+  }
+  .tool-utilities button {
+    font-size: 13px;
   }
 }

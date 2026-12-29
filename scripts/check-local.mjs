@@ -1,3 +1,4 @@
+import { quietMedia } from './quiet-media.mjs'
 // Open the exact verified Windows runtime and server from an unpacked ZIP.
 // HIYORI_NO_OPEN prevents Explorer opening a second browser during the test.
 import assert from 'node:assert/strict'
@@ -84,6 +85,7 @@ try {
   p.on('response', (r) => {
     if (r.status() >= 400) result.errors.push(r.status() + ' ' + r.url())
   })
+  await quietMedia(p)
   await p.goto(origin + entry + '#lesson/95/3')
   await p.waitForSelector('.status-dot.ready')
   await p.waitForSelector('.reading [data-word="録音"]')
@@ -95,6 +97,9 @@ try {
   await p.locator('.ticket .start-lesson').waitFor()
   result.lesson = await p.locator('.ticket-ordinal').innerText()
   await p.getByRole('button', { name: '设置', exact: true }).click()
+  await p.getByLabel('旅行者昵称').waitFor()
+  const modelOptions = p.locator('button[aria-controls="model-fields"][aria-expanded="false"]')
+  if (await modelOptions.isVisible()) await modelOptions.click()
   result.templates = await p.locator('.local-presets button').allTextContents()
   assert.equal(result.templates.length, 6)
   await p.getByRole('button', { name: '关闭', exact: true }).click()

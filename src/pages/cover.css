@@ -1,0 +1,380 @@
+/* One open journal leaf. A big postcard carries the place, Lin and the
+   current errand. The notebook insert below keeps extra exercises in reach. */
+.journal.daily-leaf {
+  width: min(100%, 520px);
+  margin: 0 auto;
+  min-width: 0;
+}
+.daily-leaf .journal-paper {
+  display: block;
+  border: 1px solid #ded1b9;
+  border-radius: 4px 11px 7px 5px;
+  box-shadow:
+    0 2px 0 #e8ddc8,
+    0 3px 0 #cabc9c,
+    0 5px 0 #faf6ea,
+    0 6px 0 #c3b28b,
+    0 13px 24px #60432e10;
+  padding: 0;
+  background: var(--paper-grain), var(--note-paper);
+}
+.daily-leaf .journal-paper:after {
+  display: none;
+}
+.daily-leaf .journal-intro {
+  padding: 0 14px;
+  gap: 0;
+  justify-content: flex-start;
+  display: flex;
+  min-width: 0;
+}
+.leaf-toolbar,
+.leaf-index,
+.leaf-footer,
+.leaf-footer button,
+.leaf-more,
+.leaf-shortcuts,
+.leaf-shortcuts button {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.leaf-toolbar {
+  justify-content: space-between;
+  min-height: 48px;
+  gap: 0;
+}
+.leaf-index {
+  font: 400 16px/1.3 var(--hand);
+  -webkit-text-stroke: 0.21px;
+  color: #644f3c;
+  min-height: 44px;
+  flex-shrink: 0;
+}
+.leaf-index svg {
+  width: 18px;
+}
+.leaf-toolbar .journal-move {
+  gap: 0;
+}
+.leaf-toolbar .journal-move button {
+  min-width: 35px;
+  height: 44px;
+  padding: 0;
+  position: relative;
+}
+.leaf-toolbar .journal-move .journal-day {
+  font-size: 15px;
+  min-width: 62px;
+  white-space: nowrap;
+}
+.leaf-toolbar .journal-move button:last-child {
+  margin-right: -8px;
+}
+.leaf-landscape {
+  position: relative;
+  z-index: 1;
+  isolation: isolate;
+}
+.leaf-landscape .journal-photo {
+  position: relative;
+  display: block;
+  background: #e9dbc1;
+  transform: rotate(-0.8deg);
+  width: 100%;
+  height: auto;
+  aspect-ratio: 1.8;
+  padding: 0;
+  box-shadow: 0 2px 3px #69422332;
+  border: 3px solid white;
+  border-radius: 2px;
+}
+.leaf-landscape .journal-photo > img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  aspect-ratio: auto;
+  display: block;
+}
+.leaf-landscape .journal-photo:after {
+  width: 27%;
+  height: 17px;
+  top: -8px;
+  left: 15%;
+  transform: rotate(-4deg);
+}
+.leaf-landscape .cast-face {
+  position: absolute;
+  z-index: 2;
+  bottom: -17px;
+  right: -6px;
+  filter: drop-shadow(0 2px 0 white) drop-shadow(1px 2px 1px #4f2a2735);
+}
+.leaf-landscape .journal-place {
+  position: absolute;
+  bottom: 9px;
+  left: 9px;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 14px;
+  font-weight: 550;
+  line-height: 1.4;
+  color: #443325;
+  background: var(--paper-grain), #fffbef;
+  min-height: 33px;
+  padding: 4px 9px;
+  border-radius: 2px;
+  box-shadow: 0 1px 4px #4923122b;
+  transform: rotate(-1deg);
+}
+.leaf-landscape .journal-place:before {
+  content: '';
+  position: absolute;
+  inset: -6px 0;
+}
+.leaf-landscape .photo-mark {
+  position: absolute;
+  left: auto;
+  right: 8px;
+  top: 6px;
+  bottom: auto;
+  z-index: 2;
+}
+.daily-leaf .journal-story {
+  padding: 0 3px;
+  min-height: 0;
+  display: block;
+  margin: 8px 0 0;
+}
+.daily-leaf .journal-chapter {
+  font: 500 14px/1.45 var(--ui);
+  color: #92402e;
+  display: flex;
+  gap: 4px;
+  min-height: 40px;
+  padding: 3px 0;
+  margin: 0;
+  max-width: 100%;
+  -webkit-text-stroke: 0;
+}
+.daily-leaf .journal-chapter span {
+  overflow-wrap: anywhere;
+}
+.daily-leaf .journal-chapter svg {
+  height: 16px;
+  width: 16px;
+  flex-shrink: 0;
+}
+.daily-leaf .journal-chapter svg:last-child {
+  margin-left: 1px;
+}
+.daily-leaf h1 {
+  font: 400 clamp(23px, 6.8vw, 31px)/1.35 var(--hand);
+  letter-spacing: 0.015em;
+  color: #403026;
+  margin: 0 0 4px;
+  -webkit-text-stroke: 0.5px;
+  text-wrap: pretty;
+}
+.daily-leaf .journal-lead {
+  margin: 0;
+  line-height: 1.68;
+  font-size: 16px;
+  color: #544031;
+  overflow-wrap: anywhere;
+}
+.daily-leaf .journal-action {
+  margin: 14px 0;
+  display: flex;
+}
+.daily-leaf .journal-action .journal-start {
+  display: flex;
+  justify-content: center;
+  width: 100%;
+  min-height: 49px;
+  gap: 14px;
+  padding: 10px;
+  line-height: 1.42;
+  background: var(--paper-grain), #a43c28;
+  color: #fffdf5;
+  font: 400 20px/1.3 var(--hand);
+  border-radius: 5px 3px 6px 4px;
+  box-shadow: 0 2px 0 #7f301e;
+}
+.daily-leaf .journal-action .journal-start:before {
+  display: none;
+}
+.daily-leaf .journal-start svg {
+  width: 19px;
+  height: 19px;
+}
+.daily-leaf .today-link {
+  min-height: 65px;
+}
+.daily-leaf .journal-resume {
+  margin: 0;
+}
+.leaf-footer,
+.leaf-shortcuts {
+  justify-content: space-between;
+  gap: 2px;
+}
+.leaf-footer button,
+.leaf-shortcuts button {
+  min-height: 48px;
+  padding: 2px 3px;
+  justify-content: center;
+  font-size: 14px;
+  color: var(--teal);
+  white-space: nowrap;
+}
+.leaf-footer svg,
+.leaf-shortcuts svg {
+  height: 16px;
+  width: 16px;
+}
+.daily-leaf .travel-progress {
+  padding: 0 4px;
+  margin: 16px 0 0;
+  width: 100%;
+  gap: 10px;
+  justify-content: center;
+  color: #645341;
+  font-size: 13px;
+}
+.daily-leaf .travel-progress progress {
+  max-width: 220px;
+  flex: 1;
+  height: 6px;
+}
+.leaf-more {
+  min-height: 48px;
+  width: 100%;
+  justify-content: center;
+  gap: 6px;
+  color: #604531;
+  font-size: 15px;
+}
+.leaf-more svg {
+  width: 18px;
+  transition: transform 0.16s;
+}
+.leaf-more[aria-expanded='true'] svg {
+  transform: rotate(180deg);
+}
+.leaf-content {
+  background: var(--paper-grain), #fffaf0;
+  padding: 7px 12px 15px;
+  border-block: 1px dashed #c4b08e;
+}
+.leaf-content .journal-entries {
+  padding: 6px 0 12px;
+  gap: 14px;
+}
+.leaf-content .leaf-side {
+  padding: 4px 0;
+  gap: 6px;
+}
+.leaf-content .journal-coast {
+  width: 100%;
+  margin: 0;
+  max-height: 100px;
+}
+.daily-leaf .journal-stamps,
+.daily-leaf .journal-progress {
+  width: 100%;
+}
+.leaf-content .journal-progress {
+  justify-content: center;
+  flex-wrap: wrap;
+}
+.leaf-content .journal-progress button {
+  margin: 0;
+}
+.leaf-content .ink-receipt {
+  font: 400 16px/1.6 var(--hand);
+  color: var(--note-stamp);
+  text-align: center;
+}
+@media (max-height: 730px), (max-width: 359px) {
+  .daily-leaf .journal-intro {
+    padding: 0 10px;
+  }
+  .leaf-landscape .journal-photo {
+    aspect-ratio: 2.16;
+  }
+  .leaf-landscape .cast-face {
+    width: 83px !important;
+    height: 83px !important;
+    bottom: -10px;
+    right: -4px;
+  }
+  .daily-leaf .journal-story {
+    margin-top: 5px;
+    padding: 0;
+  }
+  .daily-leaf .journal-chapter {
+    font-size: 13px;
+    min-height: 34px;
+  }
+  .daily-leaf .journal-lead {
+    font-size: 15px;
+    line-height: 1.54;
+  }
+  .daily-leaf .journal-action {
+    margin: 9px 0 12px;
+  }
+  .daily-leaf .journal-action .journal-start {
+    min-height: 44px;
+    font-size: 18px;
+    padding: 7px;
+  }
+  .leaf-toolbar {
+    min-height: 44px;
+  }
+  .leaf-footer button {
+    padding: 0;
+    font-size: 13px;
+    gap: 3px;
+  }
+  .leaf-index {
+    font-size: 14px;
+    gap: 4px;
+  }
+  .leaf-toolbar .journal-move .journal-day {
+    min-width: 56px;
+    font-size: 14px;
+  }
+  .daily-leaf .today-link {
+    min-height: 57px;
+  }
+  .leaf-content .leaf-side {
+    padding: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .leaf-more svg {
+    transition: none;
+  }
+}
+.leaf-date {
+  margin-inline-end: auto;
+  padding-inline-start: 9px;
+  color: var(--note-muted);
+  font: 400 15px/1.35 var(--hand);
+}
+.daily-leaf .journal-lesson,
+.daily-leaf .leaf-footer button {
+  min-height: 44px;
+}
+@media (max-width: 360px) {
+  .leaf-date {
+    font-size: 13px;
+    padding-inline-start: 5px;
+  }
+  .daily-leaf .travel-progress {
+    font-size: 12px;
+    gap: 6px;
+  }
+}

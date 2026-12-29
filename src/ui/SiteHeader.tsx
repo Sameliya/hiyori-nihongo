@@ -1,9 +1,10 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import {
   Award,
   BookA,
   BookMarked,
   CircleUserRound,
+  Clock3,
   Flame,
   History,
   LayoutGrid,
@@ -11,27 +12,32 @@ import {
   Menu,
   Search,
   Settings2,
-  Trophy,
+  NotebookText,
   X,
 } from 'lucide-react'
 import { useApp } from '../lib/app'
-import { currentXp, streak, due } from '../lib/profile'
+import { dateKey, streak } from '../lib/profile'
+import { SoundToggle } from '../sound/Controls'
 import { SunLogo } from './Emblem'
-function Hiragana() {
-  return (
-    <b className="nav-kana" lang="ja" aria-hidden="true">
-      あ
-    </b>
-  )
-}
 const nav = [
+  ['journal', '手帐', NotebookText],
   ['map', '地图', MapIcon],
-  ['kana', '五十音', Hiragana],
   ['review', '复习', History],
-  ['exam', '模考', Trophy],
 ] as const
-export function SiteHeader({ page, reward }: { page: string; reward: string }) {
-  const { p, go, open } = useApp()
+export function SiteHeader({
+  page,
+  reward,
+  source,
+  xp,
+  focused,
+}: {
+  focused: boolean
+  page: string
+  reward: string
+  source: number
+  xp: number
+}) {
+  const { p, go, open, assessment } = useApp()
   const [expanded, setExpanded] = useState(false)
   useEffect(() => {
     setExpanded(false)
@@ -49,13 +55,35 @@ export function SiteHeader({ page, reward }: { page: string; reward: string }) {
       window.removeEventListener('pointerdown', away)
     }
   }, [page])
-  const count = due(p).length
-  const active = page === 'lesson' ? 'map' : page === 'result' ? 'exam' : page
-  const { chain } = streak(p)
+  const now = Date.now()
+  const today = dateKey(now)
+  const hasDue = Object.values(p.cards).some((c) => Date.parse(c.memory.due) <= now)
+  const active = ['postmap', 'lesson', 'letters', 'adventure', 'keepsakes', 'photos', 'finale'].includes(
+    page,
+  )
+    ? 'map'
+    : ['recall', 'office', 'duty', 'press', 'advanced', 'typecase', 'today', 'transfer'].includes(page)
+      ? 'review'
+      : ['result', 'trial', 'readiness', 'revisit'].includes(page)
+        ? 'exam'
+        : page
+  const { chain } = useMemo(() => streak(p, now), [p.log, p.keepAlive, today])
+  if (focused)
+    return (
+      <header className="site-header focused-header" data-page={page}>
+        <div className="topbar">
+          <div className="brand">
+            <SunLogo />
+            <strong>日和日语</strong>
+          </div>
+          <span>作答中 · 交卷后可查词</span>
+        </div>
+      </header>
+    )
   return (
-    <header className="site-header">
+    <header className="site-header" data-page={page}>
       <div className="topbar">
-        <button className="brand" onClick={() => go('map')} aria-label="日和日语首页">
+        <button className="brand" onClick={() => go('journal')} title="回到手帐首页">
           <SunLogo />
           {reward ? (
             <span className="reward" role="status">
@@ -64,24 +92,34 @@ export function SiteHeader({ page, reward }: { page: string; reward: string }) {
               ))}
             </span>
           ) : (
-            <strong>日和日语</strong>
+            <strong>
+              日和日语<small className="series-title">沿途来信</small>
+            </strong>
           )}
+          <span className="visually-hidden">首页</span>
         </button>
         <nav className="main-nav" aria-label="学习分区">
           {nav.map(([path, label, Icon]) => (
             <button
               key={path}
               aria-current={active === path ? 'page' : undefined}
-              onClick={() => go(path)}
+              onClick={() => {
+                const selected = page === 'map' ? Number(location.hash.split('/')[1]) : source
+                go(
+                  path === 'map'
+                    ? 'postmap/' + (selected >= 1 && selected <= 100 ? selected : source)
+                    : path,
+                )
+              }}
             >
               <Icon />
               <span>{label}</span>
-              {path === 'review' && count > 0 && <i />}
+              {path === 'review' && hasDue && <i />}
             </button>
           ))}
           <button
             className="tool-nav"
-            aria-current={['practice', 'sound-laws', 'contrast'].includes(page) ? 'page' : undefined}
+            aria-current={!nav.some(([target]) => target === active) ? 'page' : undefined}
             onClick={() => open('工具')}
           >
             <LayoutGrid />
@@ -89,15 +127,27 @@ export function SiteHeader({ page, reward }: { page: string; reward: string }) {
           </button>
         </nav>
         <div className="header-actions">
-          <button
-            className="icon search"
-            aria-label="查词"
-            title="查词 ( / )"
-            onClick={() => open('词典')}
-          >
-            <Search />
-            <kbd aria-hidden="true">/</kbd>
-          </button>
+          <SoundToggle />
+          {assessment ? (
+            <button
+              className="icon search"
+              aria-label={'回到' + assessment.name + '，交卷后可查词'}
+              title={assessment.name + ' · 交卷后可查词'}
+              onClick={() => go(assessment.route)}
+            >
+              <Clock3 />
+            </button>
+          ) : (
+            <button
+              className="icon search"
+              aria-label="查词"
+              title="查词 ( / )"
+              onClick={() => open('词典')}
+            >
+              <Search />
+              <kbd aria-hidden="true">/</kbd>
+            </button>
+          )}
           <button
             title="成长报告"
             className="counter streak"
@@ -116,9 +166,9 @@ export function SiteHeader({ page, reward }: { page: string; reward: string }) {
           </button>
           <button className="counter xp" onClick={() => open('成就')} title="经验与成就">
             <Award />
-            {currentXp(p) > 0 ? (
+            {xp > 0 ? (
               <>
-                {currentXp(p)} <small>经验</small>
+                {xp} <small>经验</small>
               </>
             ) : (
               <small>御朱印</small>

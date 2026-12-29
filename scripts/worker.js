@@ -110,7 +110,7 @@ self.addEventListener('fetch', (event) => {
     )
     return
   }
-  const match = /^(art|voice|data)\/[\w-]+-[0-9a-f]{16}\.(?:pack|mp3|webp|json)$/.exec(file)
+  const match = /^(art|voice|data)\/[\w-]+-[0-9a-f]{16}\.(?:pack|mp3|webp|json|woff2)$/.exec(file)
   if (!match || req.url.includes('?')) return
   event.respondWith(
     readOnce(req, runtime(match[1] === 'voice' ? 'audio' : match[1])).catch(

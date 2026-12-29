@@ -1,3 +1,4 @@
+import { appIcons } from './app-icons.mjs'
 import { renameSync, readFileSync, writeFileSync, readdirSync, copyFileSync } from 'node:fs'
 import path from 'node:path'
 import { digest } from './parts.mjs'
@@ -29,10 +30,12 @@ export function makeShell(stage, catalog) {
     'index.html',
     'hiyori.svg',
     'manifest.webmanifest',
+    ...appIcons,
     ...readdirSync(path.join(stage, 'assets')).map((n) => 'assets/' + n),
   ].sort()
   for (const name of files) {
     if (
+      !appIcons.includes(name) &&
       !/^(?:index\.html|hiyori\.svg|manifest\.webmanifest|assets\/[\w.-]+\.(?:js|css|woff2))$/.test(name)
     )
       continue

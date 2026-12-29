@@ -1,0 +1,154 @@
+{
+  "frames": 20,
+  "fps": 15,
+  "columns": 5,
+  "rows": 4,
+  "tileSize": 320,
+  "contactFrames": [
+    8,
+    9,
+    10
+  ],
+  "minPaddingPx": 12,
+  "vertices": 32668,
+  "bytes": 281726,
+  "files": [
+    {
+      "file": "models/stamp/haru.blend",
+      "bytes": 1002078,
+      "sha256": "466017ed3cd250e0adffb5df239a8cc3292f84b98b2c4d960a6834d2d44d1ae9"
+    },
+    {
+      "file": "public/mementos/stamp-haru.webp",
+      "bytes": 265598,
+      "sha256": "5b1ee300ec85f54d6c4221ae98dc1b95e35186eb01dd4a2e14ffb41474b4e1c6"
+    },
+    {
+      "file": "public/mementos/stamp-rest.webp",
+      "bytes": 16128,
+      "sha256": "65d25589f9d30f36cce31bcc265f2dd598b35c5637df3350fd41e9c985d8436d"
+    }
+  ],
+  "poses": [
+    {
+      "frame": 1,
+      "dieBottom": 0.078,
+      "rubberHeight": 0.072,
+      "geometrySHA256": "b4cacb0c8580578fd20c3b08d776de5eb17dc8993d7ac13b77b7d3476145da29"
+    },
+    {
+      "frame": 2,
+      "dieBottom": 0.074,
+      "rubberHeight": 0.072,
+      "geometrySHA256": "9cda6c37d18aaf2f43fa4e0a6d00988238241b5217045ad5b728918a24672fe0"
+    },
+    {
+      "frame": 3,
+      "dieBottom": 0.095,
+      "rubberHeight": 0.072,
+      "geometrySHA256": "f37040a7b6cb7209fe6f8b306fffecd20a1ff3e8f5325b16d96d4e89de5df919"
+    },
+    {
+      "frame": 4,
+      "dieBottom": 0.193,
+      "rubberHeight": 0.072,
+      "geometrySHA256": "903610adec49eb90db486c40de38203f44050995b4ea89f93e6d6e1971abf694"
+    },
+    {
+      "frame": 5,
+      "dieBottom": 0.331,
+      "rubberHeight": 0.072,
+      "geometrySHA256": "0ed4ca5b2cda22ab243f69edefe3dfac059e6161191e1f9b9843a9a1414bea93"
+    },
+    {
+      "frame": 6,
+      "dieBottom": 0.383,
+      "rubberHeight": 0.072,
+      "geometrySHA256": "4dfc0b0310b08ec4aa4820b3e93052dc9fcd647d6110309418e97d58ab8939de"
+    },
+    {
+      "frame": 7,
+      "dieBottom": 0.251,
+      "rubberHeight": 0.072,
+      "geometrySHA256": "a18ed1896573dfab00f637b67b159e31319f57ed50d8145272a6c0f295d00bc3"
+    },
+    {
+      "frame": 8,
+      "dieBottom": 0.0,
+      "rubberHeight": 0.04,
+      "geometrySHA256": "3e80c4f7ffd09d50330917bbfa3ac383553e5aa8c31d108c97bf21ee84880ed8"
+    },
+    {
+      "frame": 9,
+      "dieBottom": 0.0,
+      "rubberHeight": 0.045,
+      "geometrySHA256": "73963d9a41c44e9829568c112203168c5e31ced97e27965fa5971dabeec5a582"
+    },
+    {
+      "frame": 10,
+      "dieBottom": 0.0,
+      "rubberHeight": 0.06,
+      "geometrySHA256": "9328b9a6136d5857ca37966344fc096c6585aa056de5e94224b99774c54b6368"
+    },
+    {
+      "frame": 11,
+      "dieBottom": 0.102,
+      "rubberHeight": 0.072,
+      "geometrySHA256": "6e38f37a01d6b9c28358cda79c9e214f1c56cc85dd3056826020afafdfb1d8c7"
+    },
+    {
+      "frame": 12,
+      "dieBottom": 0.269,
+      "rubberHeight": 0.072,
+      "geometrySHA256": "1f9348bbcc66bc6a7359fa615254b4e227517651195a9711a73018f055ac81fe"
+    },
+    {
+      "frame": 13,
+      "dieBottom": 0.395,
+      "rubberHeight": 0.072,
+      "geometrySHA256": "4ed1e3234e8659d85d42a59180a8a9cbb9b5d6922282a12aa8af2595f6a1c731"
+    },
+    {
+      "frame": 14,
+      "dieBottom": 0.401,
+      "rubberHeight": 0.072,
+      "geometrySHA256": "ab17f7aad0290bc16037fa32bc815e4668c84b27e8c80b2c8e3854af0e9735fe"
+    },
+    {
+      "frame": 15,
+      "dieBottom": 0.282,
+      "rubberHeight": 0.072,
+      "geometrySHA256": "945559dea1032077c3eae43569e98dea5d679bf1d2b2f70fe76c73d89151d42b"
+    },
+    {
+      "frame": 16,
+      "dieBottom": 0.115,
+      "rubberHeight": 0.072,
+      "geometrySHA256": "332c4c349a08344cf64781c8f2a5092321782a85a22f5b3a4902ce5422fc5897"
+    },
+    {
+      "frame": 17,
+      "dieBottom": -0.033,
+      "rubberHeight": 0.072,
+      "geometrySHA256": "7998964347ef447142d30c99ddeccc823ee9e934d2f6a6dee2ff7c0a0a8f46e2"
+    },
+    {
+      "frame": 18,
+      "dieBottom": -0.086,
+      "rubberHeight": 0.064,
+      "geometrySHA256": "28fd2fc3ace15575924206c1ce4d06f9558c58d2876395b766b74310a11d7614"
+    },
+    {
+      "frame": 19,
+      "dieBottom": -0.086,
+      "rubberHeight": 0.07,
+      "geometrySHA256": "0e716974c4b387876fa124eedd5dcc196457a38565eaed011708c6406f16d665"
+    },
+    {
+      "frame": 20,
+      "dieBottom": -0.086,
+      "rubberHeight": 0.072,
+      "geometrySHA256": "d6ec3c643a338d7ce54c48897bf440986a4baab043c1bf347e720e027143cfae"
+    }
+  ]
+}

@@ -1,4 +1,5 @@
 import fs from 'node:fs'
+import { weeks } from './weekly'
 import {
   routes,
   type Level,
@@ -6,6 +7,7 @@ import {
   type Question,
   type Bank,
   type ExerciseCriteria,
+  type ReadingClue,
 } from '../src/lib/course'
 const lines = (p: string) =>
   fs
@@ -49,7 +51,18 @@ function criteriaForLessons() {
   }
   return table
 }
-export function parseCourses(path: string, criteria = criteriaForLessons()) {
+function readingClues() {
+  const dir = 'content/close-reading/'
+  const values = fs
+    .readdirSync(dir)
+    .filter((f) => /^\d+-\d+\.json$/.test(f))
+    .sort()
+    .flatMap((f) => JSON.parse(fs.readFileSync(dir + f, 'utf8')) as ReadingClue[])
+  if (values.length !== 100 || values.some((v, i) => v.day !== i + 1))
+    throw Error('精读夹句缺课或课号重复')
+  return values
+}
+export function parseCourses(path: string, criteria = criteriaForLessons(), clues = readingClues()) {
   const rows = lines(path)
   const starts = rows.flatMap((l, i) => (l[0] === 'D' ? [i] : []))
   if (!starts.length || starts[0] !== 0) throw Error(path)
@@ -66,6 +79,21 @@ export function parseCourses(path: string, criteria = criteriaForLessons()) {
     const day = +d
     const [name, tag, connect, meaning, example, zh, contrast, match] = all('G', 8)[0]
     const [japanese, cn] = all('R', 2)[0]
+    const clue = clues[day - 1]
+    if (
+      !clue?.prompt.trim() ||
+      clue.choices.length !== 4 ||
+      ![0, 1, 2, 3].includes(clue.correct) ||
+      clue.why.length < 25
+    )
+      throw Error('精读格式有误 · 第 ' + day + ' 课')
+    let end = 0
+    for (const phrase of clue.choices) {
+      const start = japanese.indexOf(phrase)
+      if (!phrase.trim() || start < end || japanese.lastIndexOf(phrase) !== start)
+        throw Error('精读选段不唯一、重叠或不在原文 · 第 ' + day + ' 课 · ' + phrase)
+      end = start + phrase.length
+    }
     const listen = all('L', 2).map(([jp, zh]) => ({ jp, zh }))
     const banks: Bank[] = ['阅读', '语法', '听力']
     const checks = criteria.get(day)
@@ -88,6 +116,7 @@ export function parseCourses(path: string, criteria = criteriaForLessons()) {
       kanji: all('K', 2)[0],
       grammar: { name, tag, connect, meaning, example, zh, contrast, keys: match.split('/') },
       japanese,
+      clue,
       zh: cn,
       parts: all('S', 3).map(([tag, text, note]) => ({ tag, text, note })),
       listen,
@@ -109,7 +138,10 @@ export function parseCourses(path: string, criteria = criteriaForLessons()) {
     }
   })
 }
-export function parseExam(level: Level, folder = 'content/tests'): Question[] {
+export function parseExam(
+  level: Level | 'language' | 'reading' | 'listening',
+  folder = 'content/tests',
+): Question[] {
   const file = folder + '/' + level + '.txt'
   const paper: Question[] = []
   let bank: Bank | undefined,
@@ -152,11 +184,12 @@ export function parseExam(level: Level, folder = 'content/tests'): Question[] {
 }
 export function readSources() {
   const criteria = criteriaForLessons()
+  const clues = readingClues()
   const courses = fs
     .readdirSync('content/courses')
     .filter((p) => /^\d.*\.txt$/.test(p))
     .sort()
-    .flatMap((p) => parseCourses('content/courses/' + p, criteria))
+    .flatMap((p) => parseCourses('content/courses/' + p, criteria, clues))
     .sort((a, b) => a.day - b.day)
   const papers = Object.fromEntries(
     routes
@@ -164,5 +197,5 @@ export function readSources() {
       .filter((l) => fs.existsSync('content/tests/' + l + '.txt'))
       .map((l) => [l, parseExam(l)]),
   ) as Record<Level, Question[]>
-  return { courses, papers }
+  return { courses, papers, weekly: weeks(courses) }
 }

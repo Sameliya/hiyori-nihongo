@@ -2,7 +2,8 @@ HiyoriSC and HiyoriJP are offline subsets of Noto Sans SC / JP.
 © 2014-2021 Adobe (http://www.adobe.com/), with Reserved Font Name 'Source'.
 HiyoriTitle is an offline subset of Noto Serif SC.
 © 2017-2023 Adobe (http://www.adobe.com/).
-Subsetting and local font names for Hiyori. All three remain under the SIL OFL 1.1.
+Hiyori Type is a subset of Noto Serif JP Medium. (c) 2017-2024 Adobe (http://www.adobe.com/).
+Subsetting and local font names for Hiyori. All four remain under the SIL OFL 1.1.
 This Font Software is licensed under the SIL Open Font License,
 Version 1.1.
 

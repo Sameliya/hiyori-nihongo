@@ -24,7 +24,7 @@ import listeningEdition from '../src/data/n1-timeline.json'
 import { toKatakana } from 'wanakana'
 import { isDeepStrictEqual } from 'node:util'
 
-const { courses, papers } = readSources()
+const { courses, papers, weekly } = readSources()
 const messages: string[] = []
 const test = (value: unknown, s: string) => {
   if (!value) messages.push(s)
@@ -417,8 +417,15 @@ for (const r of routes) {
 let bosses = 0
 if (courses.length === 100)
   for (const n of bossDays) {
-    const qs = bossPaper(n, data)
     const id = 'boss' + n
+    const qs = weekly[id].questions
+    const original = bossPaper(n, data)
+    test(
+      qs.every((q, i) =>
+        i % 2 ? q.id === original[i].id : q.id !== original[i].id && q.prompt !== original[i].prompt,
+      ),
+      id + ' 复用日课题干',
+    )
     test(
       qs.length === 14 &&
         new Set(qs.map((q) => q.day)).size === 7 &&

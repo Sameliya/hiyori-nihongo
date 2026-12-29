@@ -1,0 +1,219 @@
+{
+  "bytes": 438462,
+  "models": [
+    {
+      "source": "counter.blend",
+      "blendSHA256": "037040ba80c0b2c6f3de62468132f0bc1561b12b02178cceac8bf22c80960053",
+      "vertices": 33758,
+      "openings": [
+        {
+          "name": "Peak",
+          "x": 0.166667,
+          "y": 0.68,
+          "pixels": [
+            160.0,
+            326.4
+          ]
+        },
+        {
+          "name": "Tide",
+          "x": 0.5,
+          "y": 0.68,
+          "pixels": [
+            480.0,
+            326.4
+          ]
+        },
+        {
+          "name": "Bloom",
+          "x": 0.833333,
+          "y": 0.68,
+          "pixels": [
+            800.0,
+            326.4
+          ]
+        }
+      ],
+      "geometrySHA256": "d95873e97f2bc2257662698e7a5616a418e211bfbdb2ab0c84434cba4aa2dcf8"
+    },
+    {
+      "source": "parcel.blend",
+      "blendSHA256": "5100bc3994a0c487d37506a7047db773124807a5e7ed480728796c53598a9d02",
+      "vertices": 3438,
+      "geometrySHA256": "412a28863ba0f12ce73297b695cef24797a06b07a541a98904e052f10cd03e53"
+    },
+    {
+      "source": "carriage.blend",
+      "blendSHA256": "aabab10694ebedb68c442237938432fb5b432a5c97a6471a4e76b21f40ac24a8",
+      "vertices": 44032,
+      "poses": [
+        {
+          "frame": 1,
+          "hatchX": -3.943,
+          "travel": 0.0,
+          "axleRadians": 0.0,
+          "poseSHA256": "471356bbba5818ed87a67bdb62df61d2e081ce587f2e33de174adfe975df5e1d"
+        },
+        {
+          "frame": 2,
+          "hatchX": -3.7982,
+          "travel": 0.0,
+          "axleRadians": 0.0,
+          "poseSHA256": "a13c1be21db0fc60d378b56e1f6605724b4064f087458ce8d9093598bb0b935b"
+        },
+        {
+          "frame": 3,
+          "hatchX": -3.4163,
+          "travel": 0.0,
+          "axleRadians": 0.0,
+          "poseSHA256": "8a39d18fa01552f868cd3b29db6a8e868187a04ddf6df605bde55795dc66723a"
+        },
+        {
+          "frame": 4,
+          "hatchX": -2.8764,
+          "travel": 0.0,
+          "axleRadians": 0.0,
+          "poseSHA256": "7e940a467d4672a4dd2c18436bdab13f4d03a5b4b45b7f0e22ae99b678da337f"
+        },
+        {
+          "frame": 5,
+          "hatchX": -2.2575,
+          "travel": 0.0,
+          "axleRadians": 0.0,
+          "poseSHA256": "2546f5acd7a31cbbf4baeec7c9af45bd6aea7272c6dcace786ad9c7dbadb913a"
+        },
+        {
+          "frame": 6,
+          "hatchX": -1.6386,
+          "travel": 0.0,
+          "axleRadians": 0.0,
+          "poseSHA256": "15eea24f42fa3961f37435cc6c65aa232d0f99c65de54eec9b160b6cade89890"
+        },
+        {
+          "frame": 7,
+          "hatchX": -1.0987,
+          "travel": 0.0,
+          "axleRadians": 0.0,
+          "poseSHA256": "bce8ff6e7cd07374df9dd0023a11b980851d071fb3174fd0a935b8b6bde93640"
+        },
+        {
+          "frame": 8,
+          "hatchX": -0.7168,
+          "travel": 0.0,
+          "axleRadians": 0.0,
+          "poseSHA256": "3f17efec7e65a4488f6ca2c03981342ac9c177bcd7fdfe2ccb7e92a79fde1a59"
+        },
+        {
+          "frame": 9,
+          "hatchX": -0.572,
+          "travel": 0.0,
+          "axleRadians": 0.0,
+          "poseSHA256": "dfc5955fa49ebe7ffd7a735439aa6f8dd86419822a0faddb0687ba28c3e223c5"
+        },
+        {
+          "frame": 10,
+          "hatchX": -0.572,
+          "travel": 0.0,
+          "axleRadians": 0.0,
+          "poseSHA256": "cfe57b4696d6d68a4cbdc1082eec22c25c5735630c86b8f480e84203e1517b7c"
+        },
+        {
+          "frame": 11,
+          "hatchX": -0.572,
+          "travel": 0.0394,
+          "axleRadians": 0.08884,
+          "poseSHA256": "19475851f29fe209739ea5a42031d30ce63462180ab3b8d321d3d4665c1f32b6"
+        },
+        {
+          "frame": 12,
+          "hatchX": -0.572,
+          "travel": 0.1578,
+          "axleRadians": 0.35536,
+          "poseSHA256": "95413a0399db36389ba4a03ce40ed19c9145e069d5a95945b74511ec32d5b1d8"
+        },
+        {
+          "frame": 13,
+          "hatchX": -0.572,
+          "travel": 0.355,
+          "axleRadians": 0.79955,
+          "poseSHA256": "eb88326e2a6b34b84368f12d5d08135c229d0ee279ba360b8136aed151f07ef9"
+        },
+        {
+          "frame": 14,
+          "hatchX": -0.572,
+          "travel": 0.6311,
+          "axleRadians": 1.42142,
+          "poseSHA256": "b2d0dd64fdb1a01d726b5999d9b059f40ca20e855e93456b46ae32e889a695f5"
+        },
+        {
+          "frame": 15,
+          "hatchX": -0.572,
+          "travel": 0.9861,
+          "axleRadians": 2.22097,
+          "poseSHA256": "d1d65bb54735e0c9225795cf88dbb583a64298c71cc24a31d9f5d9c3a082c0cf"
+        },
+        {
+          "frame": 16,
+          "hatchX": -0.572,
+          "travel": 1.42,
+          "axleRadians": 3.1982,
+          "poseSHA256": "5dba0f71136df9ce50cb6669d9730fcf1c8c5197ee4a04ebc8dae2165523f01e"
+        }
+      ],
+      "geometrySHA256": "8c53b3050226bcf4da745e2fb9b4b54b6cf443ba431490b26ff1ada718a3acc0"
+    }
+  ],
+  "files": {
+    "counter": {
+      "file": "office-counter.webp",
+      "resolution": [
+        960,
+        480
+      ],
+      "bytes": 53920,
+      "sha256": "540e8d2bc2d619b0416632ee2aa26815b1bc4282f6b76c8e84cabaa40c67cfb3"
+    },
+    "parcel": {
+      "file": "office-parcel.webp",
+      "resolution": [
+        384,
+        384
+      ],
+      "bytes": 17828,
+      "sha256": "07b5b5a370fafe143a75746f60554777d25d2409f0286db8741bc0c0b0a1a2a8",
+      "minPaddingPx": 27
+    },
+    "carriage": {
+      "file": "office-carriage.webp",
+      "resolution": [
+        960,
+        480
+      ],
+      "bytes": 76462,
+      "sha256": "f11f12d6ff2058523ff29364a664e70597df78e76b16f89dcc18bb056f4389fc"
+    },
+    "departure": {
+      "file": "office-departure.webp",
+      "resolution": [
+        1920,
+        960
+      ],
+      "bytes": 290252,
+      "sha256": "29cf685bc2723364e078adba86593e266d06b4398ec2df8a5bb30d2a29a21cbc"
+    }
+  },
+  "animation": {
+    "columns": 4,
+    "rows": 4,
+    "frames": 16,
+    "fps": 15,
+    "tile": [
+      480,
+      240
+    ],
+    "latched": 9,
+    "firstMotion": 11,
+    "meanStillError": 0.01695,
+    "meanSkyTemporalDeviation": 0.00393
+  }
+}

@@ -1,1 +1,23 @@
-{"name":"日和日语 · 百日巡礼","short_name":"日和日语","description":"从五十音开始的日语语法与精读练习","display":"standalone","start_url":"./","scope":"./","theme_color":"#f6f7f4","background_color":"#f6f7f4","icons":[{"src":"./hiyori.svg","sizes":"any","type":"image/svg+xml"}]}
+{
+  "id": "./",
+  "name": "日和日语 · 沿途来信",
+  "short_name": "日和日语",
+  "lang": "zh-CN",
+  "description": "跟林和小晴走过一百站，听懂日语，回一封信。",
+  "display": "standalone",
+  "start_url": "./",
+  "scope": "./",
+  "theme_color": "#fffaf1",
+  "background_color": "#f4eee1",
+  "categories": ["education", "games"],
+  "icons": [
+    { "src": "./icons/hiyori-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "./icons/hiyori-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "./icons/hiyori-maskable.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "shortcuts": [
+    { "name": "沿途委托", "url": "./#adventure" },
+    { "name": "车站小邮局", "url": "./#office" },
+    { "name": "今日复习", "url": "./#review" }
+  ]
+}

@@ -1,3 +1,4 @@
+import { quiet, quietMedia } from '../scripts/quiet-media.mjs'
 import { test as base, expect, type Page } from '@playwright/test'
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
@@ -19,6 +20,7 @@ export async function record(page: Page, name: string, details: unknown = {}, fu
 export const test = base.extend<{ watch: void }>({
   watch: [
     async ({ page }, use, info) => {
+      await quietMedia(page.context())
       const errors: string[] = [],
         http: string[] = [],
         consoleIssues: string[] = []
@@ -71,6 +73,7 @@ export const test = base.extend<{ watch: void }>({
         JSON.stringify(
           {
             name: info.title,
+            media: quiet ? 'simulated' : 'native',
             browser: page.context().browser()?.version(),
             errors,
             unhandled,

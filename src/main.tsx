@@ -1,26 +1,49 @@
 import { createRoot } from 'react-dom/client'
-import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import './base.css'
 import './shell.css'
-import { AppContext, type App, type Popup, type Save } from './lib/app'
+import { AppContext, isStudyAid, type App, type Popup, type Save } from './lib/app'
 import { wordId, dayLabel } from './lib/course'
-import { initCatalog } from './lib/resources'
+import { catalog, initCatalog } from './lib/resources'
+import { assessments } from './study/resume'
 import { Loading } from './ui/Loading'
 import { createProfileStore, notify } from './lib/storage'
 import { currentXp, dateKey, enqueue, fix, logEvent, mistake, uniqueAdd, wordCue } from './lib/profile'
 import { stop } from './lib/voice'
 import { kanaByGlyph } from './data/kana'
 import { SoundLaws, Contrast } from './pages/Workshops'
+import { PostOffice } from './postoffice/PostOffice'
+import { Postmap } from './story/Postmap'
+import { Readiness } from './study/Readiness'
+import { Revisit } from './study/Revisit'
+import { Duty } from './duty/Duty'
+import { Trial } from './trial/Trial'
+import { readTrial, trialKey } from './trial/engine'
+import { ReturnVisit } from './adventure/ReturnVisit'
+import { Press } from './press/Press'
+import { Typecase } from './typecase/Typecase'
+import { Departure } from './departure/Departure'
+import { Photos } from './story/Photos'
+import { Keepsakes } from './story/Keepsakes'
+import { Letters } from './story/Letters'
+import { Advanced } from './advanced/Advanced'
+import { Journal } from './pages/Journal'
 import { MapPage } from './pages/Map'
 import { KanaPage, type KanaResult } from './pages/Kana'
 import { LessonPage, Practice } from './pages/Lesson'
 import { ExamPage } from './pages/Exam'
 import { ReviewPage } from './pages/Review'
 import { ToolPanel } from './pages/Tools'
+import { journalDay } from './adventure/route'
+import { Adventure } from './adventure/Adventure'
+import { SoundScene } from './sound/Controls'
+import { usePilot, TransferPage } from './pilot'
+import { TodayPage } from './today'
+import { FinalePage } from './finale'
 import { SiteHeader } from './ui/SiteHeader'
 
 const store = createProfileStore()
-const cleanHash = () => location.hash.slice(1).replace(/^\//, '') || 'map'
+const cleanHash = () => location.hash.slice(1).replace(/^\//, '') || 'journal'
 function useOffline() {
   const [ready, setReady] = useState(false)
   useEffect(() => {
@@ -46,10 +69,10 @@ function Routes() {
   const p = useSyncExternalStore(store.subscribe, store.snapshot)
   const [, rollDay] = useState(dateKey())
   const [earned, setEarned] = useState('')
-  const last = useRef({ xp: currentXp(p), events: p.log.length })
+  const xp = useMemo(() => currentXp(p), [p.awards])
+  const last = useRef({ xp, events: p.log.length })
   const rewards = useRef<number | undefined>(undefined)
   useEffect(() => {
-    const xp = currentXp(p)
     const change = xp - last.current.xp
     const events = p.log.slice(last.current.events)
     last.current = { xp, events: p.log.length }
@@ -64,7 +87,7 @@ function Routes() {
     setEarned(reason + ' · 经验 +' + change)
     clearTimeout(rewards.current)
     rewards.current = window.setTimeout(() => setEarned(''), 2600)
-  }, [p.awards, p.log])
+  }, [xp, p.log])
   useEffect(() => {
     let timer: number
     const refresh = () => {
@@ -86,10 +109,41 @@ function Routes() {
   }, [])
   const [route, routeTo] = useState(cleanHash)
   const [panels, setPanels] = useState<Popup[]>([])
-  const popup = panels.at(-1)
   const ready = useOffline()
   const [page, arg, suffix, task] = route.split('/')
-  const day = Number.isInteger(+arg) && +arg > 0 && +arg <= 100 ? +arg : p.day
+  usePilot(store.committed(), route)
+  const shortPhase =
+    page === 'trial' && arg ? readTrial(p.drafts[trialKey(arg)])?.current.phase : undefined
+  const sitting = (page === 'exam' || page === 'result') && arg ? p.attempts[arg] : undefined
+  const focused = !!sitting?.timed || shortPhase === 'writing' || shortPhase === 'listening'
+  const pending = useMemo(() => assessments(p, catalog.trials), [p.drafts, p.attempts])
+  const assessment = pending.find((a) => a.restricted && (a.deadline == null || a.deadline > Date.now()))
+  const [, refreshExam] = useState(0)
+  const until = assessment?.deadline
+  useEffect(() => {
+    if (until == null || focused) return
+    const recheck = () => refreshExam((i) => i + 1)
+    const timer = window.setTimeout(recheck, Math.min(2147483647, Math.max(0, until - Date.now()) + 20))
+    document.addEventListener('visibilitychange', recheck)
+    return () => {
+      clearTimeout(timer)
+      document.removeEventListener('visibilitychange', recheck)
+    }
+  }, [until, focused])
+  const assessing = useRef({ focused, assessment })
+  assessing.current = { focused, assessment }
+  const top = panels.at(-1)
+  const popup =
+    top && ((focused && top.panel !== '存档') || (assessment && isStudyAid(top.panel))) ? undefined : top
+  useEffect(() => {
+    if (focused || assessment) {
+      setPanels((old) =>
+        old.some((v) => isStudyAid(v.panel)) ? old.filter((v) => !isStudyAid(v.panel)) : old,
+      )
+    }
+  }, [focused, assessment?.route])
+  const dayArg = Number.isInteger(+arg) && +arg > 0 && +arg <= 100 ? +arg : undefined
+  const day = dayArg ?? (page === 'journal' ? journalDay(p) : p.day)
   const message = useRef<number | undefined>(undefined)
   const [notice, setNotice] = useState('')
   const { commit } = store
@@ -101,6 +155,12 @@ function Routes() {
     window.scrollTo({ top: 0, behavior: 'instant' })
   }
   const open: App['open'] = (panel, query, source, day) => {
+    if (assessing.current.focused && panel !== '存档') return
+    const active = assessing.current.assessment
+    if (active && isStudyAid(panel)) {
+      notify(active.name + ' 还在作答，交卷后再用这项工具。')
+      return
+    }
     stop()
     setNotice('')
     // Only an explicit hand-off may seed a draft. Popping the settings dialog
@@ -137,6 +197,8 @@ function Routes() {
     }
     function keyDown(e: KeyboardEvent) {
       if (
+        assessing.current.focused ||
+        assessing.current.assessment ||
         e.target instanceof HTMLInputElement ||
         e.target instanceof HTMLTextAreaElement ||
         e.target instanceof HTMLSelectElement ||
@@ -161,6 +223,8 @@ function Routes() {
       const a = down
       down = null
       if (
+        assessing.current.focused ||
+        assessing.current.assessment ||
         !a ||
         a.url !== location.href ||
         (e.pointerType === 'mouse' && Math.hypot(e.clientX - a.x, e.clientY - a.y) < 4)
@@ -203,17 +267,37 @@ function Routes() {
   }, [])
   useEffect(() => {
     const sections: Record<string, string> = {
-      map: '百日巡礼',
+      journal: '沿途来信',
+      today: '今日回想',
+      transfer: '七天后的小纸条',
+      finale: '章末委托',
+      letters: '旅途信箱',
+      recall: '旅途回访',
+      keepsakes: '旅途收藏',
+      photos: '沿途相册',
+      press: '沿途小报',
+      typecase: '活字房',
+      departure: '找个起点',
+      advanced: 'N1 词汇练习',
+      readiness: 'N1 备考记录',
+      revisit: 'N1 考后练习',
+      duty: '替林值班',
+      trial: 'N1 独立短卷',
+      postmap: '旅途地图',
+      office: '车站小邮局',
+      map: '旅途地图',
+      adventure: '沿途委托',
       kana: '五十音道场',
       practice: '听说读写练习',
       'sound-laws': '汉字音读推演工坊',
       contrast: '日中同形异义防坑表',
       review: '智能复习',
-      exam: '模拟考',
+      exam: arg === 'weekly' ? '周测纪念章' : '模拟考',
       result: '成绩单',
       lesson: dayLabel(day),
     }
-    document.title = (sections[page] || '百日巡礼') + ' · 日和日语'
+    document.title =
+      page === 'journal' ? '日和日语 · 沿途来信' : (sections[page] || '沿途来信') + ' · 日和日语'
   }, [route, page, day])
   const save: Save = async (entry, cue) => {
     const { id, day, kind, front, back, audio } = entry
@@ -238,6 +322,7 @@ function Routes() {
   }
   const app: App = {
     p,
+    assessment,
     committed: store.committed(),
     commit,
     confirm: store.confirm,
@@ -300,7 +385,27 @@ function Routes() {
     })
   }
   let view
-  if (page === 'kana')
+  if (page === 'journal') view = <Journal day={day} returnTo={suffix} />
+  else if (page === 'today') view = <TodayPage />
+  else if (page === 'transfer') view = <TransferPage key={dayArg} source={dayArg} />
+  else if (page === 'finale' && (dayArg === 7 || dayArg === 11))
+    view = <FinalePage key={dayArg} day={dayArg} />
+  else if (page === 'recall') view = <ReturnVisit source={dayArg} photo={suffix === 'photo'} />
+  else if (page === 'typecase')
+    view = <Typecase source={dayArg} index={suffix ? Number(suffix) - 1 : undefined} />
+  else if (page === 'press') view = <Press source={dayArg} replies={suffix === 'reply'} />
+  else if (page === 'departure') view = <Departure />
+  else if (page === 'photos') view = <Photos source={dayArg} />
+  else if (page === 'keepsakes') view = <Keepsakes source={dayArg} />
+  else if (page === 'letters') view = <Letters day={arg ? day : undefined} />
+  else if (page === 'office') view = <PostOffice source={dayArg} />
+  else if (page === 'postmap') view = <Postmap key={dayArg} source={dayArg} />
+  else if (page === 'readiness') view = <Readiness />
+  else if (page === 'revisit') view = <Revisit id={arg} n={Number(suffix)} part={task} />
+  else if (page === 'duty') view = <Duty id={arg} />
+  else if (page === 'trial') view = <Trial id={arg} />
+  else if (page === 'advanced') view = <Advanced source={dayArg} />
+  else if (page === 'kana')
     view = (
       <KanaPage
         initial={p.kana}
@@ -317,6 +422,17 @@ function Routes() {
         begin={() => go('lesson/1/0')}
       />
     )
+  else if (page === 'adventure')
+    view = (
+      <Adventure
+        id={arg}
+        source={
+          arg === 'list' && Number.isInteger(+suffix) && +suffix >= 1 && +suffix <= 100
+            ? +suffix
+            : undefined
+        }
+      />
+    )
   else if (page === 'lesson') view = <LessonPage day={day} step={Number(suffix) || 0} task={task} />
   else if (page === 'sound-laws') view = <SoundLaws />
   else if (page === 'contrast') view = <Contrast />
@@ -327,13 +443,20 @@ function Routes() {
   else view = <MapPage day={arg ? day : undefined} />
   return (
     <AppContext.Provider value={app}>
-      <SiteHeader page={page} reward={!popup && !notice ? earned : ''} />
+      <SoundScene page={page} day={dayArg ?? journalDay(p)} />
+      <SiteHeader
+        focused={focused}
+        xp={xp}
+        page={page}
+        source={dayArg ?? journalDay(p)}
+        reward={!popup && !notice ? earned : ''}
+      />
       {!popup && notice && (
         <div className="status-strip" role="status">
           {notice}
         </div>
       )}
-      <div className="main-wrap">
+      <div className="main-wrap" data-page={page}>
         {store.locked() && (
           <div className="feedback warn">
             无法读取本机存档，当前暂停写入。
@@ -342,7 +465,16 @@ function Routes() {
             </button>
           </div>
         )}
-        <Loading key={page}>{view}</Loading>
+        <Loading
+          key={
+            ['adventure', 'journal', 'letters', 'recall', 'trial', 'office', 'duty'].includes(page)
+              ? route
+              : page
+          }
+          route={route}
+        >
+          {view}
+        </Loading>
         <footer className="footer row wrap">
           <i className={'status-dot ' + (ready ? 'ready' : '')} />
           <span>{ready ? '已浏览的课件保存在本机' : '进度保存在本机'}</span>

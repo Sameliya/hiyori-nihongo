@@ -11,8 +11,11 @@ import {
   RotateCcw,
   MessageCircleQuestion,
 } from 'lucide-react'
-import { type Grade } from 'ts-fsrs'
+import { State, type Grade } from 'ts-fsrs'
+import { examSource, sourceOf, remedialPath } from '../study/progress'
+import { recalls, recallPath } from '../adventure/memory'
 import { useApp, cx, dayPath } from '../lib/app'
+import { repairedClue } from '../lib/closeReading'
 import { dayLabel } from '../lib/course'
 import { useLesson, loadLesson, directory } from '../lib/resources'
 import { workshopName, workshopOrigin } from '../lib/workshops'
@@ -37,7 +40,9 @@ import {
 import { AudioButton } from '../ui/AudioButton'
 import { compareText } from '../lib/japanese'
 import { shuffle } from '../lib/exam'
-import { AudioSequence } from '../ui/Question'
+import { nextReviewSeed, reviewSeed } from '../lib/reviewOrder'
+import { AudioSequence } from '../ui/AudioSequence'
+import { listeningPaper, ReviewListening } from '../ui/ReviewListening'
 import { notify } from '../lib/storage'
 import { OutputTask } from '../ui/Output'
 function delay(ms: number) {
@@ -58,7 +63,8 @@ export function ReviewPage({ book = false, subject }: { book?: boolean; subject?
     subject === 'sound' ? '汉字音读' : subject === 'meaning' ? '同形异义' : '全部',
   )
   const [now, setTime] = useState(Date.now())
-  const [deck, setDeck] = useState<{ id: string; reps: number }[]>([])
+  const returns = useMemo(() => recalls(p, now), [p, now])
+  const [deck, setDeck] = useState<{ id: string; reps: number; due: string }[]>([])
   const [index, at] = useState(0)
   const [visible, flip] = useState(false)
   const [finished, setFinished] = useState(false)
@@ -118,14 +124,17 @@ export function ReviewPage({ book = false, subject }: { book?: boolean; subject?
     go(dayPath(tip.day, { 听力: 1, 口语: 2, 阅读: 3, 写作: 4, 语法: 0, 词汇: 0 }[tip.weak.skill]))
   }
   const current = p.cards[deck[index]?.id]
-  const updatedElsewhere = !!current && current.memory.reps !== deck[index]?.reps
+  const updatedElsewhere =
+    !!current && (current.memory.reps !== deck[index]?.reps || current.memory.due !== deck[index]?.due)
   const source = current?.kind === '错题' ? p.mistakes[current.id.slice(4)] : undefined
+  const paper = listeningPaper(source)
+  const originExam = examSource(source)
   const next = filtered[0]
   const hasDeck = deck.length > 0
   function begin(cards: Flash[], practice = false) {
     setTime(Date.now())
     setFree(practice)
-    setDeck(cards.map((c) => ({ id: c.id, reps: c.memory.reps })))
+    setDeck(cards.map((c) => ({ id: c.id, reps: c.memory.reps, due: c.memory.due })))
     at(0)
     flip(false)
     setFinished(false)
@@ -147,13 +156,15 @@ export function ReviewPage({ book = false, subject }: { book?: boolean; subject?
   useEffect(() => {
     if (!current || finished || !updatedElsewhere || rated.current === current.id) return
     rated.current = current.id
-    advance(source?.solved === true)
-  }, [current?.id, updatedElsewhere, finished, source?.solved])
+    advance(false)
+  }, [current?.id, updatedElsewhere, finished])
   function rate(g: Grade) {
     if (!current || !visible || rated.current === current.id || updatedElsewhere) return
     rated.current = current.id
     const when = Date.now()
     const ok = commit((s) => {
+      const memory = s.cards[current.id]?.memory
+      if (!memory || memory.reps !== deck[index].reps || memory.due !== deck[index].due) return
       if (free)
         logEvent(
           s,
@@ -207,6 +218,13 @@ export function ReviewPage({ book = false, subject }: { book?: boolean; subject?
           </button>
         </div>
       </div>
+      {!hasDeck && returns.count > 0 && (
+        <button className="link visit-shortcut" onClick={() => go(recallPath())}>
+          <History size={18} /> 旅途回访 ·{' '}
+          {returns.pending.length ? '有 ' + returns.pending.length + ' 站可以再试' : '查看下次安排'}
+          <ChevronRight />
+        </button>
+      )}
       {finished ? (
         <div className="paper pad stack">
           <h2>本组练完了</h2>
@@ -227,11 +245,12 @@ export function ReviewPage({ book = false, subject }: { book?: boolean; subject?
         <article className="paper pad stack review-card" key={current.id}>
           <div className="row split wrap">
             <div className="row lesson-no">
-              {!workshopName(current.id) && (
+              {!originExam && !workshopName(current.id) && (
                 <span className="station-no">{String(current.day).padStart(2, '0')}</span>
               )}
               <span>
-                {current.kind}　{workshopName(current.id) || directory[current.day - 1].title}
+                {current.kind}　
+                {originExam?.label || workshopName(current.id) || directory[current.day - 1].title}
               </span>
             </div>
             <small className="muted">
@@ -247,16 +266,29 @@ export function ReviewPage({ book = false, subject }: { book?: boolean; subject?
               {current.kind === '单词'
                 ? '先说出读音和含义，再翻面。'
                 : current.kind === '错题'
-                  ? '先自己答一遍，再去错题本订正。'
+                  ? source?.solved
+                    ? '上次已订正。这次能自己想起来吗？'
+                    : '先自己答一遍，再去错题本订正。'
                   : '先回想一下，再翻面。'}
             </small>
-            <h2
-              className={workshopName(current.id) ? 'workshop-prompt prewrap' : ''}
-              lang={workshopName(current.id) ? 'zh-CN' : 'ja'}
-            >
-              {current.front}
-            </h2>
-            {source?.material && source.skill === '听力' && (
+            {paper && source ? (
+              <Loading>
+                <ReviewListening
+                  paper={paper}
+                  item={source}
+                  reveal={visible}
+                  seed={reviewSeed(source, p.drafts, current.memory.reps)}
+                />
+              </Loading>
+            ) : (
+              <h2
+                className={workshopName(current.id) ? 'workshop-prompt prewrap' : ''}
+                lang={workshopName(current.id) || current.id.startsWith('snapshot:') ? 'zh-CN' : 'ja'}
+              >
+                {current.front}
+              </h2>
+            )}
+            {!paper && source?.material && source.skill === '听力' && (
               <AudioSequence lines={source.material.split('\n')} label="重听整段" />
             )}
             {source?.material && (source.skill !== '听力' || visible) && (
@@ -267,9 +299,14 @@ export function ReviewPage({ book = false, subject }: { book?: boolean; subject?
                 </p>
               </details>
             )}
-            {current.audio && !source?.material && (visible || !current.id.includes('l1:sound:')) && (
-              <AudioButton text={current.audio} label="听提示" />
-            )}
+            {current.audio &&
+              !source?.material &&
+              (visible ||
+                (!current.id.includes('l1:sound:') &&
+                  !current.id.startsWith('snapshot:') &&
+                  !current.id.startsWith('press:'))) && (
+                <AudioButton text={current.audio} label="听提示" />
+              )}
           </div>
           {!visible ? (
             <button className="btn primary" onClick={() => flip(true)}>
@@ -481,10 +518,16 @@ function Schedule({ rows, now }: { rows: Flash[]; now: number }) {
         <div key={c.id} className="row split">
           <div>
             <span className="badge">{c.kind}</span>
-            <b>{c.front}</b>
+            <b>
+              {c.skill === '听力' && c.id.startsWith('err:exam:N')
+                ? c.id.split(':').at(-1) + ' · 听力'
+                : c.front}
+            </b>
             <p className="small muted">
               {c.memory.reps
-                ? `回忆 ${c.memory.reps} 次 · 稳定度 ${c.memory.stability.toFixed(1)} 天 · 预计可回想 ${Math.round(recall(c, now) * 100)}%`
+                ? c.kind === '错题' && c.memory.state !== State.Review
+                  ? `尝试回忆 ${c.memory.reps} 次 · 待复查`
+                  : `尝试回忆 ${c.memory.reps} 次 · 稳定度 ${c.memory.stability.toFixed(1)} 天 · 预计可回想 ${Math.round(recall(c, now) * 100)}%`
                 : '首次学习'}
             </p>
           </div>
@@ -517,14 +560,19 @@ export function ErrorBook({ query }: { query?: string }) {
   const rows = solved ? all.filter((m) => m.solved).sort((a, b) => b.at - a.at) : errors(p)
   const chosen = all.find((t) => t.id === pick)
   const show = rows.filter((m) =>
-    [m.prompt, m.answer, m.skill, m.why, workshopName(m.id) || dayLabel(m.day)].some((t) =>
-      t.includes(term),
-    ),
+    [
+      m.id,
+      m.prompt,
+      m.answer,
+      m.skill,
+      m.why,
+      examSource(m)?.label || workshopName(m.id) || dayLabel(m.day),
+    ].some((t) => t.includes(term)),
   )
   if (chosen)
     return (
       <Loading>
-        <Retry item={chosen} back={() => setPick(undefined)} />
+        <Retry key={chosen.id} item={chosen} back={() => setPick(undefined)} />
       </Loading>
     )
   return (
@@ -557,9 +605,9 @@ export function ErrorBook({ query }: { query?: string }) {
       {show.map((m) => (
         <button className="error-item" key={m.id} onClick={() => setPick(m.id)}>
           <span>
-            {workshopName(m.id) || dayLabel(m.day)} · {m.skill}　错 {m.count} 次
+            {examSource(m)?.label || workshopName(m.id) || dayLabel(m.day)} · {m.skill}　错 {m.count} 次
           </span>
-          <b>{m.prompt}</b>
+          <b>{listeningPaper(m) ? m.id.split(':').at(-1) + ' · 听力' : m.prompt}</b>
           <span>
             {m.solved ? '回看' : '重新作答'} <ChevronRight />
           </span>
@@ -572,14 +620,31 @@ export function ErrorBook({ query }: { query?: string }) {
   )
 }
 function Retry({ item: m, back }: { item: Mistake; back: () => void }) {
-  const { p, commit, open } = useApp()
+  const followup = sourceOf(m)
+  const { p, commit, open, go } = useApp()
   const [result, setResult] = useState('')
   const [v, setValue] = useState('')
   const [show, setShow] = useState(false)
-  const order = useMemo(() => shuffle(m.options?.length ?? 0, m.at), [m.id])
+  // Keep the question's original numbering while showing feedback. A wrong
+  // answer updates the saved timestamp before the feedback is dismissed.
+  const [seed, setSeed] = useState(() => reviewSeed(m, p.drafts))
+  const order = shuffle(m.options?.length ?? 0, seed)
   const output = m.id.startsWith('output:') ? m.id.split(':').at(-1) : ''
   const isListening = m.skill === '听力' && m.material
-  const d = workshopOrigin(m.id) ? null : useLesson(m.day)
+  const paper = listeningPaper(m)
+  const d = workshopOrigin(m.id) || m.id.startsWith('exam:') ? null : useLesson(m.day)
+  function restart() {
+    let next: number | undefined
+    const saved = commit((s) => {
+      const current = s.mistakes[m.id]
+      if (!current || current.solved || current.at !== m.at) return
+      next = nextReviewSeed(current, s.drafts, seed)
+    })
+    if (!saved || next == null) return
+    setSeed(next)
+    setResult('')
+    setShow(false)
+  }
   function answer(value: string) {
     if (!value.trim()) return
     const w = p.cards['word:' + m.audio]
@@ -591,11 +656,13 @@ function Retry({ item: m, back }: { item: Mistake; back: () => void }) {
           w?.audio === m.audio && m.audio?.includes('・') ? m.audio.split('・').at(-1) : undefined,
         ).exact
     commit((s) => {
+      if (s.mistakes[m.id]?.solved || s.mistakes[m.id]?.at !== m.at) return
       logEvent(s, 'retry:' + m.id, m.skill, ok, 4, m.day)
       if (ok) {
         fix(s, m.id)
         const quiz = d?.quiz.findIndex((q) => q.id === m.id) ?? -1
         if (d && quiz >= 0) reconcileQuestion(s, d, quiz, true)
+        if (d) repairedClue(s, d, m.id)
         if (d && /^(?:listen|gap):/.test(m.id)) finishStep(s, d, '听力')
         if (m.id.startsWith('side:')) {
           s.drafts[m.id] = '0'
@@ -604,7 +671,7 @@ function Retry({ item: m, back }: { item: Mistake; back: () => void }) {
       } else mistake(s, { ...m, given: value })
     })
     setShow(true)
-    setResult(ok ? '已订正，会按新的时间复习。' : '这次还没有答对，读完提示再试试。')
+    setResult(ok ? '已订正，约一分钟后再复习。' : '这次还没有答对，读完提示再试试。')
   }
   return (
     <div className="stack">
@@ -613,58 +680,81 @@ function Retry({ item: m, back }: { item: Mistake; back: () => void }) {
           ‹ 全部错题
         </button>
         <span>
-          {workshopName(m.id) || dayLabel(m.day)} · {m.skill} · 错 {m.count} 次
+          {examSource(m)?.label || workshopName(m.id) || dayLabel(m.day)} · {m.skill} · 错 {m.count} 次
         </span>
       </div>
-      {m.material && (!isListening || show || m.solved) && (
-        <div lang="ja" className="passage prewrap">
-          {m.material}
-        </div>
-      )}
-      {isListening ? (
-        <AudioSequence lines={m.material!.split('\n')} label="重听题目" />
+      {paper ? (
+        <ReviewListening
+          key={seed}
+          seed={seed}
+          paper={paper}
+          item={m}
+          reveal={show || m.solved}
+          retry={{
+            answer,
+            review: () => setShow(true),
+            corrected: !!result && m.solved,
+            reset: restart,
+          }}
+        />
       ) : (
-        m.audio &&
-        !output &&
-        (!m.id.startsWith('l1:sound:') || show || m.solved) && (
-          <AudioButton text={m.audio} label="听提示" />
-        )
-      )}
-      <h3>{m.prompt}</h3>
-      {!m.solved &&
-        (!output ? (
-          m.options ? (
-            <div className="answer-grid">
-              {order.map((i, j) => (
-                <button className="answer" key={i} onClick={() => answer(m.options![i])}>
-                  <b>{j + 1}</b>
-                  {m.options![i]}
-                </button>
-              ))}
+        <>
+          {m.material && (!isListening || show || m.solved) && (
+            <div lang="ja" className="passage prewrap">
+              {m.material}
             </div>
+          )}
+          {isListening ? (
+            <AudioSequence lines={m.material!.split('\n')} label="重听题目" />
           ) : (
-            <>
-              <input
-                value={v}
-                maxLength={500}
-                aria-label="重做答案"
-                placeholder="重新写出答案"
-                onChange={(e) => setValue(e.target.value)}
-              />
-              <button className="btn primary" disabled={!v.trim()} onClick={() => answer(v)}>
-                检查答案
-              </button>
-            </>
-          )
-        ) : (
-          d && <OutputTask d={d} type={output as '造句'} next={back} />
-        ))}
+            m.audio &&
+            !output &&
+            (!m.id.startsWith('l1:sound:') || show || m.solved) && (
+              <AudioButton text={m.audio} label="听提示" />
+            )
+          )}
+          <h3>{m.prompt}</h3>
+          {!m.solved &&
+            (!output ? (
+              m.options ? (
+                <div className="answer-grid">
+                  {order.map((i, j) => (
+                    <button
+                      className="answer"
+                      key={i}
+                      disabled={show}
+                      onClick={() => answer(m.options![i])}
+                    >
+                      <b>{j + 1}</b>
+                      {m.options![i]}
+                    </button>
+                  ))}
+                </div>
+              ) : (
+                <>
+                  <input
+                    value={v}
+                    maxLength={500}
+                    aria-label="重做答案"
+                    placeholder="重新写出答案"
+                    onChange={(e) => setValue(e.target.value)}
+                  />
+                  <button className="btn primary" disabled={!v.trim()} onClick={() => answer(v)}>
+                    检查答案
+                  </button>
+                </>
+              )
+            ) : (
+              d && <OutputTask d={d} type={output as '造句'} next={back} />
+            ))}
+        </>
+      )}
       {result && (
         <b className={m.solved ? 'good' : 'warning'} role="status">
           {result}
         </b>
       )}
-      {!show && !m.solved && (
+      {!paper && !show && !m.solved && (
         <button className="link" onClick={() => setShow(true)}>
           查看上次作答与错因
         </button>
@@ -672,19 +762,43 @@ function Retry({ item: m, back }: { item: Mistake; back: () => void }) {
       {(show || m.solved) && (
         <div className="soft">
           <p>上次作答　{m.given}</p>
-          <p>参考答案　{m.answer}</p>
-          <p>{m.why}</p>
+          {!paper && (
+            <>
+              <p>参考答案　{m.answer}</p>
+              <p>{m.why}</p>
+              {!m.solved && m.options && (
+                <button className="btn primary" onClick={restart}>
+                  重新作答
+                </button>
+              )}
+            </>
+          )}
         </div>
       )}
-      <button
-        className="link"
-        onClick={() =>
-          open('伴学', '诊断', m.prompt + '\n我的误答 ' + m.given + '\n参考 ' + m.answer, m.day)
-        }
-      >
-        <MessageCircleQuestion />
-        请小晴讲解这道题
-      </button>
+      {followup && (show || m.solved) && (
+        <button
+          className="btn secondary"
+          onClick={() => go(remedialPath(followup.id, followup.question))}
+        >
+          {followup.question <= 45
+            ? '换一个语境再答'
+            : followup.question <= 71
+              ? '找原文依据'
+              : '重听关键原话'}
+          <ChevronRight />
+        </button>
+      )}
+      {(!paper || show || m.solved) && (
+        <button
+          className="link"
+          onClick={() =>
+            open('伴学', '诊断', m.prompt + '\n我的误答 ' + m.given + '\n参考 ' + m.answer, m.day)
+          }
+        >
+          <MessageCircleQuestion />
+          请小晴讲解这道题
+        </button>
+      )}
     </div>
   )
 }

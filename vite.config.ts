@@ -38,6 +38,17 @@ export default defineConfig(({ command }) => ({
     rollupOptions: {
       output: {
         manualChunks(id) {
+          if (/\/src\/story\/(south|middle|north)\.ts$/.test(id)) return 'letters'
+          if (
+            /\/src\/(encounter\/clues|finale\/(story|engine)|pilot\/(slips|journal|reply|metrics|transfer)|cast\/replies|today\/plan|duty\/record)\.ts$/.test(
+              id,
+            )
+          )
+            return 'scenes'
+          if (/\/src\/(departure|study|press|typecase)\//.test(id) && id.endsWith('.ts'))
+            return 'notebook'
+          if (/\/src\/(lib|adventure|story|advanced|trial|postoffice)\//.test(id) && id.endsWith('.ts'))
+            return 'journey'
           if (id.includes('/node_modules/'))
             return /react-dom|\/react\/|\/scheduler\//.test(id) ? 'react' : 'learning'
           if (id.endsWith('strokes.json')) return 'strokes'

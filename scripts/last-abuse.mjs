@@ -1,3 +1,4 @@
+import { quietMedia } from './quiet-media.mjs'
 // Re-test two boundary cases against a running local build only.
 import { chromium } from 'playwright'
 import { createServer } from 'node:http'
@@ -51,6 +52,7 @@ try {
   upstream.push(await provider('B'))
   const urls = upstream.map((s) => 'http://127.0.0.1:' + s.address().port + '/v1')
   const context = await browser.newContext()
+  await quietMedia(context)
   const page = await context.newPage()
   page.setDefaultTimeout(4500)
   const pending = new Set()
@@ -91,6 +93,7 @@ try {
   const fill = (name, value) => dialog.getByLabel(name, { exact: true }).fill(value)
   async function configure(i) {
     await click('设置')
+    await click('连接自己的模型')
     await dialog.getByText(/请求由本机转发/).waitFor()
     await fill('服务地址', urls[i])
     await fill('日常模型', i ? 'B-practice' : 'A-practice')

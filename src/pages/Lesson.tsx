@@ -17,18 +17,25 @@ import {
   Headphones,
   Languages,
   ListChecks,
+  Mail,
   MapPin,
   MessageCircle,
   Mic,
   NotebookPen,
+  Paperclip,
   PenLine,
   Repeat1,
   ScrollText,
+  Settings2,
   MessageCircleQuestion,
   Volume2,
   Waypoints,
 } from 'lucide-react'
 import { dayLabel, region, type Course, wordId } from '../lib/course'
+import { postState } from '../story/post'
+import { adventurePath, stopFor, currentStop } from '../adventure/route'
+import { resume, sessionKey } from '../adventure/session'
+import { chapterFor, letterPath } from '../story/chapters'
 import { useLesson, directory as lessons } from '../lib/resources'
 import { cx, dayPath, useApp } from '../lib/app'
 import {
@@ -48,7 +55,10 @@ import { questionError } from '../lib/seats'
 import { shuffle } from '../lib/exam'
 import { stop, play, useAudio } from '../lib/voice'
 import { Japanese, WordCard, RubyToggle, TeachingText, SavedToggle } from '../ui/Japanese'
-import { QuestionCard, AudioSequence } from '../ui/Question'
+import { CloseReading } from '../ui/CloseReading'
+import { clueKey, submitted } from '../lib/closeReading'
+import { QuestionCard } from '../ui/Question'
+import { AudioSequence } from '../ui/AudioSequence'
 import { AudioButton } from '../ui/AudioButton'
 import { Dictation, OutputTask, mark } from '../ui/Output'
 import { Recorder, Speed } from '../ui/VoiceLab'
@@ -66,7 +76,7 @@ function usePosition(d: Course, sub: string, size: number, fallback = 0) {
   ] as const
 }
 export function GrammarBlock({ d }: { d: Course }) {
-  const { save, p } = useApp()
+  const { save, p, go } = useApp()
   const g = d.grammar,
     cue = grammarCue(d)
   const seen = !!p.items[cue.id]
@@ -104,6 +114,11 @@ export function GrammarBlock({ d }: { d: Course }) {
         <span className="badge">易混辨析</span>　<TeachingText text={g.contrast} day={d.day} />
       </p>
       <GrammarContrast key={d.day} d={d} />
+      {d.day >= 61 && (
+        <button className="link" onClick={() => go('press/' + d.day)}>
+          沿途小报 · 再校对三句话 <ArrowRight />
+        </button>
+      )}
     </div>
   )
 }
@@ -525,41 +540,96 @@ export function excerptEntry(text: string, d: Course, zh: string) {
     audio: text,
   }
 }
+const readingSizes = [18, 20, 23, 26]
+const readingSpacing = [
+  { label: '紧凑', ruby: 2.05, plain: 1.65 },
+  { label: '标准', ruby: 2.35, plain: 1.95 },
+  { label: '宽松', ruby: 2.7, plain: 2.25 },
+]
+
+function LocalNote({ d }: { d: Course }) {
+  return (
+    <aside className="culture-foot">
+      <div>
+        <h3>
+          <MapPin size={16} />
+          沿途见闻 · <TeachingText text={d.culture[0]} day={d.day} />
+        </h3>
+        <p>
+          <TeachingText text={d.culture[1]} day={d.day} />
+        </p>
+      </div>
+    </aside>
+  )
+}
+
 function Reading({ d, next }: PartProps) {
-  const { p, save, commit } = useApp()
+  const { p, save, draft } = useApp()
+  const size = readingSizes.find((v) => String(v) === p.drafts['reader:size']) ?? 20
+  const spacing = readingSpacing.find((v) => v.label === p.drafts['reader:spacing']) ?? readingSpacing[1]
   const [show, setShow] = useState(false)
-  const ans = Number(p.drafts['read:' + d.day] ?? -1)
+  const begun = !!p.drafts[clueKey(d.day)]
+  const found = submitted(p, d)
+  const learned = p.steps[d.day]?.includes('精读')
+  const [clipping, find] = useState(begun && !found)
   const excerpt = excerptEntry(d.japanese, d, d.zh)
-  const q = d.quiz[0]
-  function pick(i: number) {
-    commit((s) => {
-      s.drafts['read:' + d.day] = String(i)
-      logEvent(s, q.id, '阅读', i === 0, 10, d.day)
-      if (i === 0) reconcileQuestion(s, d, 0, true)
-      else mistake(s, questionError(q, i, q.id, d.day))
-    })
+  const back = () => {
+    find(false)
+    requestAnimationFrame(() =>
+      document.querySelector('.reader-sheet')?.scrollIntoView({ block: 'start', behavior: 'instant' }),
+    )
   }
+  if (clipping) return <CloseReading d={d} next={next} back={back} size={size} spacing={spacing.plain} />
   return (
     <div className="stack">
-      <article className="paper pad stack">
-        <div className="row split wrap">
+      <article className="paper pad stack reader-sheet">
+        <div className="reader-title">
           <h2>分级精读</h2>
-          <div className="row wrap reading-actions">
-            <RubyToggle />
-            <SavedToggle />
-            <AudioButton label="听全文" text={d.japanese} speed={p.speed} />
-          </div>
+          <details className="reading-guide">
+            <summary>
+              <Settings2 />
+              阅读设置 <ChevronDown />
+            </summary>
+            <div className="reading-preference" role="group" aria-label="日文字号">
+              <span>字号</span>
+              {readingSizes.map((v) => (
+                <button key={v} aria-pressed={size === v} onClick={() => draft('reader:size', String(v))}>
+                  {v}
+                </button>
+              ))}
+            </div>
+            <div className="reading-preference" role="group" aria-label="日文行距">
+              <span>行距</span>
+              {readingSpacing.map((v) => (
+                <button
+                  key={v.label}
+                  aria-pressed={spacing === v}
+                  onClick={() => draft('reader:spacing', v.label)}
+                >
+                  {v.label}
+                </button>
+              ))}
+            </div>
+            <p>点词查义，划选一段可摘抄。字号和行距会沿用到其他课文。</p>
+            <p>
+              本课目标 · <TeachingText text={d.goal} day={d.day} />
+            </p>
+          </details>
         </div>
-        <div className="row split wrap reading-guide">
-          <p className="small muted">点词查义，划选一段可摘抄。</p>
-          <button
-            className="link"
-            onClick={() => document.querySelector('.breakdown')?.scrollIntoView({ block: 'start' })}
-          >
-            看长句拆解 <ChevronDown />
+        <div className="reading-actions">
+          <RubyToggle />
+          <SavedToggle />
+          <AudioButton label="听全文" text={d.japanese} speed={p.speed} />
+          <button className="link" onClick={() => find(true)}>
+            <Paperclip size={16} />
+            {found ? '看夹句' : begun ? '接着夹句' : '夹一句原文'}
           </button>
         </div>
-        <div className="passage reading">
+
+        <div
+          className="passage reading"
+          style={{ fontSize: size, lineHeight: p.furigana ? spacing.ruby : spacing.plain }}
+        >
           <Japanese text={d.japanese} day={d.day} paragraphs={d.paragraphs} />
         </div>
         <div className="row split wrap">
@@ -567,30 +637,34 @@ function Reading({ d, next }: PartProps) {
             <Languages />
             {show ? '收起译文' : '对照译文'}
           </button>
+          <button
+            className="link"
+            onClick={() => document.querySelector('.breakdown')?.scrollIntoView({ block: 'start' })}
+          >
+            看长句拆解 <ChevronDown />
+          </button>
           <button className="link" disabled={!!p.items[excerpt.id]} onClick={() => save(excerpt)}>
             <Bookmark />
             {p.items[excerpt.id] ? '已摘抄' : '摘抄全文'}
           </button>
         </div>
         {show && <p className="soft">{d.zh}</p>}
+        <LocalNote d={d} />
       </article>
       <Breakdown d={d} />
-      <article className="paper pad stack">
-        <QuestionCard
-          q={q}
-          answer={ans}
-          orderSeed={d.day + 1}
-          pick={pick}
-          hideMaterial
-          reveal={ans >= 0}
-        />
-        {ans >= 0 && (
-          <button
-            className="btn primary back"
-            onClick={() => (ans === 0 ? next() : commit((s) => delete s.drafts['read:' + d.day]))}
-          >
-            {ans === 0 ? '进入写作' : '重新选一次'}
-            <ArrowRight />
+      <article className="paper pad stack clue-entry">
+        <h2>读懂了吗？</h2>
+        <p lang={d.day > 35 ? 'ja' : 'zh-CN'}>{d.clue.prompt}</p>
+        <button
+          className={cx('btn', found || learned ? 'secondary' : 'primary')}
+          onClick={() => find(true)}
+        >
+          <Paperclip />
+          {found ? '重看夹好的原句' : begun ? '回到上次的夹句' : '去原文夹一句'}
+        </button>
+        {(found || learned) && (
+          <button className="btn primary back" onClick={next}>
+            进入写作 <ArrowRight />
           </button>
         )}
       </article>
@@ -602,8 +676,8 @@ function Writing({ d, next, task: request }: PartProps) {
   const [task, setTask] = usePosition(d, 'writing', 4)
   const [wi, setWi] = usePosition(d, 'word', d.words.length)
   useEffect(() => {
-    if (request === 'sentence') {
-      setTask(1)
+    if (request === 'sentence' || request === 'essay') {
+      setTask(request === 'essay' ? 3 : 1)
       history.replaceState(null, '', '#' + dayPath(d.day, 4))
     }
   }, [request])
@@ -649,6 +723,10 @@ function Checkpoint({ d, next }: PartProps) {
   const day = d.day
   const area = region(day)
   const { p, commit, open, go } = useApp()
+  const chapter = chapterFor(day)
+  const stop = stopFor(day)
+  const mission = stop && !resume(stop, p.drafts[sessionKey(stop)], 0).firstRun ? stop : null
+  const endOfChapter = chapter.end === day && !postState(p, chapter).sent
   const answers = d.quiz.map((_, i) => Number(p.drafts['quiz:' + d.day + ':' + i] ?? -1))
   const first = answers.findIndex((n) => n !== 0)
   const [index, setIndex] = usePosition(d, 'quiz', d.quiz.length, first < 0 ? 0 : first)
@@ -734,15 +812,32 @@ function Checkpoint({ d, next }: PartProps) {
               </p>
             </div>
           </div>
+          {done && (mission || endOfChapter) && (
+            <button
+              className="btn primary"
+              onClick={() => go(mission ? adventurePath(mission) : letterPath(day))}
+            >
+              {mission ? <Flag /> : <Mail />}
+              {mission
+                ? '沿途委托 · ' + mission.task
+                : day === 100
+                  ? '去教室门口迎新'
+                  : '给' + chapter.place + '回信'}
+              <ArrowRight />
+            </button>
+          )}
           <p className="soft">{plan(p).advice}</p>
           <div className="row wrap">
-            <button className="btn primary" onClick={next}>
+            <button
+              className={cx('btn', done && (mission || endOfChapter) ? 'secondary' : 'primary')}
+              onClick={next}
+            >
               {done
                 ? day === area.end
                   ? '进入 ' + area.level + ' 模考'
                   : day % 7 === 0
                     ? '参加周测'
-                    : '下一课'
+                    : '下一站'
                 : '接着练'}
               <ArrowRight />
             </button>
@@ -765,6 +860,7 @@ const labels = ['核心新知', '听力听写', '口语跟读', '分级精读', 
 export function LessonPage({ day, step, task }: { day: number; step: number; task?: string }) {
   const { p, commit, go, open } = useApp()
   const d = useLesson(day)
+  const chapter = chapterFor(day)
   const area = region(d.day)
   const parts = p.steps[d.day] || []
   const done = dayDone(p, d.day)
@@ -772,8 +868,9 @@ export function LessonPage({ day, step, task }: { day: number; step: number; tas
   const Unit = modes[idx]
   const first = stepNames.findIndex((n) => !parts.includes(n))
   useEffect(() => {
-    if (p.day !== day)
+    if (p.day !== day || p.drafts[currentStop])
       commit((s) => {
+        delete s.drafts[currentStop]
         s.day = d.day
       })
     return () => stop()
@@ -783,14 +880,18 @@ export function LessonPage({ day, step, task }: { day: number; step: number; tas
     else if (!done) go(dayPath(day, Math.max(0, first)))
     else if (day === area.end) go('exam/' + area.level)
     else if (day % 7 === 0) go('exam/boss' + day)
-    else go(dayPath(Math.min(100, day + 1)))
+    else go('journal/' + (day + 1))
   }
   return (
     <div className="lesson stack">
-      <div className="row split wrap">
+      <nav className="lesson-directions" aria-label="课程导航">
         <button className="link" onClick={() => go('map/' + d.day)}>
           <ArrowLeft />
           返回巡礼地图
+        </button>
+        <button className="link" onClick={() => go('journal/' + d.day)}>
+          <BookOpen />
+          本课手帐
         </button>
         <div className="row wrap tight lesson-turn">
           <button
@@ -817,25 +918,34 @@ export function LessonPage({ day, step, task }: { day: number; step: number; tas
             <ChevronRight />
           </button>
         </div>
-      </div>
+      </nav>
       <header className="lesson-heading">
         <div className="row lesson-no">
-          <span aria-label={dayLabel(day)} className="station-no">
+          <span className="station-no">
+            <span className="visually-hidden">第 </span>
             {String(day).padStart(2, '0')}
+            <span className="visually-hidden"> 课</span>
           </span>
-          <span>
-            {area.zone}　{area.level}
-          </span>
+          <span>{area.level}</span>
           {done && <span className="badge teal">已通关</span>}
         </div>
+        <button className="lesson-letter" onClick={() => go(letterPath(day))}>
+          <Mail size={17} />
+          <span>
+            {chapter.place}来信 · {chapter.title}
+          </span>
+          <ChevronRight size={16} />
+        </button>
         <h1>{d.title}</h1>
-        <p>
-          <TeachingText text={d.goal} day={d.day} />
-        </p>
+        {idx !== 3 && (
+          <p>
+            <TeachingText text={d.goal} day={d.day} />
+          </p>
+        )}
       </header>
       <div className="lesson-body">
         <aside className="lesson-menu stack">
-          <div className="lesson-path">
+          <nav className="lesson-path" aria-label="本课练习">
             {stepNames.map((name, i) => {
               const Icon = icons[i],
                 ok = parts.includes(name)
@@ -854,7 +964,7 @@ export function LessonPage({ day, step, task }: { day: number; step: number; tas
                 </button>
               )
             })}
-          </div>
+          </nav>
           <section className="lesson-help">
             <button className="link" onClick={() => open('笔记', '', d.title, day)}>
               <NotebookPen />
@@ -872,17 +982,7 @@ export function LessonPage({ day, step, task }: { day: number; step: number; tas
         </aside>
         <main className="stack unit" key={day + '-' + idx}>
           <Unit d={d} next={next} task={task} />
-          <article className="culture-foot">
-            <div>
-              <span className="row small">
-                <MapPin size={16} />
-                沿途见闻 · <TeachingText text={d.culture[0]} day={d.day} />
-              </span>
-              <p>
-                <TeachingText text={d.culture[1]} day={d.day} />
-              </p>
-            </div>
-          </article>
+          {idx !== 3 && <LocalNote d={d} />}
           {done && idx !== 5 && (
             <button className="btn secondary" onClick={() => go('map/' + day)}>
               <Flag />

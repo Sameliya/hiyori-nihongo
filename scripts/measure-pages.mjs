@@ -1,3 +1,4 @@
+import { quietMedia } from './quiet-media.mjs'
 /** Logged-out Chromium profile, no network interception or injected responses.
  * Count socket input across the whole browser, including install-time worker
  * fetches. Keep the in-page transfer size separately so a cache hit, TLS or SW
@@ -43,6 +44,7 @@ const browser = await chromium.launch({
   ],
 })
 const context = await browser.newContext(profile)
+await quietMedia(context)
 const p = await context.newPage()
 report.browser = browser.version()
 report.initialCookies = (await context.cookies()).length
@@ -94,9 +96,9 @@ try {
   const nav = await p.goto(base, { waitUntil: 'domcontentloaded' })
   assert(nav?.ok())
   report.status = nav.status()
-  await p.locator('.ticket .start-lesson').waitFor()
-  await p.locator('.landscape[src]').waitFor()
-  await p.locator('.pin-shiba[src]').waitFor()
+  await p.locator('.journal-start').waitFor()
+  await p.locator('.journal-photo img[src]').waitFor()
+  await p.locator('.today-link').waitFor()
   await p.evaluate(async () => {
     await document.fonts.ready
     await Promise.all([...document.images].map((i) => i.decode()))
@@ -151,7 +153,7 @@ try {
   assert.equal(report.initialCookies, 0)
   assert.equal(report.width, 390)
   assert.equal(report.scrollWidth, 390)
-  assert.equal(report.buttons, 5)
+  assert.equal(report.buttons, 4)
   assert(
     !report.requests.some((r) =>
       /\/voice\/|\/(?:library|dictionary|glossary|furigana)\.json$/.test(r.path),

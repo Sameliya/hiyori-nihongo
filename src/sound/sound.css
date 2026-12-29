@@ -1,0 +1,60 @@
+.travel-sounds {
+  border-block: 1px dashed var(--note-line);
+  padding: 4px 0;
+  color: var(--note-ink);
+}
+.travel-sounds summary {
+  cursor: pointer;
+  line-height: 1.55;
+  padding: 11px 0;
+  font-weight: 600;
+}
+.travel-sounds summary small {
+  float: right;
+  font-weight: 500;
+  color: var(--teal);
+}
+.travel-sounds [role='group'] {
+  display: flex;
+  background: #f1e6ce;
+  border-radius: 7px;
+  padding: 3px;
+  gap: 2px;
+}
+.travel-sounds [role='group'] button {
+  border-radius: 5px;
+  min-height: 44px;
+  padding: 4px 7px;
+  font-size: 14px;
+  flex: auto;
+}
+.travel-sounds [role='group'] button[aria-pressed='true'] {
+  color: #fffaf1;
+  background: #2c665a;
+}
+.settings .travel-sounds label {
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  font-size: 15px;
+  cursor: pointer;
+}
+.travel-sounds input[type='checkbox'] {
+  width: 20px;
+  height: 20px;
+  accent-color: var(--teal);
+}
+.travel-sounds input[type='range'] {
+  max-width: 170px;
+  min-width: 0;
+  flex: 1;
+  accent-color: var(--teal);
+  padding-inline: 0;
+}
+.settings .travel-sounds p {
+  margin: 8px 0;
+  font-size: 14px;
+  line-height: 1.66;
+  color: var(--note-muted);
+}

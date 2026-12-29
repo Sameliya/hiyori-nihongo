@@ -3,6 +3,7 @@ import { useLesson } from '../lib/resources'
 import { useEffect, useRef, useState } from 'react'
 import {
   Check,
+  ChevronDown,
   CloudOff,
   Mic,
   Plug,
@@ -30,14 +31,36 @@ import {
 import { play, stop } from '../lib/voice'
 import { availableHistory, isolatePreviousChats, rememberBoundary } from '../lib/conversation'
 import { JapaneseInput } from '../ui/Output'
+import { PilotSettings } from '../pilot'
+import { SoundSettings } from '../sound/Controls'
 
-export function Connection() {
+export function Connection({ showModel = false }: { showModel?: boolean }) {
   const { p, confirm, open } = useApp()
+  const [expanded, expand] = useState(showModel)
+  const modelToggle = useRef<HTMLButtonElement>(null)
+  useEffect(() => {
+    if (!expanded) return
+    const frame = requestAnimationFrame(() =>
+      modelToggle.current?.scrollIntoView({ block: 'start', behavior: 'instant' }),
+    )
+    return () => cancelAnimationFrame(frame)
+  }, [expanded])
   const [form, setForm] = useState<Settings>(p.settings)
   const [via, setVia] = useState(false)
   useEffect(() => {
-    void hasRelay().then(setVia)
-  }, [])
+    if (!expanded) return
+    let live = true
+    const probe = () =>
+      void hasRelay().then((relay) => {
+        if (live) setVia(relay)
+      })
+    probe()
+    window.addEventListener('online', probe)
+    return () => {
+      live = false
+      window.removeEventListener('online', probe)
+    }
+  }, [expanded])
   const choice = providers.find((pr) => pr.url === form.url)
   const canTune =
     usesTemperature(form.url, form.model) || !!(form.editor && usesTemperature(form.url, form.editor))
@@ -50,6 +73,10 @@ export function Connection() {
   useEffect(() => () => ctl.current?.abort(), [])
   const remoteChanged = form.url.trim() !== p.settings.url
   const keep = p.vault && !secret && !remove && !remoteChanged
+  const edited =
+    !!secret ||
+    remove ||
+    (Object.keys(form) as (keyof Settings)[]).some((key) => form[key] !== p.settings[key])
   function update(overrides: Partial<Settings>) {
     if (overrides.url !== undefined && form.url !== overrides.url) setSecret('')
     setForm({ ...form, ...overrides })
@@ -107,11 +134,14 @@ export function Connection() {
       ) {
         setSecret('')
         setRemove(false)
+        setForm(config)
         setStatus(
-          '已保存到此浏览器。' + (config.model ? '可在伴学中开始对话。' : '未配置模型，使用离线伴学。'),
+          '已保存到此浏览器。' +
+            (expanded ? (config.model ? '可在伴学中开始对话。' : '未配置模型，使用离线伴学。') : ''),
         )
       } else setStatus('未能保存。请检查本机存储空间，输入的设置已保留。')
     } catch (e) {
+      if (name.trim()) expand(true)
       setStatus('未能保存。' + (e as Error).message)
     } finally {
       setBusy(false)
@@ -123,134 +153,156 @@ export function Connection() {
         旅行者昵称
         <input maxLength={24} value={name} onChange={(e) => setName(e.target.value)} />
       </label>
-      <div className="row split wrap">
-        <h3>连接自己的模型</h3>
-        <span className="badge teal">可选</span>
-      </div>
-      <p className="muted small">
-        {via
-          ? '请求由本机转发，转发程序不保留密钥或请求日志。'
-          : '网页版由浏览器直接连接服务商。下列预设会填好地址与示例模型，能否连接以服务商对当前网页的许可为准。'}
-      </p>
-      <div
-        className={'provider-row row wrap' + (via ? ' local-presets' : ' web-presets')}
-        role="group"
-        aria-label={via ? '本地转发预设' : '浏览器直连预设'}
-      >
-        {providers
-          .filter((pr) => via || !('local' in pr))
-          .map((pr) => (
-            <button
-              key={pr.name}
-              className="chip"
-              aria-pressed={form.url === pr.url && form.model === pr.model}
-              onClick={() => update({ url: pr.url, model: pr.model, editor: '' })}
-            >
-              {pr.name}
-            </button>
-          ))}
-      </div>
-      <label>
-        服务地址
-        <input
-          type="url"
-          placeholder="https://api.openai.com/v1"
-          autoComplete="off"
-          maxLength={500}
-          value={form.url}
-          onChange={(e) => update({ url: e.target.value })}
-        />
-      </label>
-      {choice?.name === '本机 Ollama' && (
-        <p className="muted small">请把下方的模型名改为这台电脑上已安装的名称。默认无需密钥。</p>
-      )}
-      <label>
-        服务密钥
-        <input
-          type="password"
-          autoComplete="off"
-          maxLength={8000}
-          placeholder={keep ? '已加密保存 · 留空保留' : via ? '本机兼容服务可留空' : '填写所选服务的密钥'}
-          value={secret}
-          onChange={(e) => {
-            setSecret(e.currentTarget.value)
-            setStatus('')
-            setRemove(false)
-          }}
-        />
-      </label>
-      {remoteChanged && p.vault && !secret && (
-        <p className="warning small">已换服务。测试时不会发送原来的密钥，保存后会清除旧密钥。</p>
-      )}
-      {keep && (
+      <SoundSettings />
+      <PilotSettings />
+      <h3 className="model-heading">
         <button
-          className="link back"
-          onClick={() => {
-            setRemove(true)
-            setStatus('保存设置后清除密钥。')
-          }}
+          type="button"
+          ref={modelToggle}
+          className="model-toggle"
+          disabled={busy}
+          aria-expanded={expanded}
+          aria-controls="model-fields"
+          aria-describedby="model-state"
+          onClick={() => expand(!expanded)}
         >
-          <Trash2 />
-          移除密钥
+          <span>连接自己的模型</span>
+          <ChevronDown aria-hidden="true" />
         </button>
-      )}
-      <div className="form-grid">
-        <label>
-          日常模型
-          <input
-            autoComplete="off"
-            placeholder="填写服务商提供的模型名"
-            maxLength={120}
-            value={form.model}
-            onChange={(e) => update({ model: e.target.value })}
-          />
-        </label>
-        <label>
-          深度批改模型
-          <input
-            autoComplete="off"
-            maxLength={120}
-            placeholder="留空使用日常模型"
-            value={form.editor}
-            onChange={(e) => update({ editor: e.target.value })}
-          />
-        </label>
+        <small id="model-state">{edited ? '待保存' : p.settings.model ? '已设置' : '可选'}</small>
+      </h3>
+      <div id="model-fields" hidden={!expanded}>
+        <div className="stack">
+          <p className="muted small">
+            {via
+              ? '请求由本机转发，转发程序不保留密钥或请求日志。'
+              : '网页版由浏览器直接连接服务商。下列预设会填好地址与示例模型，能否连接以服务商对当前网页的许可为准。'}
+          </p>
+          <div
+            className={'provider-row row wrap' + (via ? ' local-presets' : ' web-presets')}
+            role="group"
+            aria-label={via ? '本地转发预设' : '浏览器直连预设'}
+          >
+            {providers
+              .filter((pr) => via || !('local' in pr))
+              .map((pr) => (
+                <button
+                  key={pr.name}
+                  className="chip"
+                  aria-pressed={form.url === pr.url && form.model === pr.model}
+                  onClick={() => update({ url: pr.url, model: pr.model, editor: '' })}
+                >
+                  {pr.name}
+                </button>
+              ))}
+          </div>
+          <label>
+            服务地址
+            <input
+              type="url"
+              placeholder="https://api.openai.com/v1"
+              autoComplete="off"
+              maxLength={500}
+              value={form.url}
+              onChange={(e) => update({ url: e.target.value })}
+            />
+          </label>
+          {choice?.name === '本机 Ollama' && (
+            <p className="muted small">请把下方的模型名改为这台电脑上已安装的名称。默认无需密钥。</p>
+          )}
+          <label>
+            服务密钥
+            <input
+              type="password"
+              autoComplete="off"
+              maxLength={8000}
+              placeholder={
+                keep ? '已加密保存 · 留空保留' : via ? '本机兼容服务可留空' : '填写所选服务的密钥'
+              }
+              value={secret}
+              onChange={(e) => {
+                setSecret(e.currentTarget.value)
+                setStatus('')
+                setRemove(false)
+              }}
+            />
+          </label>
+          {remoteChanged && p.vault && !secret && (
+            <p className="warning small">已换服务。测试时不会发送原来的密钥，保存后会清除旧密钥。</p>
+          )}
+          {keep && (
+            <button
+              className="link back"
+              onClick={() => {
+                setRemove(true)
+                setStatus('保存设置后清除密钥。')
+              }}
+            >
+              <Trash2 />
+              移除密钥
+            </button>
+          )}
+          <div className="form-grid">
+            <label>
+              日常模型
+              <input
+                autoComplete="off"
+                placeholder="填写服务商提供的模型名"
+                maxLength={120}
+                value={form.model}
+                onChange={(e) => update({ model: e.target.value })}
+              />
+            </label>
+            <label>
+              深度批改模型
+              <input
+                autoComplete="off"
+                maxLength={120}
+                placeholder="留空使用日常模型"
+                value={form.editor}
+                onChange={(e) => update({ editor: e.target.value })}
+              />
+            </label>
+          </div>
+          <div className="row split wrap">
+            <label>
+              回复多样性 {canTune ? form.temp.toFixed(1) : '由模型决定'}
+              <input
+                type="range"
+                disabled={!canTune}
+                min="0"
+                max="2"
+                step="0.1"
+                value={form.temp}
+                onChange={(e) => update({ temp: Number(e.target.value) })}
+              />
+            </label>
+            <label className="row">
+              <input
+                type="checkbox"
+                checked={form.stream}
+                onChange={() => update({ stream: !form.stream })}
+              />
+              边生成边显示
+            </label>
+          </div>
+          <p className="small muted">
+            密钥在此浏览器中加密保存。请使用个人设备和可信服务。发送时会附上本课资料、相关错题、练习统计和最近最多
+            8 条对话。更换服务地址后，旧对话仅留在本机。录音不会发送。服务可能按量收费。
+          </p>
+        </div>
       </div>
-      <div className="row split wrap">
-        <label>
-          回复多样性 {canTune ? form.temp.toFixed(1) : '由模型决定'}
-          <input
-            type="range"
-            disabled={!canTune}
-            min="0"
-            max="2"
-            step="0.1"
-            value={form.temp}
-            onChange={(e) => update({ temp: Number(e.target.value) })}
-          />
-        </label>
-        <label className="row">
-          <input
-            type="checkbox"
-            checked={form.stream}
-            onChange={() => update({ stream: !form.stream })}
-          />
-          边生成边显示
-        </label>
-      </div>
-      <p className="small muted">
-        密钥在此浏览器中加密保存。请使用个人设备和可信服务。发送时会附上本课资料、相关错题、练习统计和最近最多
-        8 条对话。更换服务地址后，旧对话仅留在本机。录音不会发送。服务可能按量收费。
-      </p>
       <div className="row wrap">
         <button className="btn primary" disabled={busy} onClick={() => void save()}>
           <Check />
           保存设置
         </button>
-        <button className="btn secondary" onClick={() => (busy ? ctl.current?.abort() : void test())}>
-          <Plug />
-          {busy ? '取消测试' : '测试连接'}
-        </button>
+        {expanded && (
+          <button className="btn secondary" onClick={() => (busy ? ctl.current?.abort() : void test())}>
+            <Plug />
+            {busy ? '取消测试' : '测试连接'}
+          </button>
+        )}
         <button className="link" disabled={busy} onClick={() => open('伴学')}>
           <MessageSquareText />
           打开伴学
@@ -261,7 +313,7 @@ export function Connection() {
           {status}
         </p>
       )}
-      <details className="connect-help">
+      <details className="connect-help" hidden={!expanded}>
         <summary>连接不上时怎么查</summary>
         <ol>
           <li>先点「测试连接」。这次只发送一句简短问候，不会附带学习记录。</li>
@@ -460,7 +512,7 @@ export function Tutor({ query, source, day }: { query?: string; source?: string;
         <span className="badge">
           {region(d.day).level}　{dayLabel(d.day)}　{d.title}
         </span>
-        <button className="link" disabled={busy} onClick={() => open('设置')}>
+        <button className="link" disabled={busy} onClick={() => open('设置', '模型')}>
           <Settings2 />
           连接设置
         </button>

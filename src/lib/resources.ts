@@ -1,4 +1,5 @@
 import { use } from 'react'
+import { practiceWords } from '../advanced/practice'
 import { bucket } from './shards'
 import type { SoundWorkshop, ContrastWorkshop } from './workshops'
 import {
@@ -10,28 +11,58 @@ import {
   type Bank,
   type Course,
   type Grammar,
+  type PinNote,
   type Question,
   type Word,
 } from './course'
 import { useDictionary, useRuby, type Segment } from './japanese'
 type ResourcePair = [string, number]
+type DownloadFile = { path: string; bytes: number }
 export type Catalog = {
+  sound: { files: Record<import('../sound/score').Track, string>; download: DownloadFile }
+  cabinets: import('../typecase/types').CabinetLink[]
+  typeface: string
+  press: { day: number; path: string }[]
+  trials: { id: string; name: string; path: string; download: DownloadFile }[]
+  travelRuby: Record<string, Segment[]>
   directory: {
     day: number
     title: string
     goal: string
     wordCount: number
+    stop?: { title: string; task: string }
     grammar: Pick<Grammar, 'name'>
     path: string
   }[]
-  tests: Record<string, { path: string; choices: number[]; banks: Bank[] }>
+  tests: Record<
+    string,
+    {
+      path: string
+      choices: number[]
+      banks: Bank[]
+      topics?: string[]
+      coaching?: string
+      previous?: string
+      title?: string
+      postscript?: PinNote
+      download?: DownloadFile
+    }
+  >
   dictionary: { core: string; primary: string; dict: string[]; contexts: string[]; readings: string[] }
-  printable: { path: string; bytes: number }
+  printable: DownloadFile
   bundleSize: number
   workshops: { sound: string; meaning: string }
   handbook: string
   art: Record<string, string>
-  voice: { paths: string[]; regions: { path: string; bytes: number }[]; timed: string }
+  voice: {
+    duties: (import('../duty/record').DutyLink & { download: DownloadFile })[]
+    mailbags: { path: string; count: number; download: DownloadFile }[]
+    paths: string[]
+    regions: (DownloadFile & { journey: DownloadFile })[]
+    timed: string
+    editions: Record<string, { path: string; timeline: typeof import('../data/n1-timeline.json') }>
+    full: DownloadFile[]
+  }
   all: string
 }
 type ShortEntry = Parameters<typeof useDictionary>[0]
@@ -52,7 +83,7 @@ export async function cached(path: string) {
 // The very first navigation can run before clients.claim(). Use the same
 // scoped stores as the worker, so the first lesson can still reopen offline.
 export async function resource(path: string, signal?: AbortSignal, forceSave = false) {
-  if (!/^(?:(?:data|art|voice)\/[a-zA-Z0-9_-]+\.(?:webp|pack|mp3|json)|catalog\.json)$/.test(path))
+  if (!/^(?:(?:data|art|voice)\/[a-zA-Z0-9_-]+\.(?:webp|pack|mp3|json|woff2)|catalog\.json)$/.test(path))
     throw Error('资源地址无效')
   const url = new URL(path, scope())
   if (path === 'catalog.json') return fetch(url, { signal, cache: 'no-store' })
@@ -83,6 +114,7 @@ export async function initCatalog() {
     .content.replace(/^\.\//, '')
   catalog = await json<Catalog>(path)
   directory = catalog.directory
+  useRuby(catalog.travelRuby)
   for (const [id, paper] of Object.entries(catalog.tests)) choiceCounts[id] = paper.choices
 }
 const loading = new Map<string, Promise<unknown>>()
@@ -113,10 +145,7 @@ export function loadLesson(day: number) {
     if (dictionaryLevel < 2) {
       for (const w of [...chunk.terms, ...chunk.lesson.words]) terms.set(wordId(w), w)
       if (!dictionaryLevel) putWords([...terms.values()].filter((w) => !w.supplement))
-      useDictionary(
-        primary,
-        [...terms.values()].filter((w) => w.supplement),
-      )
+      useDictionary(primary, [...terms.values()].filter((w) => w.supplement).concat(practiceWords))
     }
     return chunk.lesson
   })
@@ -124,11 +153,48 @@ export function loadLesson(day: number) {
 export function useLesson(day: number): Course {
   return use(loadLesson(day))
 }
-export function usePaper(id: string) {
+export function useCabinet(day: number) {
+  const link = catalog.cabinets[day - 1]
   return use(
-    once('exam:' + id, async () => {
-      const questions = await json<Question[]>(catalog.tests[id].path)
-      putPaper(id, questions)
+    once(link.path, async () => {
+      const cabinet = await json<import('../typecase/types').Cabinet>(link.path)
+      if (dictionaryLevel < 2) {
+        for (const item of cabinet.trays.flatMap((t) => t.sorts))
+          if (item.source === '补充') {
+            const w = { ...item.word, supplement: true }
+            terms.set(wordId(w), w)
+          }
+        useDictionary(primary, [...terms.values()].filter((w) => w.supplement).concat(practiceWords))
+      }
+      return cabinet
+    }),
+  )
+}
+export function useIssue(day: number) {
+  const entry = catalog.press.find((e) => e.day === day)
+  if (!entry) throw Error('未找到本期小报')
+  return use(once(entry.path, () => json<import('../../content/press/types').Issue>(entry.path)))
+}
+export function useDuty(path: string) {
+  return use(once(path, () => json<import('../duty/record').Assignment>(path)))
+}
+export function usePacket(path: string) {
+  return use(once(path, () => json<import('../../content/trial/types').Packet>(path)))
+}
+export function useCoaching(id: string) {
+  const path = catalog.tests[id].coaching
+  if (!path) throw Error('没有这套卷的考后练习')
+  return use(once(path, () => json<import('../study/progress').FollowUp[]>(path)))
+}
+export function usePaper(id: string, prior = false) {
+  const key = prior ? 'legacy/' + id : id
+  const row = catalog.tests[id]
+  return use(
+    once('exam:' + key, async () => {
+      const path = prior ? row.previous : row.path
+      if (!path) throw Error('没有这一版试卷')
+      const questions = await json<Question[]>(path)
+      putPaper(key, questions)
       return questions
     }),
   )
@@ -162,10 +228,7 @@ export async function loadDictionary(full = true) {
     dictionaryLevel = 1
     primary = teaching
     putWords(core)
-    useDictionary(
-      primary,
-      [...terms.values()].filter((w) => w.supplement),
-    )
+    useDictionary(primary, [...terms.values()].filter((w) => w.supplement).concat(practiceWords))
   })
   if (!full) return
   return once('dictionary:full', async () => {
@@ -174,18 +237,16 @@ export async function loadDictionary(full = true) {
       Promise.all(d.dict.map((k) => json<ShortEntry>(k))),
     ])
     dictionaryLevel = 2
-    useDictionary(primary.concat(refs.flat()), glosses.flat())
+    useDictionary(primary.concat(refs.flat()), glosses.flat().concat(practiceWords))
     terms.clear()
   })
 }
-export const downloadInfo = (zone: number) =>
-  zone === -2
-    ? catalog.printable
-    : zone === -1
-      ? { path: catalog.all, bytes: catalog.bundleSize }
-      : catalog.voice.regions[zone]
-export const manifest = async (zone: number, signal?: AbortSignal): Promise<ResourcePair[]> =>
-  (await resource(downloadInfo(zone).path, signal)).json()
+export function useMailbag(day: number) {
+  const { path } = catalog.voice.mailbags[day - 1]
+  return use(once(path, () => json<import('../postoffice/types').Mailbag>(path)))
+}
+export const manifest = async (file: DownloadFile, signal?: AbortSignal): Promise<ResourcePair[]> =>
+  (await resource(file.path, signal)).json()
 export async function saveResources(
   files: ResourcePair[],
   signal: AbortSignal,

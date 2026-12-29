@@ -1,0 +1,50 @@
+{
+  "postcard": {
+    "duration": 48.0,
+    "bytes": 672672,
+    "sha256": "97c0c7f84e13a9406c09169d4dd29907ee3dfbde46eacf2569e89318a7d27099",
+    "loop": true
+  },
+  "hakata": {
+    "duration": 19.2,
+    "bytes": 230976,
+    "sha256": "34444c1b66bc498331bfd12a032062e0b2d8753d3d7165765cf1a6edddc55019",
+    "loop": true
+  },
+  "unzen": {
+    "duration": 21.2,
+    "bytes": 255168,
+    "sha256": "f1cd5ced5126893c9321095a2be2ce7baeb729410721fd0fd4cde2f87b4c9950",
+    "loop": true
+  },
+  "paper": {
+    "duration": 0.528,
+    "bytes": 4608,
+    "sha256": "91a4861607a449856f18a3a46f2d247a958486d129d90a68096022510e4fb582",
+    "loop": false
+  },
+  "stamp": {
+    "duration": 0.35,
+    "bytes": 3264,
+    "sha256": "4c2210245f46b85579b736441b3322c34ce2055abf7859c0f8d6069754f04e69",
+    "loop": false
+  },
+  "check": {
+    "duration": 0.129,
+    "bytes": 1536,
+    "sha256": "43eec70eb81159c8618ec492dab146eb4c02366890ec3eba8406a9e189961a19",
+    "loop": false
+  },
+  "erase": {
+    "duration": 0.547,
+    "bytes": 4800,
+    "sha256": "ba8a7d58f54b65aa1eb934fbb74f7e603428b20845424a32ba3d3b0d241a1883",
+    "loop": false
+  },
+  "arrival": {
+    "duration": 1.367,
+    "bytes": 16992,
+    "sha256": "1c5bb2f28004286e19e40b7a7d6808f7a674b2a2dca31c39ec4d4a9a2c10c953",
+    "loop": false
+  }
+}

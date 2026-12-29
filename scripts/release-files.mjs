@@ -29,6 +29,7 @@ export function releaseFiles(root) {
       'open.js',
       'credits.txt',
       'fonts/OFL.txt',
+      'fonts/Journal-OFL.txt',
     ]),
   ].sort()
 }

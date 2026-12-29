@@ -1,3 +1,4 @@
+import { quietMedia } from './quiet-media.mjs'
 /** Compare the previous and current offline cache at one origin in an isolated Chromium profile. */
 import { readFileSync, writeFileSync, mkdtempSync, mkdirSync } from 'node:fs'
 import { join, resolve } from 'node:path'
@@ -64,6 +65,7 @@ async function start(root) {
     headless: true,
     reducedMotion: 'reduce',
   })
+  await quietMedia(ctx)
   p = ctx.pages()[0]
   p.setDefaultTimeout(12000)
   p.on('console', (m) => {
@@ -117,7 +119,16 @@ try {
   await start(prior)
   await p.locator('.status-dot.ready').waitFor({ timeout: 45000 })
   assert.ok((await cache()).includes(evidence.oldCache))
-  await click('五十音')
+  if (await p.locator('.main-nav').getByRole('button', { name: '五十音', exact: true }).count()) {
+    await p.locator('.main-nav').getByRole('button', { name: '五十音', exact: true }).click()
+  } else {
+    await p.locator('.main-nav').getByRole('button', { name: '工具', exact: true }).click()
+    await p.locator('[aria-controls="tools-study"]').click()
+    await p
+      .locator('#tools-study')
+      .getByRole('button', { name: /五十音/ })
+      .click()
+  }
   await click('片假名')
   await click('平假名')
   await click('测测记忆')
@@ -143,6 +154,8 @@ try {
   await click('标记回看')
   await click('设置')
   await p.getByLabel('旅行者昵称').fill('远山')
+  const previousModelOptions = p.locator('button[aria-controls="model-fields"][aria-expanded="false"]')
+  if (await previousModelOptions.isVisible()) await previousModelOptions.click()
   await p.getByLabel('Base URL').fill('https://unit-test.invalid/v1')
   await p.getByLabel('日常模型 Model').fill('guide-dummy')
   const marker = 'fixture.' + crypto.randomUUID()
@@ -238,7 +251,10 @@ try {
   await p.goto('/#exam/N4')
   await p.locator('.numbers .flagged').first().waitFor()
   await click('设置')
-  assert.equal(await p.getByLabel('日常模型 Model').inputValue(), 'guide-dummy')
+  await p.getByLabel('旅行者昵称').waitFor()
+  const modelOptions = p.locator('button[aria-controls="model-fields"][aria-expanded="false"]')
+  if (await modelOptions.isVisible()) await modelOptions.click()
+  assert.equal(await p.getByLabel(/日常模型/).inputValue(), 'guide-dummy')
   let matched = false
   await p.route('https://unit-test.invalid/**', async (route) => {
     const request = route.request()

@@ -1,3 +1,4 @@
+import { quietMedia } from './quiet-media.mjs'
 /** Stress all stops, map widths, actual decoded pictures, offline fonts and Day 95 reading in two engines. */
 import { chromium, firefox } from 'playwright'
 import assert from 'node:assert/strict'
@@ -20,6 +21,7 @@ const ctx = useFirefox
       ...settings,
     })
   : await (await chromium.launch()).newContext(settings)
+await quietMedia(ctx)
 const page = ctx.pages()[0] ?? (await ctx.newPage())
 const browser = ctx.browser()
 const widths = [

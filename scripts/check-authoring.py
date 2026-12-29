@@ -2,7 +2,10 @@
 
 The short check uses the existing index keys of packs it does not synthesize.
 --full-audio also reconstructs those indexes, all MP3 packs and the offline N1
-track. Neither run plays audio, downloads a dictionary or starts a web server.
+track. Both checks require byte equality (normalizing JSON line endings).
+--portable checks the short sample's MP3 streams and waveforms instead of
+requiring identical encoded bytes. All authored input still has to match.
+No mode plays audio, downloads a dictionary or starts a web server.
 """
 import argparse
 import hashlib
@@ -26,7 +29,9 @@ def digest(path):
     return hashlib.sha256(raw).digest()
 
 
-def check(folder, full):
+def check(folder, full, portable=False):
+    if full and portable:
+        raise ValueError('--portable applies only to the short audio sample')
     groups = {p.stem[6:] for p in (ROOT / 'content').glob('voice-*.json')}
     selected = groups if full else SAMPLE
     # contrast is a hand-authored input. All other narration sources are
@@ -85,16 +90,33 @@ def check(folder, full):
 
     changed = [name for name in sorted(generated) if not (folder / name).is_file() or
                digest(folder / name) != digest(ROOT / name)]
-    if changed:
-        raise RuntimeError('Regenerated files differ: ' + ', '.join(changed))
+    # The only platform-dependent files are the five MP3 streams and their
+    # byte ranges. In particular, keep content/voice-*.json (including text,
+    # speed, pitch and accent) in the exact comparison.
+    encoded = {
+        *(f'src/data/voice-{g}.json' for g in SAMPLE),
+        *(f'public/voice/{g}.pack' for g in SAMPLE),
+    }
+    rejected = [name for name in changed if not portable or name not in encoded]
+    if rejected:
+        raise RuntimeError('Regenerated files differ: ' + ', '.join(rejected))
+    if portable:
+        # Check both streams even for byte-identical packs.
+        py('compare-clips.py', str(ROOT), *sorted(SAMPLE))
     keys = sum(len(json.loads((folder / f'src/data/voice-{g}.json').read_bytes())) for g in selected)
-    print(json.dumps({'matched': len(generated), 'packs': len(selected), 'voiceKeys': keys,
-                      'timedTrack': full, 'jsonLineEndingsNormalized': True}))
+    report = {'matched': len(generated) - len(changed), 'packs': len(selected), 'voiceKeys': keys,
+              'timedTrack': full, 'jsonLineEndingsNormalized': True}
+    if portable:
+        report.update(portable=True, byteDifferences=changed)
+    print(json.dumps(report))
 
 
 if __name__ == '__main__':
     cli = argparse.ArgumentParser(description=__doc__)
-    cli.add_argument('--full-audio', action='store_true', help='rebuild all packs and the timed mix')
+    mode = cli.add_mutually_exclusive_group()
+    mode.add_argument('--full-audio', action='store_true', help='rebuild all packs and the timed mix')
+    mode.add_argument('--portable', action='store_true',
+                      help='compare decoded audio for the five sample packs, keeping JSON sources exact')
     options = cli.parse_args()
     SCRATCH.mkdir(exist_ok=True)
     if SCRATCH.resolve() != SCRATCH or not (ROOT / 'node_modules/tsx').is_dir():
@@ -103,4 +125,4 @@ if __name__ == '__main__':
         target = Path(temp).resolve()
         if target.parent != SCRATCH or target != Path(temp):
             raise RuntimeError('Unexpected temporary directory')
-        check(target, options.full_audio)
+        check(target, options.full_audio, options.portable)

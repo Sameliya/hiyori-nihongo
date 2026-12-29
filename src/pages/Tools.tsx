@@ -1,6 +1,17 @@
-import { useEffect, useMemo, useState, type ChangeEvent } from 'react'
+import { useEffect, useMemo, useRef, useState, type ChangeEvent } from 'react'
 import {
+  type LucideIcon,
+  ChevronDown,
   BookHeadphones,
+  Route,
+  Images,
+  Stamp,
+  ClipboardCheck,
+  SquareKanban,
+  Ticket,
+  Map as MapIcon,
+  MailOpen,
+  Newspaper,
   Files,
   TextSelect,
   Languages,
@@ -27,7 +38,7 @@ import {
   Volume2,
   X,
 } from 'lucide-react'
-import { useApp, dayPath, shorten, type Panel, type Popup } from '../lib/app'
+import { useApp, dayPath, shorten, isStudyAid, type Panel, type Popup } from '../lib/app'
 import {
   completed,
   dateKey,
@@ -57,51 +68,248 @@ import { Growth, Passport } from './Growth'
 import { kanaByGlyph } from '../data/kana'
 import './tools.css'
 
-const menu = [
-  ['音读', '汉字音读推演工坊', Languages, '从韵尾和声旁猜读音'],
-  ['辨义', '日中同形异义防坑表', TextSelect, '用例句分清日中词义'],
-  ['练习', '听说读写练习', BookHeadphones, '听写、跟读、精读、写作'],
-  ['词典', '日中词典', BookOpen, '日语、罗马音或中文'],
-  ['语法', '语法手册', Library, '查接续，比较相近用法'],
-  ['收藏', '生词本与摘抄', BookMarked, '收藏、标签、导出'],
-  ['错题', '错题本', Flag, '重做答错的题'],
-  ['笔记', '旅途笔记', FilePenLine, '写例句，记下疑问'],
-  ['复习', '复习', History, '今天要复习的卡片'],
-  ['发音', '发音与跟读', Mic, '朗读、变速与回放'],
-  ['伴学', '小晴伴学', MessagesSquare, '纠错、对话、复盘'],
-  ['成长', '成长报告', Star, '学习日历和模考成绩'],
-  ['成就', '御朱印与成就', Trophy, '看旅途见闻，收集印章'],
-  ['离线', '离线课件', ArrowDownToLine, '按地区下载范读'],
-  ['存档', '备份与恢复', Files, '换设备前导出进度'],
-  ['设置', '设置与 AI', Settings2, '昵称与模型连接'],
-] as const
-function Menu() {
-  const { open, go } = useApp()
+type Tool =
+  | readonly [panel: Panel, label: string, icon: LucideIcon, summary: string]
+  | readonly [key: string, label: string, icon: LucideIcon, summary: string, route: string]
+type ToolGroup = {
+  id: string
+  title: string
+  icon: LucideIcon
+  preview: string
+  tools: Tool[]
+}
+
+const toolGroups: ToolGroup[] = [
+  {
+    id: 'trip',
+    title: '旅程与来信',
+    icon: MailOpen,
+    preview: '地图、委托、信箱、相册',
+    tools: [
+      ['地图', '来信地图', MapIcon, '按地区找信，按课号找车站', 'postmap'],
+      ['闯关', '沿途委托', Flag, '挑一站试试', 'adventure'],
+      ['来信', '旅途信箱', MailOpen, '读信和回信', 'letters'],
+      ['相册', '沿途相册', Images, '看图回想日语', 'photos'],
+      ['珍藏', '旅途收藏', Stamp, '纪念物和到访章', 'keepsakes'],
+      ['起点', '找个起点', Ticket, '试试几件小差事', 'departure'],
+    ],
+  },
+  {
+    id: 'recall',
+    title: '回想与复习',
+    icon: History,
+    preview: '今日回想、复习卡、错题、值班',
+    tools: [
+      ['今日', '今日回想', Route, '从今天到期的内容开始', 'today'],
+      ['复习', '复习卡片', History, '翻卡回想，给记忆打分', 'review'],
+      ['错题', '错题本', Flag, '重做答错的题'],
+      ['回访', '旅途回访', Route, '换个场景再试', 'recall'],
+      ['值班', '替林值班', ClipboardCheck, '听留言，找依据，隔天回电', 'duty'],
+      ['邮局', '车站小邮局', BookHeadphones, '听词投递，写假名', 'office'],
+      ['活字', '活字房', SquareKanban, '拣字，隔天写读音', 'typecase'],
+      ['小报', '沿途小报', Newspaper, '校对进阶语法', 'press'],
+    ],
+  },
+  {
+    id: 'study',
+    title: '查词与练习',
+    icon: BookOpen,
+    preview: '词典、语法、听写、跟读',
+    tools: [
+      ['词典', '日中词典', BookOpen, '日语、罗马音或中文'],
+      ['语法', '语法手册', Library, '查接续，辨用法'],
+      ['假名', '五十音', Languages, '平假名、片假名和手写', 'kana'],
+      ['练习', '听说读写练习', BookHeadphones, '听写、精读、写作', 'practice'],
+      ['发音', '发音与跟读', Mic, '变速朗读和回放'],
+      ['音读', '汉字音读推演工坊', Languages, '从韵尾和声旁猜读音', 'sound-laws'],
+      ['辨义', '日中同形异义防坑表', TextSelect, '看例句分清两种词义', 'contrast'],
+      ['伴学', '小晴伴学', MessagesSquare, '纠错、对话、复盘'],
+    ],
+  },
+  {
+    id: 'exams',
+    title: '备考与模考',
+    icon: ClipboardCheck,
+    preview: '周测、短卷、整卷、N1 记录',
+    tools: [
+      ['备考', 'N1 备考记录', ClipboardCheck, '看首答和考后练习', 'readiness'],
+      ['周测', '周测纪念章', Stamp, '每七课一场，共十四枚', 'exam/weekly'],
+      ['短卷', 'N1 独立短卷', Files, '试做二十道题', 'trial'],
+      ['模考', '阶段模拟考', Trophy, '各级试卷和三套 N1 整卷', 'exam'],
+      ['进阶', 'N1 词汇加练', BookOpen, '辨用法，读短文', 'advanced'],
+    ],
+  },
+  {
+    id: 'notebook',
+    title: '我的手帐',
+    icon: FilePenLine,
+    preview: '生词、笔记、成长、成就',
+    tools: [
+      ['收藏', '生词本与摘抄', BookMarked, '收藏、标签和导出'],
+      ['笔记', '旅途笔记', FilePenLine, '写例句，记疑问'],
+      ['成长', '成长报告', Star, '学习日历和模考成绩'],
+      ['成就', '御朱印与成就', Trophy, '旅途见闻与印章'],
+    ],
+  },
+]
+const utilities: Tool[] = [
+  ['离线', '离线课件', ArrowDownToLine, '下载课程和录音'],
+  ['存档', '备份与恢复', Files, '导入或导出学习进度'],
+  ['设置', '设置与 AI', Settings2, '昵称、声音、内测和模型连接'],
+]
+const menu = [...toolGroups.flatMap((group) => group.tools), ...utilities]
+const aliases: Record<string, string> = {
+  地图: '铁路地图 巡礼 路线 课程目录',
+  起点: '入门 基础 分级 定位',
+  词典: '字典 查词 查单词 翻译',
+  发音: '录音 口语 高低音 声调 调型',
+  假名: '50音 字帖 笔顺',
+  练习: '作文 听力 口语 阅读 翻译',
+  复习: '记忆卡 背单词 温习',
+  伴学: 'AI伴学 提问 批改',
+  活字: '汉字 写假名',
+  邮局: '单词 词袋',
+  模考: '模拟考试 JLPT N5 N4 N3 N2',
+  周测: '周考 徽章',
+  收藏: '生词簿 单词本 书签',
+  存档: '换机 存档 导出数据',
+  设置: '音量 音效 背景音 背景音乐 静音 内测记录 服务地址 密钥 API',
+}
+const normalizeSearch = (value: string) => value.normalize('NFKC').toLowerCase().replace(/\s+/g, '')
+
+// Switching to a child dialog unmounts the index. Keep its place only for
+// this exact entry in the dialog stack, never in the learner's saved data.
+const toolPositions = new WeakMap<Popup, { section: string; query: string; selected: string }>()
+function Menu({ popup }: { popup: Popup }) {
+  const { open, go, assessment } = useApp()
+  const [previous] = useState(() => toolPositions.get(popup))
+  const [section, expand] = useState(previous?.section ?? '')
+  const [query, setQuery] = useState(previous?.query ?? '')
+  const search = useRef<HTMLInputElement>(null)
+  const selected = useRef<HTMLButtonElement>(null)
+  useEffect(() => {
+    if (!previous) return
+    const frame = requestAnimationFrame(() => selected.current?.focus())
+    return () => cancelAnimationFrame(frame)
+  }, [previous])
+  const allowed = (tool: Tool) => !assessment || tool.length === 5 || !isStudyAid(tool[0])
+  const term = normalizeSearch(query)
+  const matches = term
+    ? menu
+        .filter(allowed)
+        .filter(([key, label, , hint]) =>
+          [key, label, hint, aliases[key] ?? ''].some((part) => normalizeSearch(part).includes(term)),
+        )
+    : []
+  function clear() {
+    setQuery('')
+    search.current?.focus()
+  }
+  function item(tool: Tool, compact = false) {
+    const [key, label, Icon, summary] = tool
+    return (
+      <button
+        key={key}
+        ref={previous?.selected === key ? selected : undefined}
+        onClick={() => {
+          if (tool.length === 5) return go(tool[4])
+          toolPositions.set(popup, { section, query, selected: key })
+          open(tool[0])
+        }}
+      >
+        <Icon aria-hidden="true" />
+        <span>
+          <b>{label}</b>
+          {!compact && <small>{summary}</small>}
+        </span>
+        {!compact && <ChevronRight aria-hidden="true" />}
+      </button>
+    )
+  }
   return (
-    <div className="tool-list">
-      {menu.map(([key, label, Icon, summary]) => (
-        <button
-          key={key}
-          onClick={() =>
-            key === '音读'
-              ? go('sound-laws')
-              : key === '辨义'
-                ? go('contrast')
-                : key === '练习'
-                  ? go('practice')
-                  : key === '复习'
-                    ? go('review')
-                    : open(key)
-          }
-        >
-          <Icon />
-          <span>
-            <b>{label}</b>
-            <small>{summary}</small>
-          </span>
-          <ChevronRight />
+    <div className="tool-groups">
+      {assessment && (
+        <button className="link tool-exam" onClick={() => go(assessment.route)}>
+          {assessment.name} · 交卷后可查词，回到答卷 <ChevronRight />
         </button>
-      ))}
+      )}
+      <div className="tool-query">
+        <Search aria-hidden="true" />
+        <input
+          type="search"
+          ref={search}
+          aria-label="搜索工具"
+          placeholder="搜索工具，如听写、错题"
+          value={query}
+          maxLength={80}
+          autoComplete="off"
+          onChange={(e) => setQuery(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === 'Escape' && query && !e.nativeEvent.isComposing) {
+              e.preventDefault()
+              clear()
+            }
+          }}
+        />
+        {query && (
+          <button aria-label="清空工具搜索" onClick={clear}>
+            <X aria-hidden="true" />
+          </button>
+        )}
+      </div>
+      <p role="status" className="tool-results">
+        {term &&
+          (matches.length
+            ? `找到 ${matches.length} 个工具`
+            : '没有找到。换个词试试，或清空搜索查看分类。')}
+      </p>
+      {term ? (
+        <div className="tool-list">{matches.map((tool) => item(tool))}</div>
+      ) : (
+        <>
+          {toolGroups.map(({ id, title, icon: Icon, preview, tools }) => {
+            const active = section === id
+            const aidHidden = id === 'study' && assessment
+            return (
+              <section className="tool-section" key={id} data-kind={id}>
+                <h3>
+                  <button
+                    className="tool-tab"
+                    aria-controls={'tools-' + id}
+                    aria-expanded={active}
+                    onClick={(event) => {
+                      expand(active ? '' : id)
+                      const target = event.currentTarget
+                      if (!active)
+                        requestAnimationFrame(() => {
+                          if (target.getAttribute('aria-expanded') === 'true')
+                            target.scrollIntoView({ block: 'start', behavior: 'instant' })
+                        })
+                    }}
+                  >
+                    <span className="tool-mark">
+                      <Icon aria-hidden="true" />
+                    </span>
+                    <span>
+                      <span id={'tools-title-' + id}>{aidHidden ? '日语练习' : title}</span>
+                      <small id={'tools-preview-' + id}>
+                        {aidHidden ? '五十音、听写、精读' : preview}
+                      </small>
+                    </span>
+                    <ChevronDown aria-hidden="true" />
+                  </button>
+                </h3>
+                <div id={'tools-' + id} hidden={!active}>
+                  {active && (
+                    <div className="tool-list">{tools.filter(allowed).map((tool) => item(tool))}</div>
+                  )}
+                </div>
+              </section>
+            )
+          })}
+          <div className="tool-utilities">{utilities.map((tool) => item(tool, true))}</div>
+        </>
+      )}
     </div>
   )
 }
@@ -393,7 +601,11 @@ function Handbook({ query = '' }: { query?: string }) {
 }
 function Collection({ query = '' }: { query?: string }) {
   const { p, commit, go } = useApp()
-  const [category, setCategory] = useState(query === '笔记' ? '笔记' : '单词')
+  const [category, setCategory] = useState<string>(() =>
+    query === '笔记'
+      ? '笔记'
+      : (query && Object.values(p.items).find((item) => item.front === query)?.kind) || '单词',
+  )
   const [keyword, setKeyword] = useState(query === '笔记' ? '' : query)
   const [show, setShow] = useState(12)
   const rows = Object.values(p.items).sort((a, b) => b.at - a.at)
@@ -794,7 +1006,7 @@ function Phonetics() {
           set(e.target.value)
         }}
       />
-      <p className="small muted">课内原句有离线范读，其他内容由系统日语语音朗读。</p>
+      <p className="small muted">输入课内原句可对照范读。自己写的句子也能录下、回放，文字留在本机。</p>
       {value.trim() && <Recorder key={value} standard={value.trim()} />}
       <div className="soft stack short">
         <div className="row split">
@@ -959,7 +1171,7 @@ export function ToolPanel({ popup }: { popup: Popup }) {
   useEffect(() => () => stop(), [panel])
   const title = menu.find((t) => t[0] === panel)?.[1] || '学习工具箱'
   const views: Record<Panel, React.ReactNode> = {
-    工具: <Menu />,
+    工具: <Menu popup={popup} />,
     词典: <Dictionary query={query} source={source} day={day} />,
     语法: <Handbook query={query} />,
     发音: <Phonetics />,
@@ -967,7 +1179,7 @@ export function ToolPanel({ popup }: { popup: Popup }) {
     笔记: <Notes day={day} />,
     错题: <ErrorBook query={query} />,
     成长: <Growth />,
-    设置: <Connection />,
+    设置: <Connection showModel={query === '模型'} />,
     存档: <Backup />,
     离线: <Downloads day={day || p.day} />,
     伴学: <Tutor query={query} source={source} day={day} />,

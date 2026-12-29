@@ -6,14 +6,14 @@ import type { Profile } from '../../src/lib/profile'
 test('地图放大后可用键盘返回站点，小屏画板整笔可达', async ({ page }) => {
   const measurements = []
   for (const [width, height] of [
-    [1440, 900],
+    ...(process.env.HIYORI_MOBILE === '1' ? [] : [[1440, 900]]),
     [390, 844],
     [320, 568],
   ]) {
     await page.setViewportSize({ width, height })
     await page.goto('/#map')
     const icon = (name: string) => page.getByRole('button', { name, exact: true }).first()
-    await expect(page.locator('.main-nav>button:visible')).toHaveCount(5)
+    await expect(page.locator('.main-nav>button:visible')).toHaveCount(4)
     await expect(page.locator('.ticket rt')).toHaveText('わたし')
     const button = await page.locator('.start-lesson').boundingBox(),
       ticket = await page.locator('.ticket').boundingBox()

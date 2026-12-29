@@ -214,7 +214,7 @@ export function KanaPage({ initial, lastKata, progress, choose, record, begin }:
             </button>
           </div>
         </div>
-        <div className="subtabs" aria-label="假名练习">
+        <div className="subtabs" role="group" aria-label="假名练习">
           {modes.map((m) => (
             <button key={m} aria-pressed={mode === m} onClick={() => change(item, m)}>
               {m === '手写' ? (
@@ -417,7 +417,6 @@ export function KanaPage({ initial, lastKata, progress, choose, record, begin }:
                   .map((c) => (
                     <button
                       key={c.glyph}
-                      aria-label={c.glyph}
                       aria-pressed={item === c}
                       onClick={() => {
                         change(c)
@@ -426,7 +425,12 @@ export function KanaPage({ initial, lastKata, progress, choose, record, begin }:
                     >
                       <span lang="ja">{c.glyph}</span>
                       <small>{c.romaji}</small>
-                      {learned(c.glyph) && <CheckCircle2 size={12} />}
+                      {learned(c.glyph) && (
+                        <>
+                          <CheckCircle2 size={12} aria-hidden="true" />
+                          <span className="visually-hidden">已练</span>
+                        </>
+                      )}
                     </button>
                   ))}
               </div>

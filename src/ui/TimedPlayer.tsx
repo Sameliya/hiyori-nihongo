@@ -1,24 +1,36 @@
 import { useEffect, useRef, useState } from 'react'
 import { Headphones, Play, LocateFixed } from 'lucide-react'
-import timeline from '../data/n1-timeline.json'
+import base from '../data/n1-timeline.json'
+import { blockKey, changedClock, coveredSlots, isFull } from '../lib/editions'
+import { useApp } from '../lib/app'
 import { mmss } from '../lib/app'
 import { stop } from '../lib/voice'
 import { resource, catalog } from '../lib/resources'
 import type { Sitting } from '../lib/profile'
 
+export const timelineFor = (id: string) => catalog?.voice.editions[id]?.timeline ?? base
 export const paperSeed = (s: Sitting, index: number) =>
-  (s.timed && s.id === 'N1' && index >= 71 ? timeline.orderSeed : s.seed) + index
-export const slotAt = (elapsed: number) =>
+  (s.timed && isFull(s.id) && index >= 71 ? timelineFor(s.id).orderSeed : s.seed) + index
+export const slotAt = (elapsed: number, timeline = base) =>
   timeline.items.find((item) => elapsed < item.end) ?? timeline.items.at(-1)!
-function position(deadline: number) {
+function position(deadline: number, timeline = base) {
   return Math.max(0, Math.min(timeline.total, timeline.total - (deadline - Date.now()) / 1000))
 }
-type Props = { sitting: Sitting; elapsed: number; following: boolean; follow: () => void }
-export function TimedPlayer({ sitting, elapsed, following, follow }: Props) {
+type Props = {
+  sitting: Sitting
+  startHere: boolean
+  elapsed: number
+  following: boolean
+  follow: () => void
+}
+export function TimedPlayer({ sitting, startHere, elapsed, following, follow }: Props) {
+  const { commit } = useApp()
+  const timeline = timelineFor(sitting.id)
   const el = useRef<HTMLAudioElement>(null)
   const [status, setStatus] = useState<'loading' | 'live' | 'retry' | 'blocked'>('loading')
   const [version, retry] = useState(0)
-  const mark = slotAt(elapsed)
+  const track = catalog.voice.editions[sitting.id]?.path ?? catalog.voice.timed
+  const mark = slotAt(elapsed, timeline)
   const review = elapsed >= timeline.review
   const preview =
     mark.preview != null && elapsed >= mark.preview && mark.resume != null && elapsed < mark.resume
@@ -28,8 +40,8 @@ export function TimedPlayer({ sitting, elapsed, following, follow }: Props) {
   const label = review ? '检查答案' : preview ? '预读选项' : answering ? '作答时间' : '正在听题'
   async function begin() {
     const audio = el.current
-    if (!audio || !Number.isFinite(audio.duration)) return
-    audio.currentTime = position(sitting.deadline)
+    if (!audio || document.hidden || !Number.isFinite(audio.duration)) return
+    audio.currentTime = position(sitting.deadline, timeline)
     try {
       await audio.play()
       if (el.current === audio) setStatus('live')
@@ -41,18 +53,28 @@ export function TimedPlayer({ sitting, elapsed, following, follow }: Props) {
     const audio = el.current!
     stop()
     const controller = new AbortController()
+    let asked = startHere || version > 0
+    const onHide = () => {
+      if (!document.hidden) return
+      asked = false
+      audio.pause()
+    }
+    document.addEventListener('visibilitychange', onHide)
     let url = ''
     async function load() {
       try {
-        const r = await resource(catalog.voice.timed, controller.signal)
+        const r = await resource(track, controller.signal)
         if (!r.ok) throw Error()
         const blob = await r.blob()
         if (controller.signal.aborted) return
         url = URL.createObjectURL(blob)
-        audio.onloadedmetadata = () => void begin()
+        audio.onloadedmetadata = () => {
+          if (asked && !document.hidden) void begin()
+          else setStatus('blocked')
+        }
         audio.onerror = () => setStatus('retry')
         audio.onpause = () => {
-          if (position(sitting.deadline) < timeline.total - 1) setStatus('blocked')
+          if (position(sitting.deadline, timeline) < timeline.total - 1) setStatus('blocked')
         }
         audio.src = url
       } catch {
@@ -61,13 +83,33 @@ export function TimedPlayer({ sitting, elapsed, following, follow }: Props) {
     }
     void load()
     return () => {
+      document.removeEventListener('visibilitychange', onHide)
       controller.abort()
       audio.onerror = audio.onloadedmetadata = audio.onpause = null
       audio.pause()
       audio.removeAttribute('src')
+      audio.load()
       if (url) URL.revokeObjectURL(url)
     }
-  }, [version, sitting.deadline])
+  }, [version, sitting.deadline, sitting.id, startHere, track])
+  function credit() {
+    const audio = el.current
+    if (
+      changedClock(sitting, track) ||
+      !audio ||
+      !audio.played.length ||
+      audio.muted ||
+      audio.volume === 0
+    )
+      return
+    const credited = coveredSlots(timeline.items, audio.played, sitting.played)
+    if (!credited.length) return
+    commit((p) => {
+      const active = p.attempts[sitting.id]
+      if (blockKey(active) !== blockKey(sitting) || active.break || active.stage !== 1) return
+      for (const q of credited) if (!active.played.includes(q)) active.played.push(q)
+    })
+  }
   useEffect(() => {
     const audio = el.current
     if (!audio || status !== 'live') return
@@ -76,7 +118,7 @@ export function TimedPlayer({ sitting, elapsed, following, follow }: Props) {
   }, [elapsed, status])
   return (
     <div className="track">
-      <audio ref={el} aria-label="N1 限时听解录音" preload="auto" />
+      <audio ref={el} aria-label="N1 限时听解录音" preload="auto" onTimeUpdate={credit} />
       <div className="row split wrap">
         <span className="row">
           <Headphones size={18} />
@@ -113,7 +155,7 @@ export function TimedPlayer({ sitting, elapsed, following, follow }: Props) {
       )}
       <small>
         {sitting.index >= 99
-          ? '第 100、101 题共用一段材料，先听男女双方的需求。'
+          ? '第 100、101 题共用一段材料，留意双方的意见和条件。'
           : '选项按录音顺序标号。查看其他题不影响音轨，离开后计时继续。'}
       </small>
     </div>

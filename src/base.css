@@ -16,22 +16,29 @@
   font-weight: 200 900;
   font-display: swap;
 }
+@font-face {
+  font-family: HiyoriJournal;
+  src: url('./fonts/HiyoriJournal.woff2') format('woff2');
+  font-weight: 400;
+  font-display: swap;
+}
 :root {
-  --ink: #1e3237;
-  --secondary: #455658;
-  --faint: #58696b;
-  --red: #bd3e27;
-  --red2: #9f2c18;
-  --teal: #176955;
-  --line: #dde2de;
-  --sand: #f6f7f4;
-  --wash: #f2f5f2;
-  --paper: #fff;
+  --hand: HiyoriJournal, 'Kaiti SC', STKaiti, KaiTi, var(--serif);
+  --ink: #372f27;
+  --secondary: #564f46;
+  --faint: #695f54;
+  --red: #aa402b;
+  --red2: #932d1f;
+  --teal: #1f6659;
+  --line: #dfd4c0;
+  --sand: #f4eee1;
+  --wash: #f6efe2;
+  --paper: #fffdf6;
   --ui: HiyoriSC, 'Noto Sans SC', 'PingFang SC', 'Microsoft YaHei', sans-serif;
   --serif: HiyoriTitle, 'Noto Serif SC', 'Source Han Serif SC', 'Songti SC', SimSun, serif;
   --ja: HiyoriJP, 'Noto Sans JP', 'Yu Gothic', 'Hiragino Kaku Gothic ProN', sans-serif;
   --jserif: 'Noto Serif JP', 'Yu Mincho', var(--ja);
-  --shadow: 0 1px 2px #1d292907;
+  --shadow: 0 1px 3px #51392112;
   --ease: cubic-bezier(0.22, 1, 0.36, 1);
   font-family: var(--ui);
   font-size: 15px;
@@ -517,7 +524,7 @@ progress {
 }
 ::selection {
   background: #ffdc99;
-  color: #1e3237;
+  color: #372f27;
 }
 body:lang(zh-CN) {
   line-break: strict;
@@ -527,4 +534,48 @@ body:lang(zh-CN) {
 }
 button:disabled {
   opacity: 0.48;
+}
+/* Covers native hidden controls even if a component normally uses flex. */
+[hidden] {
+  display: none !important;
+}
+:focus-visible {
+  outline-offset: 3px;
+}
+@media (max-width: 840px) {
+  button,
+  input,
+  select,
+  textarea {
+    touch-action: manipulation;
+  }
+  button,
+  .token,
+  [role='button'] {
+    -webkit-tap-highlight-color: #a54a2e1f;
+  }
+  button:active:not(:disabled) {
+    opacity: 0.86;
+  }
+  .page-title h1,
+  .page-title h2 {
+    font: 400 clamp(23px, 6.1vw, 32px)/1.4 var(--hand);
+    -webkit-text-stroke: 0.3px;
+  }
+  .main-wrap :where(input:not([type='checkbox'], [type='radio'], [type='range']), textarea, select),
+  dialog :where(input:not([type='checkbox'], [type='radio'], [type='range']), textarea, select) {
+    font-size: max(16px, 1em);
+  }
+  :is(.btn, .chip, .icon, .link, .sound, .answer, summary):not(.pin, .boss-tag) {
+    scroll-margin-block: 75px calc(94px + env(safe-area-inset-bottom));
+  }
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  clip-path: inset(50%);
+  overflow: hidden;
+  white-space: nowrap;
 }

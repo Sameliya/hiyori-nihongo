@@ -419,3 +419,52 @@
   color: var(--secondary);
   font-weight: 500;
 }
+
+/* Keep the touch surface inside the cutout and the home indicator on standalone phones. */
+.site-header {
+  padding-top: env(safe-area-inset-top);
+}
+.main-wrap,
+.topbar {
+  max-width: calc(100% - 2 * max(env(safe-area-inset-left), env(safe-area-inset-right)));
+}
+@media (max-width: 840px) {
+  .main-nav {
+    padding-inline: max(5px, env(safe-area-inset-left)) max(5px, env(safe-area-inset-right));
+  }
+  .modal,
+  .modal.slim,
+  .modal.wide {
+    max-height: min(
+      93dvh,
+      calc(100dvh - 2 * max(env(safe-area-inset-top), env(safe-area-inset-bottom)) - 8px)
+    );
+    max-width: calc(100% - 2 * max(env(safe-area-inset-left), env(safe-area-inset-right)) - 12px);
+  }
+}
+@media (max-height: 610px) and (max-width: 480px) {
+  .site-header .topbar {
+    height: 48px;
+  }
+}
+.focused-header .topbar {
+  height: 44px;
+  gap: 6px;
+}
+.focused-header .topbar .brand > svg {
+  width: 29px;
+  height: 29px;
+}
+.focused-header .brand strong {
+  font-size: 17px;
+}
+.focused-header .topbar > span {
+  font-size: clamp(12px, 3.4vw, 14px);
+  color: var(--note-muted);
+}
+.focused-header ~ .main-wrap .timed-run > .page-title {
+  top: calc(45px + env(safe-area-inset-top));
+}
+.focused-header ~ .main-wrap .trial-controls {
+  bottom: env(safe-area-inset-bottom);
+}

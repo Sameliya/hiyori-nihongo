@@ -1,0 +1,193 @@
+.encounter-proof {
+  --proof-teal: #27534d;
+  position: relative;
+  border: 1px solid #d5bd9c;
+  border-radius: 4px 11px 4px 7px;
+  background: var(--paper-grain), #f8efd9;
+  box-shadow: 0 2px 0 #bba07b4a;
+  color: var(--note-ink);
+  padding: 6px 12px 12px;
+  min-width: 0;
+  text-align: left;
+}
+.proof-caption,
+.proof-attach,
+.proof-fragment,
+.proof-grip,
+.proof-hint,
+.encounter-saved > div,
+.encounter-forward {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.proof-caption {
+  justify-content: space-between;
+}
+.proof-caption h3 {
+  margin: 0;
+  color: #743729;
+  font: 400 20px/1.4 var(--hand);
+  -webkit-text-stroke: 0.25px;
+}
+.proof-caption h3:focus {
+  outline: none;
+}
+.adventure .proof-hint {
+  min-height: 44px;
+  font-size: 14px;
+  flex: none;
+  color: var(--proof-teal);
+}
+.proof-hint:disabled {
+  opacity: 1;
+  color: #6f5440;
+}
+.encounter-proof .proof-ask {
+  font-size: 15px;
+  line-height: 1.55;
+  margin: 0 0 9px;
+  text-align: left;
+}
+.proof-bank {
+  display: grid;
+  gap: 6px;
+}
+.adventure .proof-fragment {
+  /* The global button transform tween would lag the finger, then leave the
+     cancelled strip over a different label at the next touchstart. */
+  transition-property: background-color, border-color, color;
+  position: relative;
+  padding: 0 8px 0 0;
+  min-width: 0;
+  width: 100%;
+  min-height: 46px;
+  background: var(--paper-grain), #fffdf6;
+  color: var(--note-ink);
+  border: 1px solid #d4c2a9;
+  box-shadow: 0 1px 0 #cfb99970;
+  border-radius: 3px;
+  scroll-margin-block: 74px 90px;
+  text-align: left;
+}
+.proof-grip {
+  width: 30px;
+  flex: none;
+  align-self: stretch;
+  justify-content: center;
+  color: #816547;
+  border-right: 1px dashed #c5af92;
+  cursor: grab;
+  touch-action: none;
+}
+.proof-grip svg {
+  pointer-events: none;
+}
+.proof-words {
+  display: block;
+  padding: 7px 0;
+  min-width: 0;
+  flex: 1;
+  overflow-wrap: anywhere;
+  line-height: 1.45;
+  font-size: 16px;
+}
+.encounter-proof .proof-guide {
+  margin: 0 0 9px;
+  border-left: 2px solid #b89866;
+  padding-left: 8px;
+  line-height: 1.55;
+  font-size: 14px;
+  color: #6d503c;
+}
+.adventure .proof-fragment[aria-pressed='true'] {
+  background: var(--paper-grain), #e3f0e4;
+  color: #204a43;
+  box-shadow: inset 0 0 0 1px var(--proof-teal);
+  border-color: var(--proof-teal);
+}
+.adventure .proof-fragment:active:not(:disabled) {
+  transform: none;
+}
+.proof-fragment.lifting {
+  z-index: 1;
+  box-shadow: 0 5px 9px #593d1840;
+  opacity: 0.88;
+  cursor: grabbing;
+}
+.proof-status:empty {
+  display: none;
+}
+.proof-status {
+  padding-top: 7px;
+  line-height: 1.55;
+  color: #843122;
+  font-size: 14px;
+}
+.adventure .proof-attach {
+  width: 100%;
+  min-height: 46px;
+  background: var(--proof-teal);
+  color: #fffef0;
+  border: 1px solid var(--proof-teal);
+  border-radius: 6px;
+  margin-top: 9px;
+  justify-content: center;
+  font-size: 15px;
+}
+.adventure .proof-attach:disabled {
+  opacity: 1;
+  background: #fffae9;
+  color: #704f37;
+  border: 1px dashed #b2916f;
+}
+.adventure .proof-attach.receiving {
+  background: #dae9ce;
+  color: var(--proof-teal);
+  border-color: var(--proof-teal);
+}
+.adventure .encounter-saved,
+.adventure .encounter-forward {
+  color: var(--note-ink);
+  line-height: 1.6;
+  font-size: 15px;
+  background: var(--paper-grain), #eaf1df;
+  padding: 9px 13px;
+  border-radius: 4px;
+}
+.encounter-saved > div {
+  color: #22554c;
+  font-size: 16px;
+}
+.encounter-saved p,
+.encounter-forward p {
+  margin: 0;
+}
+.adventure .encounter-forward {
+  gap: 10px;
+  align-items: flex-start;
+  background: var(--paper-grain), #fcf2da;
+}
+.encounter-forward svg,
+.encounter-saved svg,
+.proof-fragment > svg {
+  flex: none;
+}
+.encounter-forward svg {
+  margin-top: 3px;
+  color: #7e412f;
+}
+.adventure .scene-controls:has(+ .scene-outcome .encounter-saved) {
+  scroll-margin-block: 74px 90px;
+}
+@media (max-width: 359px) {
+  .encounter-proof {
+    padding: 4px 8px 8px;
+  }
+  .proof-caption h3 {
+    font-size: 18px;
+  }
+  .proof-fragment .proof-grip {
+    width: 24px;
+  }
+}

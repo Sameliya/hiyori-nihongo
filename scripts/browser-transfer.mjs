@@ -1,3 +1,4 @@
+import { quietMedia } from './quiet-media.mjs'
 /** Exercise encrypted JSON hand-off using three independent persistent browser profiles.
  * The synthetic credential, passphrase, plaintext and downloaded JSON are never logged.
  */
@@ -52,6 +53,7 @@ async function launch(kind, profile, report) {
   if (kind === 'Firefox' && process.env.HIYORI_FIREFOX_PATH)
     opts.executablePath = process.env.HIYORI_FIREFOX_PATH
   const ctx = await (kind === 'Firefox' ? firefox : chromium).launchPersistentContext(profile, opts)
+  await quietMedia(ctx)
   report.browser = ctx.browser().version()
   const page = ctx.pages()[0]
   page.setDefaultTimeout(15000)
@@ -109,7 +111,16 @@ async function launch(kind, profile, report) {
   return { page, ctx, click, fill, settle, offline, intercept }
 }
 async function seed({ page, click, fill, settle }) {
-  await click('五十音')
+  if (await page.locator('.main-nav').getByRole('button', { name: '五十音', exact: true }).count()) {
+    await page.locator('.main-nav').getByRole('button', { name: '五十音', exact: true }).click()
+  } else {
+    await page.locator('.main-nav').getByRole('button', { name: '工具', exact: true }).click()
+    await page.locator('[aria-controls="tools-study"]').click()
+    await page
+      .locator('#tools-study')
+      .getByRole('button', { name: /五十音/ })
+      .click()
+  }
   await click('片假名')
   await click('平假名')
   await click('测测记忆')
@@ -139,6 +150,8 @@ async function seed({ page, click, fill, settle }) {
   await click('标记回看')
   await click('设置')
   await fill('旅行者昵称', alias)
+  const modelOptions = page.locator('button[aria-controls="model-fields"][aria-expanded="false"]')
+  if (await modelOptions.isVisible()) await modelOptions.click()
   await fill('Base URL', api)
   await fill('日常模型 Model', 'transfer-conversation')
   await fill('深度批改模型', 'transfer-editor')
@@ -218,6 +231,9 @@ async function handOff(kind) {
     same(await state(page), snapshot, 'full relaunch')
     row.reopened = true
     await click('设置')
+    await page.getByLabel('旅行者昵称').waitFor()
+    const modelOptions = page.locator('button[aria-controls="model-fields"][aria-expanded="false"]')
+    if (await modelOptions.isVisible()) await modelOptions.click()
     await opened.intercept()
     await click('测试连接')
     await page

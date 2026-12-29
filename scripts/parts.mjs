@@ -1,9 +1,27 @@
+import { vertexVoices, vertexClocks } from './vertex-library.mjs'
+import { reservePaper, readAudio, verifyEdition } from './reserve.ts'
+import { reserves, fullPapers, recordingKeys } from '../src/lib/editions.ts'
+import { coaching } from '../content/repair/index.ts'
+import { appIcons } from './app-icons.mjs'
 import { readFileSync, writeFileSync, mkdirSync, readdirSync, copyFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { createHash } from 'node:crypto'
-import { bossDays, bossPaper, routes, wordId } from '../src/lib/course.ts'
+import { zlibSync, strToU8 } from 'fflate'
+import { weeks, weeklyAudioKey } from './weekly.ts'
+import { bossDays, routes, weekPin, wordId } from '../src/lib/course.ts'
+import { bundles as advancedBundles } from '../src/advanced/vocabulary.ts'
 import { parseReadings } from '../src/lib/workshops.ts'
 import { parseSyntax } from '../src/lib/syntax.ts'
+import { buildCabinets } from './typecase.ts'
+import { buildMailbags } from './mailbags.ts'
+import { packets } from '../content/trial/index.ts'
+import { tapeKey as dutyTape } from '../src/duty/record.ts'
+import { trialCheck, tapeKey as trialTape } from '../src/trial/engine.ts'
+import { byDay, routeFor } from '../content/journey/index.ts'
+import { chapters, pageArt } from '../src/story/chapters.ts'
+import { stationCards } from '../src/departure/cards.ts'
+import { papers as issues } from '../content/press/index.ts'
+import { printed } from '../src/press/desk.ts'
 import { bucket } from '../src/lib/shards.ts'
 const readJSON = (path) => JSON.parse(readFileSync(path, 'utf8').replace(/^\uFEFF/, ''))
 export const digest = (data) => createHash('sha256').update(data).digest('hex').slice(0, 16)
@@ -34,9 +52,11 @@ export function createParts(target) {
   const glossary = readJSON('public/glossary.json')
   const full = readJSON('public/dictionary.json')
   const art = Object.fromEntries(
-    readdirSync('public/art')
-      .filter((a) => a.endsWith('.webp'))
-      .map((n) => [n.slice(0, -5), hashed('art/' + n, readFileSync('public/art/' + n))]),
+    ['art', 'postcards', 'mementos'].flatMap((folder) =>
+      readdirSync('public/' + folder)
+        .filter((a) => a.endsWith('.webp'))
+        .map((n) => [n.slice(0, -5), hashed('art/' + n, readFileSync('public/' + folder + '/' + n))]),
+    ),
   )
   const words = Array.from(
     new Map(
@@ -58,6 +78,7 @@ export function createParts(target) {
   }
   const directory = courses.map((d) => {
     const { day, title, goal, grammar } = d
+    const trip = byDay.get(day)
     const notes = { ...(starters[day - 1] || {}), ...annotations(stringsIn(d)) }
     const found = new Set()
     for (const tokens of Object.values(notes))
@@ -69,9 +90,10 @@ export function createParts(target) {
       title,
       goal,
       wordCount: d.words.length,
+      stop: trip ? { title: trip.title, task: trip.action } : undefined,
       grammar: { name: grammar.name },
       path: data('lesson-' + day, {
-        lesson: { ...d, syntax: plans.get(day), paragraphs: paragraphs[day] },
+        lesson: { ...d, ...routeFor(day), syntax: plans.get(day), paragraphs: paragraphs[day] },
         ruby: notes,
         terms: [...found].map((w) => (w.example.length > 160 ? { ...w, example: '' } : w)),
       }),
@@ -108,20 +130,98 @@ export function createParts(target) {
     courses.map(({ day, title, grammar }) => ({ day, title, grammar })),
   )
   const tests = {}
-  for (const n of bossDays) papers['boss' + n] = bossPaper(n, courses)
+  for (const id of reserves) papers[id] = reservePaper(id)
+  const weekly = weeks(courses)
+  for (const [id, w] of Object.entries(weekly)) papers[id] = w.questions
   for (const [id, qs] of Object.entries(papers))
     tests[id] = {
       path: data('test-' + id, qs),
+      title: weekly[id]?.title,
+      postscript: weekly[id]?.postscript,
+      previous: weekly[id] ? data('legacy-' + id, weekly[id].previous) : undefined,
+      coaching: fullPapers.includes(id) ? data('revisit-' + id, coaching[id]) : undefined,
+      topics: fullPapers.includes(id) ? qs.map((q) => q.type) : undefined,
       choices: qs.map((q) => q.answers.length),
       banks: qs.map((q) => q.bank),
     }
-  const voice = buildVoice({ courses, glossary, hashed, data, files, art, directory })
+  const dutyTexts = readJSON('public/duty-voice/texts.json')
+  const shifts = chapters.map((ch) => {
+    const q = readJSON('content/duty/' + ch.id + '.json')
+    if (q.id !== ch.id || q.day < ch.start || q.day > ch.end) throw Error('Wrong duty chapter: ' + ch.id)
+    for (const i of [0, 2]) {
+      const key = dutyTape(q.id, i)
+      if (JSON.stringify(dutyTexts[key]) !== JSON.stringify((i === 0 ? q.call : q.later).script))
+        throw Error('Duty audio is outdated: ' + key)
+    }
+    return { id: ch.id, day: q.day, title: q.title, path: data('duty-' + ch.id, q) }
+  })
+  const trials = packets.map((packet) => ({
+    id: packet.id,
+    name: packet.name,
+    path: data('trial-' + packet.id, packet),
+  }))
+  const press = issues.map((issue) => ({ day: issue.day, path: data('press-' + issue.day, issue) }))
+  const bags = buildMailbags()
+  const cabinets = buildCabinets(bags)
+  const typeface = hashed('art/typeface.woff2', readFileSync('public/fonts/HiyoriType.woff2'))
+  const caseIndex = cabinets.map((c) => ({
+    day: c.day,
+    keys: c.trays.flatMap((t) => t.sorts.map((w) => w.glyph)).join(''),
+    path: data('cabinet-' + c.day, c),
+  }))
+  const newWords = cabinets.flatMap((c) =>
+    c.trays.flatMap((t) =>
+      t.sorts.filter((w) => w.source === '补充').map((w) => ({ ...w.word, supplement: true })),
+    ),
+  )
+  contexts.push(data('type-words', newWords))
+  const voice = buildVoice({
+    weekly,
+    shifts,
+    bags,
+    cabinets,
+    caseIndex,
+    typeface,
+    press,
+    courses,
+    glossary,
+    hashed,
+    data,
+    files,
+    art,
+    directory,
+    trials,
+    tests,
+    papers,
+  })
   const workshops = {
     sound: data('sound-laws', parseReadings(readFileSync('content/sound-laws.txt', 'utf8'))),
     meaning: data('contrast', {
       items: readJSON('content/contrast.json').map((w) => ({ ...w, kind: 'meaning' })),
       ruby: readJSON('content/contrast-ruby.json'),
     }),
+  }
+  const soundIndex = readJSON('public/sound/index.json')
+  const sounds = Object.fromEntries(
+    Object.keys(soundIndex)
+      .sort()
+      .map((key) => {
+        const bytes = readFileSync('public/sound/' + key + '.mp3')
+        if (
+          digest(bytes) !== soundIndex[key].sha256.slice(0, 16) ||
+          bytes.length !== soundIndex[key].bytes
+        )
+          throw Error('Outdated sound: ' + key)
+        return [key, hashed('voice/sound-' + key + '.mp3', bytes)]
+      }),
+  )
+  const soundFiles = Object.values(sounds).map((key) => [key, files.get(key)])
+  const sound = {
+    files: sounds,
+    download: {
+      path: data('offline-sounds', soundFiles),
+      bytes: soundFiles.reduce((sum, [, n]) => sum + n, 0),
+    },
   }
   const bookFiles = Array.from(files).filter(
     ([name]) => !name.startsWith('voice/') && !/^data\/v[0-9]+-/.test(name),
@@ -134,46 +234,137 @@ export function createParts(target) {
   const bundleSize = allFiles.reduce((n, [, bytes]) => n + bytes, 0)
   const all = data('downloads', allFiles)
   const catalog = data('catalog', {
+    cabinets: caseIndex,
+    typeface,
+    press,
+    trials,
+    travelRuby: readJSON('public/travel-voice/ruby.json'),
     directory,
     dictionary,
     handbook,
     tests,
     art,
+    sound,
     voice,
     workshops,
     all,
     printable,
     bundleSize,
   })
-  for (const name of ['credits.txt', 'hiyori.svg', 'manifest.webmanifest', 'fonts/OFL.txt']) {
+  for (const name of [
+    'credits.txt',
+    'hiyori.svg',
+    'manifest.webmanifest',
+    ...appIcons,
+    'fonts/OFL.txt',
+    'fonts/Journal-OFL.txt',
+  ]) {
     mkdirSync(dirname(join(target, name)), { recursive: true })
     copyFileSync('public/' + name, join(target, name))
   }
   return catalog
 }
-function buildVoice({ courses, glossary, hashed, data, files, art, directory }) {
+function buildVoice({
+  weekly,
+  shifts,
+  bags,
+  cabinets,
+  caseIndex,
+  typeface,
+  press,
+  courses,
+  glossary,
+  hashed,
+  data,
+  files,
+  art,
+  directory,
+  trials,
+  tests,
+  papers,
+}) {
   // Sort by lesson, then by clip size. Small word clips never share a bundle with a long reading.
   const clips = new Map(),
     useBy = new Map()
+  const routeKeys = routes.map(() => new Set())
   for (const d of courses) {
     const keys = stringsIn(d)
     for (const w of d.words) keys.add(wordId(w))
     for (const w of glossary) if (w.day === d.day) keys.add(wordId(w))
+    const chapter = chapters.find((c) => c.start === d.day)
+    if (chapter) keys.add(chapter.letter)
+    const main = routeKeys[routes.findIndex((r) => r.start <= d.day && d.day <= r.end)]
+    for (const k of keys) main.add(k)
+    // A word may originate in an earlier region and also be used for N1 practice.
+    // Register both uses so emit() shares the existing pack and index shard.
+    for (const bundle of advancedBundles)
+      if (bundle.day === d.day)
+        for (const w of bundle.terms) {
+          keys.add(wordId(w))
+          keys.add(w.example)
+        }
     for (const term of keys) {
       if (!useBy.has(term)) useBy.set(term, new Set())
       useBy.get(term).add(d.day)
     }
   }
+  for (const shift of shifts)
+    for (const index of [0, 2]) useBy.set(dutyTape(shift.id, index), new Set([shift.day]))
+  useBy.get(trialCheck)?.add(100)
+  for (const p of packets) {
+    p.listening.forEach((q, i) => useBy.set(trialTape(p.id, i), new Set([100])))
+  }
+  for (const issue of issues)
+    for (const note of issue.notes) {
+      for (const text of [printed(note), note.news[0]]) useBy.set(text, new Set([issue.day]))
+    }
+  const checkIn = readJSON('public/departure-voice/texts.json')
+  for (const [i, q] of stationCards.entries()) {
+    if (q.kind !== '听留言') continue
+    const key = 'departure:' + i
+    if (checkIn[key] !== q.text) throw Error('Missing departure recording: ' + key)
+    useBy.set(key, new Set(routes.map((r) => r.start)))
+    for (const keys of routeKeys) keys.add(key)
+  }
+  // A term can be used by a letter, a mailbag, and several regions. Keep
+  // one audio range while adding every region that needs the complete phrase.
+  for (const c of cabinets) {
+    const words = [...bags[c.day - 1].words, ...c.trays.flatMap((t) => t.sorts.map((s) => s.word))]
+    for (const w of words)
+      for (const key of [wordId(w), w.example]) {
+        if (!useBy.has(key)) useBy.set(key, new Set())
+        useBy.get(key).add(c.day)
+      }
+  }
+  const messages = readJSON('public/weekly-voice/texts.json')
+  for (const [id, w] of Object.entries(weekly))
+    for (const q of w.questions.filter((q) => q.bank === '听力')) {
+      const key = weeklyAudioKey(q.day)
+      if (messages[key]?.join('\n') !== q.material) throw Error('Weekly audio is outdated: ' + key)
+      useBy.set(key, new Set([Number(id.slice(4))]))
+    }
   const sources = readdirSync('src/data')
     .filter((n) => /^voice-.+\.json$/.test(n))
     .sort()
-  for (const source of sources) {
-    const pack = source.slice(6, -5)
-    const buffer = readFileSync('public/voice/' + pack + '.pack')
-    for (const [term, [offset, size]] of Object.entries(readJSON('src/data/' + source))) {
+  const supplements = ['travel', 'trial', 'departure', 'press', 'typecase', 'duty', 'weekly']
+  for (const source of [...sources, ...supplements]) {
+    const extra = supplements.includes(source)
+    const pack = extra ? source : source.slice(6, -5)
+    const buffer = readFileSync(
+      extra ? 'public/' + source + '-voice/data.pack' : 'public/voice/' + pack + '.pack',
+    )
+    for (const [term, [offset, size]] of Object.entries(
+      readJSON(extra ? 'public/' + source + '-voice/index.json' : 'src/data/' + source),
+    )) {
       if (size < 1 || size + offset > buffer.length) throw Error('Invalid audio offsets in ' + source)
       const day = useBy.get(term)?.values().next().value
-      const group = day ? 'd' + day : pack
+      if (extra && (!day || clips.has(term))) throw Error('Missing or duplicate supplement: ' + term)
+      const group =
+        source === 'trial' || source === 'departure' || source === 'duty' || source === 'weekly'
+          ? term
+          : day
+            ? (extra ? 't' : 'd') + day
+            : pack
       const small = term.includes('・') || size <= 9500
       clips.set(term, {
         group: group + ':' + (small ? 'word' : 'line'),
@@ -183,9 +374,44 @@ function buildVoice({ courses, glossary, hashed, data, files, art, directory }) 
       })
     }
   }
+  const neural = vertexVoices()
+  const clocks = vertexClocks(neural)
+  const editions = {}
+  // Extra full-length tracks stay outside the local area downloads. Each exam
+  // has a separate pack manifest covering the timer and all practice clips.
+  for (const id of reserves) {
+    const audio = readAudio(id)
+    verifyEdition(id, papers[id], audio)
+    for (const [key, [at, bytes]] of Object.entries(audio.index)) {
+      if (clips.has(key)) throw Error('Duplicate audio ' + key)
+      if (key.startsWith(id + '-101:line:')) continue
+      clips.set(key, { group: id, pack: id, limit: 132000, buf: audio.pack.subarray(at, at + bytes) })
+    }
+  }
+  for (const id of fullPapers) {
+    const { track, timeline } = clocks[id]
+    editions[id] = {
+      timeline,
+      path: hashed('voice/' + id.toLowerCase() + '-listening.mp3', track),
+    }
+  }
+  for (const [key, bytes] of neural) {
+    if (key.startsWith('n1-reserve-cue:')) continue
+    if (reserves.some((id) => key.startsWith(id + '-101:line:'))) {
+      if (!bytes.equals(neural.get(key.replace('-101:line:', '-100:line:'))))
+        throw Error('Shared dialogue differs: ' + key)
+      continue
+    }
+    const prior = clips.get(key)
+    if (!prior) throw Error('Cast line without course recording: ' + key)
+    clips.set(key, { ...prior, buf: bytes })
+  }
   const groups = new Map()
   for (const [k, clip] of clips) {
-    const key = clip.group
+    // A vocabulary example and a sentence from a later exam can share a
+    // recorded word. Only co-pack clips with identical journey coverage.
+    const membership = routeKeys.reduce((mask, keys, i) => (keys.has(k) ? mask | (1 << i) : mask), 0)
+    const key = clip.group + ':routes-' + membership
     if (!groups.has(key)) groups.set(key, [])
     groups.get(key).push([k, clip])
   }
@@ -235,18 +461,200 @@ function buildVoice({ courses, glossary, hashed, data, files, art, directory }) 
     }
     emit(items)
   }
-  const paths = shards.map((shard, i) => data('v' + i, shard))
+  for (const id of reserves) {
+    const q = papers[id][100]
+    for (const key of recordingKeys(q).filter((s) => s.includes(':line:'))) {
+      const shared = key.replace('-101:line:', '-100:line:')
+      const entry = shards[bucket(shared)][shared]
+      if (!entry) throw Error('Missing shared conversation ' + shared)
+      shards[bucket(key)][key] = entry
+    }
+  }
+  // Every regional download needs all buckets. Compress the exact lookup
+  // keys, without truncation or replacing Japanese terms with guesses.
+  const paths = shards.map((shard, i) => {
+    const original = strToU8(JSON.stringify(shard))
+    if (original.length > 65536) throw Error('Voice index too large: ' + i)
+    return hashed('data/v' + i + '.pack', zlibSync(original, { level: 9 }))
+  })
+  // Keep the per-station games separate from lesson data. Their extended
+  // examples share the original audio packs, and can be taken offline by bag.
+  const officeArt = ['office-counter', 'office-parcel', 'office-carriage', 'office-departure']
+  const mailbags = bags.map((bag) => {
+    const path = data('bag-' + bag.day, bag)
+    const group = new Set([path, ...officeArt.map((k) => art[k])])
+    for (const w of bag.words) {
+      for (const term of [wordId(w), w.example]) {
+        const idx = bucket(term)
+        const entry = shards[idx][term]
+        if (!entry) throw Error('No recording for ' + term)
+        group.add(paths[idx])
+        group.add('voice/a-' + entry[0] + '.pack')
+      }
+    }
+    const entries = Array.from(group, (key) => {
+      if (!files.has(key)) throw Error('Invalid mailbag file: ' + key)
+      return [key, files.get(key)]
+    })
+    return {
+      path,
+      count: bag.words.length,
+      download: {
+        path: data('offline-bag-' + bag.day, entries),
+        bytes: entries.reduce((n, [, v]) => n + v, 0),
+      },
+    }
+  })
+  const duties = shifts.map((v) => {
+    const saved = new Set([v.path, art[pageArt(v.day)]])
+    for (const idx of [0, 2]) {
+      const key = dutyTape(v.id, idx)
+      const table = bucket(key)
+      const clip = shards[table][key]
+      if (!clip) throw Error('Missing duty audio ' + key)
+      saved.add(paths[table])
+      saved.add('voice/a-' + clip[0] + '.pack')
+    }
+    const items = Array.from(saved, (name) => [name, files.get(name)])
+    return {
+      ...v,
+      download: {
+        path: data('offline-duty-' + v.id, items),
+        bytes: items.reduce((sum, [, bytes]) => sum + bytes, 0),
+      },
+    }
+  })
+  const check = readJSON('src/data/n1-timeline.json').check
+  const weeklyFiles = new Map()
+  for (const end of bossDays) {
+    const id = 'boss' + end
+    const w = weekly[id]
+    const entry = tests[id]
+    const pin = art[weekPin(end)]
+    if (!pin) throw Error('Missing weekly pin for ' + id)
+    const set = new Set([entry.path, entry.previous, pin])
+    const keys = [
+      check,
+      ...[...w.questions, ...w.previous]
+        .filter((q) => q.bank === '听力')
+        .flatMap((q) => recordingKeys(q)),
+    ]
+    for (const key of keys) {
+      const i = bucket(key)
+      const item = shards[i][key]
+      if (!item) throw Error('No weekly recording: ' + key)
+      set.add(paths[i])
+      set.add('voice/a-' + item[0] + '.pack')
+    }
+    const list = Array.from(set, (path) => [path, files.get(path)])
+    entry.download = {
+      path: data('offline-' + id, list),
+      bytes: list.reduce((n, [, bytes]) => n + bytes, 0),
+    }
+    weeklyFiles.set(end, [entry.download.path, ...set])
+  }
+  // Each trial stays self-contained, even when the learner has never opened
+  // the first lesson (the sound check comes from there).
+  for (const [i, trial] of trials.entries()) {
+    const packet = packets[i]
+    if (trial.id !== packet.id) throw Error('Mismatched trial ' + trial.id)
+    const selected = new Set([trial.path])
+    for (const key of [trialCheck, ...packet.listening.map((_, n) => trialTape(trial.id, n))]) {
+      const j = bucket(key)
+      const entry = shards[j][key]
+      if (!entry) throw Error('Missing short test audio ' + key)
+      selected.add(paths[j])
+      selected.add('voice/a-' + entry[0] + '.pack')
+    }
+    const rows = [...selected].map((path) => [path, files.get(path)])
+    trial.download = {
+      path: data('offline-trial-' + trial.id, rows),
+      bytes: rows.reduce((n, [, size]) => n + size, 0),
+    }
+  }
   const regions = routes.map((r, i) => {
     const group = zoneFiles[i]
+    // The map saves only the journey. Expanded word banks can more than
+    // double a regional download, even though the recordings share packs.
+    const main = new Set()
+    for (const key of routeKeys[i]) {
+      const index = bucket(key)
+      const entry = shards[index][key]
+      if (!entry) continue
+      main.add(paths[index])
+      main.add('voice/a-' + entry[0] + '.pack')
+    }
     for (let day = r.start; day <= r.end; day++) {
-      group.add(directory[day - 1].path)
+      main.add(directory[day - 1].path)
+      group.add(mailbags[day - 1].path)
+      group.add(mailbags[day - 1].download.path)
+      group.add(caseIndex[day - 1].path)
+      group.add(typeface)
       for (const file of lessonFiles[day - 1]) group.add(file)
     }
+    for (const [day, resources] of weeklyFiles)
+      if (day >= r.start && day <= r.end) for (const k of resources) group.add(k)
+    for (const v of duties)
+      if (v.day >= r.start && v.day <= r.end) {
+        main.add(v.path)
+        group.add(v.download.path)
+      }
+    for (const issue of press) if (issue.day >= r.start && issue.day <= r.end) group.add(issue.path)
+    if (r.level === 'N1')
+      for (const trial of trials) {
+        group.add(trial.path)
+        group.add(trial.download.path)
+      }
     const area = ['kyushu', 'kansai', 'chubu', 'kanto', 'tokyo'][i]
-    for (const key of [area, area + '-square', 'haru']) group.add(art[key])
-    const resources = Array.from(group, (k) => (typeof k === 'number' ? paths[k] : k))
+    const postcards = [
+      'letter-coast',
+      'letter-haru',
+      'stamp-haru',
+      'stamp-rest',
+      'postmap-japan',
+      ...Array.from({ length: r.end - r.start + 1 }, (_, n) => pageArt(r.start + n)),
+      ...chapters
+        .filter((ch) => ch.start <= r.end && ch.end >= r.start)
+        .flatMap((ch) => ['letter-' + ch.id, 'token-' + ch.id, 'piece-' + ch.id]),
+    ]
+    if (r.level === 'N5')
+      postcards.push(
+        'letter-rain',
+        'letter-stall',
+        'cast-rin',
+        'cast-chiyo',
+        'cast-tanaka',
+        'cast-haru',
+        'counter-pieces',
+        'counter-courtyard',
+        'handoff-seats',
+        'handoff-kitchen',
+      )
+    for (const key of [area, area + '-square', 'haru', ...postcards]) {
+      if (!art[key]) throw Error('Missing artwork: ' + key)
+      main.add(art[key])
+    }
+    for (const key of [
+      'type-room',
+      'type-block',
+      ...officeArt,
+      ...(r.end >= 61 ? ['press-sheet', 'press-rest'] : []),
+    ]) {
+      if (!art[key]) throw Error('Missing artwork: ' + key)
+      group.add(art[key])
+    }
+    const rows = Array.from(main, (key) => [key, files.get(key)])
+    const journey = {
+      path: data('journey-' + r.level, rows),
+      bytes: rows.reduce((n, [, bytes]) => n + bytes, 0),
+    }
+    group.add(journey.path)
+    const resources = [
+      ...new Set([...main, ...Array.from(group, (k) => (typeof k === 'number' ? paths[k] : k))]),
+    ]
     const bytes = resources.reduce((s, k) => s + files.get(k), 0)
     return {
+      journey,
       path: data(
         'region-' + r.level,
         resources.map((k) => [k, files.get(k)]),
@@ -254,8 +662,23 @@ function buildVoice({ courses, glossary, hashed, data, files, art, directory }) 
       bytes,
     }
   })
-  const timed = hashed('voice/n1-listening.mp3', readFileSync('public/voice/n1-listening.mp3'))
-  return { paths, regions, timed }
+  const timed = editions.N1.path
+  const full = fullPapers.map((id) => {
+    const entries = new Set([tests[id].path, tests[id].coaching, editions[id]?.path ?? timed])
+    for (const key of [
+      check,
+      ...papers[id].filter((q) => q.bank === '听力').flatMap((q) => recordingKeys(q)),
+    ]) {
+      const k = bucket(key)
+      const v = shards[k][key]
+      if (!v) throw Error('Missing full exam audio ' + key)
+      entries.add(paths[k])
+      entries.add('voice/a-' + v[0] + '.pack')
+    }
+    const rows = Array.from(entries, (file) => [file, files.get(file)])
+    return { path: data('offline-paper-' + id, rows), bytes: rows.reduce((sum, [, n]) => sum + n, 0) }
+  })
+  return { paths, regions, timed, mailbags, duties, full, editions }
 }
 if (process.argv.includes('--dev')) {
   const target = '.scratch/provided'

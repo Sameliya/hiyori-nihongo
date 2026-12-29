@@ -1,21 +1,36 @@
+import { quietMedia } from './quiet-media.mjs'
 /** Touch input in a mobile Chromium context, distinct from narrowing the desktop viewport. */
 import { chromium } from 'playwright'
 import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
-import { mkdirSync, writeFileSync, readFileSync } from 'node:fs'
+import { mkdirSync, writeFileSync } from 'node:fs'
 const folder = process.argv[2] || 'docs/evidence/touch'
 mkdirSync(folder, { recursive: true })
+const baseURL = 'http://127.0.0.1:' + (process.env.HIYORI_PORT || 5198)
+const worker = await fetch(baseURL + '/sw.js')
+assert.equal(worker.status, 200)
+const script = await worker.text()
 const b = await chromium.launch()
 const data = {
-  release: createHash('sha256').update(readFileSync('dist/sw.js')).digest('hex').slice(0, 16),
+  release: createHash('sha256').update(script).digest('hex').slice(0, 16),
+  version: script.match(/hiyori-[0-9a-f]{16}/)?.[0],
   started: new Date().toISOString(),
   mode: 'Chromium mobile touch emulation',
   browser: b.version(),
   samples: [],
   errors: [],
 }
-const baseURL = 'http://127.0.0.1:' + (process.env.HIYORI_PORT || 5198)
 const quick = process.argv.includes('--rapid')
+// Independent expectations for an empty passport. Labels on the artwork may be abbreviated.
+const regions = [
+  ['冲绳', [12]],
+  ['近畿与濑户内海', [16, 22, 29, 36, 40]],
+  ['中部', [43, 50, 57]],
+  ['关东', [61, 82, 86, 92]],
+  ['青森', [71]],
+  ['北海道', [78]],
+  ['九州', [1, 8]],
+]
 const sizes = [
   [390, 844, 3],
   [320, 740, 2],
@@ -32,16 +47,18 @@ for (const [width, height, dpr] of cases) {
     reducedMotion: 'reduce',
     locale: 'zh-CN',
   })
-  const page = await context.newPage()
-  page.setDefaultTimeout(6000)
-  page.on('pageerror', (e) => data.errors.push(e.message))
-  page.on('console', (m) => {
-    if (m.type() === 'error') data.errors.push(m.text())
+  context.setDefaultTimeout(6000)
+  context.on('page', (p) => {
+    p.on('pageerror', (e) => data.errors.push(e.message))
+    p.on('console', (m) => {
+      if (m.type() === 'error') data.errors.push([m.text(), m.location().url])
+    })
+    p.on('response', (r) => {
+      if (r.status() >= 400) data.errors.push([r.status(), r.url()])
+    })
   })
-  page.on('response', (r) => {
-    if (r.status() >= 400) data.errors.push(r.url())
-  })
-  await page.addInitScript(() => {
+  await quietMedia(context)
+  await context.addInitScript(() => {
     window.inputs = []
     for (const kind of [
       'pointerdown',
@@ -67,7 +84,8 @@ for (const [width, height, dpr] of cases) {
       )
     }
   })
-  const driver = await context.newCDPSession(page)
+  let page = await context.newPage()
+  let driver
   const btn = (name) => page.getByRole('button', { name, exact: true }).first()
   const tap = (name) => btn(name).tap()
   async function draw(points) {
@@ -80,27 +98,158 @@ for (const [width, height, dpr] of cases) {
     }
     await driver.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
   }
+  async function pinch(box, from, to) {
+    for (let i = 0; i <= 8; i++) {
+      const radius = from + ((to - from) * i) / 8
+      await driver.send('Input.dispatchTouchEvent', {
+        type: i ? 'touchMove' : 'touchStart',
+        touchPoints: [-1, 1].map((side, j) => ({
+          id: j + 1,
+          x: box.x + box.width * (0.5 + side * radius),
+          y: box.y + box.height * 0.39,
+          radiusX: 3,
+          radiusY: 3,
+          force: 0.62,
+        })),
+      })
+    }
+    await driver.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
+    assert.equal(await page.evaluate(() => visualViewport.scale), 1, '双指缩放不应改变整页比例')
+  }
   const shot = (name) =>
-    page.screenshot({ path: folder + '/' + name + '-' + width + '.png', scale: 'css' })
+    page.screenshot({
+      path: folder + '/' + name + '-' + width + '.jpg',
+      type: 'jpeg',
+      quality: 52,
+      scale: 'css',
+    })
+  const decoded = async (selector) => {
+    const img = page.locator(selector + '[src]').first()
+    await img.waitFor()
+    await img.evaluate((el) => el.decode())
+  }
   const check = () =>
     page.evaluate(() => {
       const root = document.documentElement
       return {
         touch: navigator.maxTouchPoints,
+        online: navigator.onLine,
+        angle: screen.orientation.angle,
         width: innerWidth,
         overflow: root.scrollWidth - root.getBoundingClientRect().width,
         orientation: innerWidth > innerHeight ? 'landscape' : 'portrait',
       }
     })
+  async function checkRegions() {
+    item.regions = []
+    const map = page.locator('.archipelago')
+    const panel = page.locator('.postal-panel')
+    for (const [area, days] of regions) {
+      await decoded('.archipelago img')
+      await map.evaluate(async (el) => {
+        await document.fonts.ready
+        el.scrollIntoView({ block: 'center', behavior: 'instant' })
+      })
+      const pin = map.getByRole('button', { name: area + '，已回信 0 / ' + days.length })
+      await pin.tap()
+      await panel
+        .getByRole('heading', { name: area + ' · ' + days.length + ' 封信', exact: true })
+        .waitFor()
+      assert.equal(await pin.getAttribute('aria-pressed'), 'true')
+      assert.equal(await map.locator('button[aria-pressed=true]').count(), 1)
+      const routes = panel.locator('.postal-actions button:last-child')
+      const stations = (await routes.allTextContents()).map((s) =>
+        Number(s.match(/第\s*(\d+)\s*站/)?.[1]),
+      )
+      assert.deepEqual(stations, days, area + ' 的来信和委托不一致')
+      // Selecting a pin raises its z-index. Recheck all seven hit boxes, not just its center.
+      const collisions = await map.evaluate(async (el) => {
+        await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)))
+        el.scrollIntoView({ block: 'center', behavior: 'instant' })
+        const pins = [...el.querySelectorAll('button')]
+        const issues = []
+        if (pins.length !== 7) issues.push('地区数 ' + pins.length)
+        for (const target of pins) {
+          const rect = target.getBoundingClientRect()
+          const label = target.innerText
+          if (rect.width < 44 || rect.height < 44) issues.push(label + ' 触控区过小')
+          for (const part of [target, target.querySelector('span'), target.querySelector('i, svg')]) {
+            const r = part.getBoundingClientRect()
+            for (const x of [r.left + 2, r.left + r.width / 2, r.right - 2])
+              for (const y of [r.top + 2, r.top + r.height / 2, r.bottom - 2]) {
+                const hit = document.elementFromPoint(x, y)?.closest('button')
+                if (hit !== target) issues.push([label, Math.round(x), Math.round(y), hit?.innerText])
+              }
+          }
+        }
+        return issues
+      })
+      if (collisions.length) data.errors.push({ width, area, collisions })
+      if (area === '近畿与濑户内海') await shot('postmap')
+      const opened = []
+      for (const day of days.toReversed()) {
+        await routes.filter({ hasText: new RegExp('第\\s*' + day + '\\s*站') }).tap()
+        await page.waitForURL('**/#adventure/' + day)
+        const heading = page.locator('.scene-sheet h1')
+        await heading.waitFor()
+        assert.match(
+          await page.locator('.scene-sheet > .row').first().innerText(),
+          new RegExp('第 0?' + day + ' 课'),
+        )
+        assert.equal((await check()).overflow, 0)
+        opened.push({ day, mission: await heading.innerText() })
+        await tap('地图')
+        await pin.waitFor()
+        await routes.first().waitFor()
+        assert.match(await routes.first().innerText(), new RegExp('第\\s*' + day + '\\s*站'))
+        assert.equal(await pin.getAttribute('aria-pressed'), 'true')
+      }
+      item.regions.push({ area, stations, opened, collisions })
+    }
+  }
   try {
     await page.goto('/')
     await page.locator('.status-dot.ready').waitFor({ timeout: 35000 })
+    await page.locator('main.journal').waitFor()
+    if (quick) {
+      await tap('地图')
+      await tap('课程线')
+      await decoded('.canvas-world img.landscape')
+    } else {
+      await tap('工具')
+      await page.getByRole('button', { name: /离线课件/ }).tap()
+      await page.getByLabel('下载范围').selectOption('-2')
+      await tap('下载文字课件')
+      await btn('文字课件已存好').waitFor({ timeout: 35000 })
+    }
     await context.setOffline(true)
-    await page.reload()
-    await page.locator('.map-paper').waitFor()
+    await page.waitForFunction(() => !navigator.onLine)
+    await page.close()
+    page = await context.newPage()
+    driver = await context.newCDPSession(page)
+    const entry = await page.goto(quick ? '/#map/1' : '/')
+    assert.ok(entry?.fromServiceWorker(), '离线重开时未从 Service Worker 取得入口')
+    // Chromium can reset the renderer's online signal on the first navigation of a fresh tab,
+    // even though the context is still disconnected. Reapply the transport setting to this target.
+    await driver.send('Network.enable')
+    await driver.send('Network.emulateNetworkConditions', {
+      offline: true,
+      latency: 0,
+      downloadThroughput: -1,
+      uploadThroughput: -1,
+    })
+    await page.waitForFunction(() => !navigator.onLine)
+    await page.locator(quick ? '.map-paper' : 'main.journal').waitFor()
     item.initial = await check()
     assert.ok(item.initial.touch > 0)
+    assert.equal(item.initial.online, false)
     assert.equal(item.initial.overflow, 0)
+    if (!quick) {
+      await tap('地图')
+      await checkRegions()
+      await tap('课程线')
+    }
+    await decoded('.canvas-world img.landscape')
     const terrain = page.locator('.terrain')
     const world = page.locator('.canvas-world')
     item.start = await world.boundingBox()
@@ -156,9 +305,25 @@ for (const [width, height, dpr] of cases) {
       item.passed = true
       continue
     }
-    await tap('五十音')
+    // Exercise the map's two-finger path too. The browser page itself must not zoom.
+    const box = await terrain.boundingBox()
+    await pinch(box, 0.15, 0.26)
+    item.pinchZoom = (await world.boundingBox()).width / item.start.width
+    assert.ok(item.pinchZoom > 1.5)
+    await pinch(box, 0.27, 0.15)
+    await page.waitForFunction(
+      (w) => document.querySelector('.canvas-world').getBoundingClientRect().width === w,
+      item.start.width,
+    )
+    await tap('工具')
+    await page.locator('[aria-controls="tools-study"]').tap()
+    await page
+      .locator('#tools-study')
+      .getByRole('button', { name: /五十音/ })
+      .tap()
     await tap('动手写')
-    const canvas = page.locator('canvas')
+    const canvas = page.getByLabel('あ 手写描红板')
+    await canvas.waitFor()
     await canvas.evaluate((el) => el.scrollIntoView({ block: 'center' }))
     const offsets = []
     const strokes = page.locator('[data-stroke]')
@@ -181,11 +346,36 @@ for (const [width, height, dpr] of cases) {
     item.drawPageDrift = Math.max(...offsets) - Math.min(...offsets)
     assert.equal(item.drawPageDrift, 0)
     await shot('ink')
-    await page.setViewportSize({ width: height, height: width })
-    await page.getByText('描红完成', { exact: true }).waitFor()
-    item.rotated = await check()
-    assert.equal(item.rotated.overflow, 0)
-    await page.setViewportSize({ width, height })
+    item.rotation = []
+    for (const [angle, type] of [
+      [90, 'landscapePrimary'],
+      [180, 'portraitSecondary'],
+      [270, 'landscapeSecondary'],
+      [0, 'portraitPrimary'],
+    ]) {
+      const sideways = angle % 180 !== 0
+      const w = sideways ? height : width
+      const h = sideways ? width : height
+      await driver.send('Emulation.setDeviceMetricsOverride', {
+        width: w,
+        height: h,
+        screenWidth: w,
+        screenHeight: h,
+        mobile: true,
+        deviceScaleFactor: dpr,
+        screenOrientation: { type, angle },
+      })
+      await page.waitForFunction(
+        ([x, y, a]) => innerWidth === x && innerHeight === y && screen.orientation.angle === a,
+        [w, h, angle],
+      )
+      await page.getByText('描红完成', { exact: true }).waitFor()
+      const turned = await check()
+      assert.equal(turned.overflow, 0)
+      assert.equal(turned.orientation, sideways ? 'landscape' : 'portrait')
+      item.rotation.push(turned)
+    }
+    item.rotated = item.rotation[0]
     await page.reload()
     await page.locator('.kana-page').waitFor()
     item.saved = await page.evaluate(() => JSON.parse(localStorage.getItem('hiyori.v1')).kanaLog['あ'])
@@ -199,11 +389,40 @@ for (const [width, height, dpr] of cases) {
     assert.equal(item.read.overflow, 0)
     await shot('dictionary')
     await tap('关闭')
-    await tap('点亮全句')
-    assert.equal(await page.locator('.parsed .lit').count(), 13)
+    const fragments = page.locator('.parsed .fragment')
+    await fragments.first().waitFor()
+    item.fragments = await fragments.count()
+    assert.equal(item.fragments, 13)
+    for (const fragment of await fragments.all()) {
+      await fragment.tap()
+      assert.equal(await fragment.getAttribute('aria-pressed'), 'true')
+      assert.equal(await page.locator('.parsed .fragment.lit').count(), 1)
+      await page.locator('.parsed .fragment-note').waitFor()
+    }
+    await tap('主干自测')
+    const options = page.locator('.parsed-test button')
+    await options.filter({ hasNotText: 'からではない' }).first().tap()
+    await page.locator('.clause-test .feedback.warn').waitFor()
+    await tap('复习')
+    await page
+      .getByRole('button', { name: /^错题本/ })
+      .first()
+      .tap()
+    const dialog = page.getByRole('dialog')
+    await dialog.locator('.error-item').filter({ hasText: '哪一段收束了主句的判断' }).tap()
+    await dialog.locator('button.answer').filter({ hasText: 'からではない' }).tap()
+    await dialog.getByText(/已订正，约一分钟后再复习/).waitFor()
+    await shot('corrected')
+    await page.reload()
+    await page.locator('.status-dot.ready').waitFor()
+    item.corrected = await page.evaluate(
+      () => JSON.parse(localStorage.getItem('hiyori.v1')).mistakes['clause:95']?.solved,
+    )
+    assert.equal(item.corrected, true)
+    assert.equal((await check()).online, false)
     item.passed = true
   } catch (e) {
-    item.error = String(e).slice(0, 530)
+    item.error = String(e.stack || e).slice(0, 720)
     await shot('interruption').catch(() => {})
   } finally {
     item.events ??= await page.evaluate(() => window.inputs)
@@ -219,5 +438,6 @@ for (const [width, height, dpr] of cases) {
 }
 await b.close()
 data.passed = data.samples.every((s) => s.passed) && !data.errors.length
+if (data.errors.length) console.error(data.errors.slice(0, 6))
 writeFileSync(folder + '/result.json', JSON.stringify(data, null, 2) + '\n')
 assert.ok(data.passed)

@@ -1,0 +1,71 @@
+.kana-pad {
+  font-size: 14px;
+  max-width: 100%;
+  min-width: 0;
+}
+.pad-toggle {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.pad-toggle button {
+  text-align: left;
+  overflow-wrap: anywhere;
+  min-height: 44px;
+  max-width: 100%;
+}
+.pad-open {
+  padding: 8px 0 4px;
+  display: grid;
+  gap: 8px;
+}
+.pad-rows,
+.pad-keys,
+.pad-extra {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 5px;
+}
+.pad-keys {
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+}
+.pad-open button {
+  display: grid;
+  place-items: center;
+  min-height: 44px;
+  letter-spacing: 0;
+  white-space: nowrap;
+  background: #f5eddc;
+  box-shadow: 0 1px 1px #6c5b364d;
+  border-radius: 5px;
+  border: 1px solid #e4d9c2;
+  color: #4c392f;
+  font-size: 14px;
+  font-weight: 500;
+  padding: 0;
+}
+.pad-open button[aria-pressed='true'] {
+  color: #fff;
+  background: #23624f;
+  border-color: #23624f;
+}
+.pad-open .pad-keys button {
+  background: white;
+  border-color: #d1c0a2;
+  font-size: 20px;
+}
+.pad-open .pad-extra button {
+  background: #f0f6f1;
+  border-color: #adcbbf;
+  font-size: 19px;
+}
+@media (max-width: 340px) {
+  .pad-open {
+    margin-inline: -6px;
+  }
+  .pad-rows button {
+    font-size: 13px;
+  }
+}

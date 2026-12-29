@@ -1,5 +1,6 @@
 // Lifecycle for reproducible build outputs. Never delete an arbitrary folder,
 // unindexed file, modified archive, active dist, Git checkout or personal data.
+import { appIcons } from './app-icons.mjs'
 import {
   lstatSync,
   readFileSync,
@@ -84,7 +85,7 @@ if (existsSync(devIndex)) {
     const rows = json(resolve(dev, catalog.all))
     rows.push([catalog.all, read(resolve(dev, catalog.all)).length])
     for (const [name, size] of rows) {
-      const match = /^(?:voice|data|art)\/[\w-]+-([0-9a-f]{16})\.(?:json|webp|pack|mp3)$/.exec(name)
+      const match = /^(?:voice|data|art)\/[\w-]+-([0-9a-f]{16})\.(?:json|webp|pack|mp3|woff2)$/.exec(name)
       const path = resolve(dev, name)
       if (!match || !existsSync(path)) continue
       const bytes = read(path),
@@ -94,7 +95,14 @@ if (existsSync(devIndex)) {
     }
     schedule(devIndex, 'generated index', index)
     schedule(stamp, 'fingerprinted index', index)
-    for (const name of ['credits.txt', 'fonts/OFL.txt', 'manifest.webmanifest', 'hiyori.svg']) {
+    for (const name of [
+      'credits.txt',
+      'fonts/OFL.txt',
+      'fonts/Journal-OFL.txt',
+      'manifest.webmanifest',
+      ...appIcons,
+      'hiyori.svg',
+    ]) {
       const file = resolve(dev, name)
       if (existsSync(file)) schedule(file, 'public copy', sha(readFileSync('public/' + name)))
     }

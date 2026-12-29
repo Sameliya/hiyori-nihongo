@@ -97,7 +97,10 @@ export type ExerciseCriteria = {
   writing: Criterion[]
   contrast: [string, string, string]
 }
+export type ReadingClue = { day: number; prompt: string; choices: string[]; correct: number; why: string }
 export type Course = {
+  trip?: import('../../content/journey/types').Trip
+  echoes?: import('../../content/journey/types').Trip['echoes']
   syntax?: import('./syntax').SentencePlan
   paragraphs?: number[]
   day: number
@@ -109,6 +112,7 @@ export type Course = {
   kanji: string[]
   grammar: Grammar
   japanese: string
+  clue: ReadingClue
   zh: string
   parts: { tag: string; text: string; note: string }[]
   listen: { jp: string; zh: string }[]
@@ -119,9 +123,27 @@ export type Course = {
   culture: string[]
   criteria: ExerciseCriteria
 }
+export const weekPin = (day: number) => 'week-' + String(day).padStart(2, '0')
 export const bossDays = Array.from({ length: 14 }, (_, i) => (i + 1) * 7)
 export const wordId = (w: Word) => w.term + '・' + w.reading
-export type Library = { courses: Course[]; papers: Record<Level, Question[]> }
+export type PinNote = {
+  day: number
+  intro: string
+  cue: string
+  jp: string
+  reading: string
+  zh: string
+  focus: string
+  grammar: string
+  help: Pick<Grammar, 'meaning' | 'example' | 'zh'>
+}
+export type WeekBank = Record<
+  string,
+  { title: string; postscript: PinNote; questions: Question[]; previous: Question[] }
+>
+export type Library = { courses: Course[]; papers: Record<Level, Question[]>; weekly?: WeekBank }
+// The original weekly tests drew odd-numbered questions from each daily
+// quiz. Retain their vocabulary selection and historical IDs for old saves.
 export function bossPaper(d: number, courses: Course[]): Question[] {
   const week = courses.slice(d - 7, d)
   return week.flatMap((lesson, i) => {
@@ -161,6 +183,10 @@ export let words: Word[] = []
 export function useLibrary(data: Library) {
   lessons = data.courses
   loadedPapers.clear()
+  for (const [id, edition] of Object.entries(data.weekly ?? {})) {
+    putPaper(id, edition.questions)
+    putPaper('legacy/' + id, edition.previous)
+  }
   exams = data.papers
   words = Array.from(
     new Map(
@@ -172,7 +198,8 @@ export function useLibrary(data: Library) {
   ).reverse()
 }
 export const course = (day: number) => lessons[day - 1] || lessons[0]
-export const questionPool = (id: string) =>
-  loadedPapers.get(id) ?? (id.startsWith('boss') ? bossPaper(+id.slice(4), lessons) : exams[id as Level])
+export const questionPool = (id: string, prior = false) =>
+  loadedPapers.get(prior ? 'legacy/' + id : id) ??
+  (id.startsWith('boss') ? bossPaper(+id.slice(4), lessons) : exams[id as Level])
 export const spokenOptions = (q: Question) =>
   q.bank === '听力' && ['概要理解', '即时应答', '发话表达'].includes(q.type)

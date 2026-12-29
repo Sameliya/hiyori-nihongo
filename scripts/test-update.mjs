@@ -1,7 +1,9 @@
+import { quiet, quietMedia } from './quiet-media.mjs'
 // Test an actual Vite rebuild without modifying the writer's workspace or the published dist.
+import { appIcons } from './app-icons.mjs'
 import { build } from 'vite'
 import { createServer } from 'node:http'
-import { readFileSync, existsSync, writeFileSync, copyFileSync } from 'node:fs'
+import { readFileSync, existsSync, writeFileSync, copyFileSync, mkdirSync } from 'node:fs'
 import { extname, resolve, sep } from 'node:path'
 import { gzipSync } from 'node:zlib'
 import { once } from 'node:events'
@@ -29,7 +31,9 @@ await build({
   ],
 })
 assert.equal(changed, 1)
-for (const p of ['hiyori.svg', 'manifest.webmanifest']) copyFileSync(resolve(root, p), resolve(tmp, p))
+mkdirSync(resolve(tmp, 'icons'), { recursive: true })
+for (const p of ['hiyori.svg', 'manifest.webmanifest', ...appIcons])
+  copyFileSync(resolve(root, p), resolve(tmp, p))
 const html = readFileSync(resolve(root, 'index.html'), 'utf8')
 const meta = html.match(/content="\.\/(data\/catalog-[a-f0-9]+\.json)"/)[1]
 const after = makeShell(tmp, meta)
@@ -51,13 +55,18 @@ const type = {
   '.html': 'text/html',
   '.webp': 'image/webp',
   '.svg': 'image/svg+xml',
+  '.png': 'image/png',
   '.woff2': 'font/woff2',
   '.webmanifest': 'application/manifest+json',
 }
 let updated = false
 const server = createServer((req, res) => {
-  const sock = res.socket,
-    base = sock.bytesWritten
+  const sock = req.socket
+  let base = sock.bytesWritten
+  if (!res.socket)
+    res.once('socket', () => {
+      base = sock.bytesWritten
+    })
   res.on('finish', () =>
     entries.push({ url: req.url, code: res.statusCode, bytes: sock.bytesWritten - base }),
   )
@@ -88,7 +97,13 @@ await once(server, 'listening')
 const origin = 'http://127.0.0.1:' + server.address().port + '/'
 const browser = await chromium.launch()
 const totals = (rows) => rows.reduce((s, r) => s + r.bytes, 0)
-const info = { sourceLine: css, changed: diff, shellBytes: after.size, errors: [] }
+const info = {
+  media: quiet ? 'simulated' : 'native',
+  sourceLine: css,
+  changed: diff,
+  shellBytes: after.size,
+  errors: [],
+}
 try {
   const ctx = await browser.newContext({
     locale: 'zh-CN',
@@ -96,6 +111,7 @@ try {
     isMobile: true,
     hasTouch: true,
   })
+  await quietMedia(ctx)
   const page = await ctx.newPage()
   page.setDefaultTimeout(7000)
   page.on('pageerror', (e) => info.errors.push(e.message))
@@ -112,25 +128,40 @@ try {
     }
   })
   await page.goto(origin)
-  await page.waitForSelector('.ticket .start-lesson')
+  await page.waitForSelector('.journal-start')
   await page.evaluate(() => navigator.serviceWorker.ready.then(() => true))
   await page.waitForFunction(() => !!navigator.serviceWorker.controller)
   await page.waitForLoadState('networkidle')
   assert(!entries.some((r) => r.url.startsWith('/voice/')))
   entries.length = 0
-  await page.locator('.ticket .start-lesson').click()
+  await page.locator('.journal-lesson').click()
   await page.locator('.word-card').first().locator('button.sound').first().click()
   await page.waitForFunction(() => window.played.some((url) => url.startsWith('blob:')))
   info.word = { bytes: totals(entries), requests: entries.splice(0) }
-  assert.equal(info.word.requests.filter((r) => r.url.endsWith('.pack')).length, 1)
+  assert.equal(info.word.requests.filter((r) => /^\/voice\/a-.*\.pack$/.test(r.url)).length, 1)
+  assert.equal(info.word.requests.filter((r) => /^\/data\/v\d+-.*\.pack$/.test(r.url)).length, 1)
   assert(info.word.bytes < 90000)
+  await page
+    .getByRole('button', { name: /学完新知/ })
+    .first()
+    .tap()
+  await page.waitForFunction(() =>
+    JSON.parse(localStorage.getItem('hiyori.v1') || '{}').steps?.['1']?.includes('新知'),
+  )
+  const progress = () =>
+    page.evaluate(() => {
+      const p = JSON.parse(localStorage.getItem('hiyori.v1'))
+      return { steps: p.steps, cards: Object.keys(p.cards).sort(), log: p.log, awards: p.awards }
+    })
+  const learned = await progress()
+  assert(learned.cards.length > 0)
   await page.goto(origin + '#map')
   await page.locator('.downloads.compact button').click()
   await page.locator('.downloads.compact button:disabled').waitFor({ timeout: 30000 })
   info.region = {
     count: entries.length,
     bytes: totals(entries),
-    packs: entries.filter((r) => r.url.endsWith('.pack')).length,
+    packs: entries.filter((r) => /^\/voice\/a-.*\.pack$/.test(r.url)).length,
   }
   assert(info.region.packs > 0 && info.region.bytes < 13000000)
   const media = () =>
@@ -205,7 +236,10 @@ try {
   }))
   await ctx.setOffline(true)
   await page.reload()
-  await page.locator('.ticket .start-lesson').click()
+  await page.locator('.ticket .start-lesson').tap()
+  await page.waitForURL(origin + '#lesson/1/1')
+  await page.locator('.lesson-path button').first().tap()
+  await page.waitForURL(origin + '#lesson/1/0')
   await page.locator('.word-card').first().locator('button.sound').first().click()
   await page.waitForFunction(() => window.played.some((url) => url.startsWith('blob:')))
   await page.goto(origin + '#lesson/15/1')
@@ -217,7 +251,8 @@ try {
       document.querySelector('.unit')?.textContent?.includes('听写'),
   )
   info.offline = {
-    wordPlayed: true,
+    resumedStep: '听力',
+    wordEvent: quiet ? 'simulated' : 'native',
     day15: await page
       .locator('.unit')
       .innerText()
@@ -225,6 +260,8 @@ try {
     requests: entries.splice(0),
   }
   assert(!info.offline.requests.length)
+  assert.deepEqual(await progress(), learned)
+  info.offline.progress = { unchanged: true, cards: learned.cards.length, steps: learned.steps }
   assert(!info.errors.length, info.errors.join('\n'))
   console.log(JSON.stringify(info, null, 2))
 } catch (err) {

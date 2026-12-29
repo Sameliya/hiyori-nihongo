@@ -24,9 +24,44 @@ import {
 import { readSources } from '../scripts/parse'
 import { assessInk } from '../src/lib/ink'
 import { useLibrary } from '../src/lib/course'
+import { createProfileStore, saveKey } from '../src/lib/storage'
 
 const lib = readSources()
 useLibrary(lib)
+test('等待写锁时存档损坏，确认操作不能用旧快照覆盖原文，仍可显式恢复', async (t) => {
+  const data = new Map([[saveKey, JSON.stringify(fresh())]])
+  const storage = {
+    getItem: (key: string) => data.get(key) ?? null,
+    setItem: (key: string, value: string) => data.set(key, value),
+  }
+  const locks = { request: (_key: string, run: () => boolean) => Promise.resolve().then(run) }
+  for (const [key, value] of Object.entries({
+    window: new EventTarget(),
+    localStorage: storage,
+    navigator: { locks },
+  })) {
+    const previous = Object.getOwnPropertyDescriptor(globalThis, key)
+    t.after(() => {
+      if (previous) Object.defineProperty(globalThis, key, previous)
+      else Reflect.deleteProperty(globalThis, key)
+    })
+    Object.defineProperty(globalThis, key, { configurable: true, value })
+  }
+  const store = createProfileStore()
+  const change = t.mock.fn((s: ReturnType<typeof fresh>) => {
+    s.day = 2
+  })
+  const saving = store.confirm(change)
+  const broken = '{"schema":1,"revision":'
+  storage.setItem(saveKey, broken)
+  assert.equal(await saving, false)
+  assert.equal(change.mock.callCount(), 0)
+  assert.equal(store.locked(), true)
+  assert.equal(storage.getItem(saveKey), broken)
+  assert.equal(await store.replace({ ...fresh(), day: 7 }), true)
+  assert.equal(store.locked(), false)
+  assert.equal(JSON.parse(storage.getItem(saveKey)!).day, 7)
+})
 test('全部 100 个关卡可结算，每日重复进入不重复获奖，FSRS 卡可序列化', () => {
   const p = fresh()
   for (const d of lib.courses) {

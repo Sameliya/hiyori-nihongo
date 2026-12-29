@@ -239,8 +239,15 @@ for d in lib['courses']:
                 if w['day']==0 or (len(w['example'])>75 and len(s)<65):
                     w.update({'example':s,'day':d['day']})
 glossary=[w for w in explainer.values() if w['day']]
+# The shortest candidate can be a different reading, or the stem of a verb
+# instead of the noun. Preserve original day/voice IDs while pinning the sense.
+preferred = read('content/glossary-examples.json')
 for w in glossary:
     term,yomi=w['term'],w['reading']
+    clue=preferred.get(term+'・'+yomi)
+    if clue:
+        w['example']=clue['example']
+        if term not in w['example']:raise ValueError('Missing glossary term: '+term)
     shown={'は':'わ','へ':'え','を':'お'}.get(term,yomi)
     if re.search('助词|助动|接尾|接头|接续|缩约|形式名词|礼貌过去|礼貌否定|连用形',w['pos']):w.pop('accent',None)
     audio('gloss',term+'・'+yomi,choose_pronunciation(term,shown),speed=.91,accent=w.get('accent'))

@@ -1,0 +1,82 @@
+.cast-face {
+  position: relative;
+  display: inline-grid;
+  place-items: center;
+  flex-shrink: 0;
+  isolation: isolate;
+  overflow: hidden;
+  pointer-events: none;
+  vertical-align: bottom;
+}
+.cast-face > img {
+  position: absolute;
+  inset: 0 auto auto 0;
+  display: block;
+  width: 500%;
+  max-width: none;
+  height: 100%;
+  object-fit: fill;
+  transition: none;
+  user-select: none;
+}
+.cast-face > b {
+  font: 500 20px/1.3 var(--hand);
+  color: var(--note-stamp);
+  display: grid;
+  place-items: center;
+  border: 1.5px solid currentColor;
+  width: 76%;
+  height: 76%;
+  border-radius: 50%;
+  transform: rotate(-7deg);
+}
+.adventure .scene-line,
+.adventure .scene-witness {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  line-height: 1.55;
+}
+.adventure .scene-line > div {
+  flex: 1;
+  min-width: 0;
+}
+.adventure .scene-line small {
+  color: var(--note-stamp);
+  font-size: 13px;
+  font-weight: 600;
+}
+.adventure .scene-line h2 {
+  margin-top: 0;
+}
+.adventure .scene-witness p {
+  font: 400 18px/1.6 var(--hand);
+  -webkit-text-stroke: 0.25px;
+}
+.adventure .route-imprint {
+  align-self: flex-start;
+  border: 1.6px solid currentColor;
+  border-radius: 4px;
+  padding: 4px 9px;
+  color: #963d2d;
+  line-height: 1.3;
+  transform: rotate(-1.6deg);
+  font: 400 17px/1.4 var(--hand);
+  -webkit-text-stroke: 0.3px;
+}
+@media (max-width: 359px) {
+  .adventure .scene-line {
+    gap: 6px;
+  }
+  .adventure .scene-line .cast-face {
+    width: 56px !important;
+    height: 56px !important;
+  }
+  .adventure .scene-line small {
+    font-size: 12px;
+  }
+  .adventure .scene-line h2 {
+    font-size: 16px;
+    line-height: 1.45;
+  }
+}

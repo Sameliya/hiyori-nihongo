@@ -31,6 +31,13 @@ function include(dir) {
 }
 for (const dir of ['src', 'public', 'scripts', 'content', 'tests', 'sourcemaps', 'models/scenes'])
   include(dir)
+for (const entry of readdirSync('models', { withFileTypes: true })) {
+  if (entry.isDirectory() && entry.name !== 'scenes') {
+    for (const f of readdirSync('models/' + entry.name))
+      if (f.endsWith('.blend')) add('models/' + entry.name + '/' + f)
+  }
+}
+for (const name of readdirSync('docs')) if (name.endsWith('.md')) add('docs/' + name)
 for (const name of readdirSync('models')) {
   if (/^(?:[a-z_]+\.py|README\.md|requirements\.txt)$/.test(name) && name !== 'turntable.py')
     add('models/' + name)
@@ -51,18 +58,8 @@ for (const name of [
   'playwright.config.ts',
   '启动日和日语.cmd',
   'README.md',
-  'docs/architecture.md',
-  'docs/reproduction.md',
-  'docs/terminology.md',
-  'docs/lexicon.md',
-  'docs/content-format.md',
-  'docs/authoring.md',
-  'docs/criteria-format.md',
-  'docs/exam-format.md',
-  'docs/art-direction.md',
   'docs/evidence/runtime.json',
   'docs/evidence/lexicon/voice.json',
-  'docs/contrast.md',
 ])
   add(name)
 for (const entry of [

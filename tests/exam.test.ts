@@ -27,6 +27,7 @@ for (const id of [
     for (let i = 0; i < stages(id).length; i++) {
       assert.equal(a.stage, i)
       a.break = false
+      for (const index of stageIndices(a, qs)) if (qs[index].bank === '听力') a.played.push(index)
       updateExam(s, id)
     }
     assert.equal(s.scores[0].score, boss ? 100 : 180)

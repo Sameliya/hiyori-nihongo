@@ -1,0 +1,63 @@
+.advanced h1 {
+  font-family: var(--hand);
+  color: var(--note-ink);
+  margin-bottom: 6px;
+}
+.advanced .paper {
+  background: var(--note-paper);
+  border-color: var(--note-line);
+}
+.advanced button,
+.advanced select,
+.advanced input {
+  min-height: 46px;
+}
+.advanced form input {
+  flex: 1;
+  min-width: min(140px, 100%);
+}
+.advanced select {
+  max-width: 100%;
+  width: 100%;
+}
+.advanced .practice-pages {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+.advanced .practice-pages button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  min-width: 44px;
+  color: var(--teal);
+}
+.advanced .practice-pages button[aria-current] {
+  background: var(--note-gold);
+  color: var(--note-ink);
+  border-radius: 8px;
+}
+.advanced .practice-jp {
+  font-size: 20px;
+  line-height: 1.85;
+  overflow-wrap: anywhere;
+}
+.advanced .practice-options {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(138px, 100%), 1fr));
+  gap: 10px;
+}
+.advanced .practice-options button {
+  font-size: 17px;
+  overflow-wrap: anywhere;
+}
+.advanced .practice-example {
+  padding: 10px 16px;
+  border-left: 3px solid var(--note-line);
+  font-size: 17px;
+  line-height: 1.8;
+}
+.advanced .feedback {
+  overflow-wrap: anywhere;
+}

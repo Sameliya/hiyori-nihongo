@@ -1,3 +1,4 @@
+import { quietMedia } from './quiet-media.mjs'
 // Old published commit -> rebuilt application at the same project subdirectory.
 // Only local Git blobs and an isolated Chromium context are used.
 import { execFileSync } from 'node:child_process'
@@ -57,6 +58,7 @@ const browser = await chromium.launch()
 const result = { previous, subdirectory: dir, errors, passed: false }
 try {
   const ctx = await browser.newContext({ locale: 'zh-CN', viewport: { width: 1440, height: 900 } })
+  await quietMedia(ctx)
   const page = await ctx.newPage()
   page.setDefaultTimeout(12000)
   const click = async (name) => page.getByRole('button', { name, exact: true }).first().click()
@@ -72,6 +74,8 @@ try {
   await click('提交听写')
   await click('设置')
   await page.getByLabel('旅行者昵称').fill('回程验证')
+  const previousModelOptions = page.locator('button[aria-controls="model-fields"][aria-expanded="false"]')
+  if (await previousModelOptions.isVisible()) await previousModelOptions.click()
   await page.getByLabel('Base URL').fill('https://hiyori-static.test/v1')
   await page.getByLabel('日常模型 Model').fill('local-e2e')
   await page.getByLabel('API Key').fill('static-migration-check')
@@ -144,6 +148,9 @@ try {
     })
   })
   await click('设置')
+  await page.getByLabel('旅行者昵称').waitFor()
+  const modelOptions = page.locator('button[aria-controls="model-fields"][aria-expanded="false"]')
+  if (await modelOptions.isVisible()) await modelOptions.click()
   await expect(page.getByRole('group', { name: '浏览器直连预设' }).locator('button')).toHaveCount(4)
   await click('测试连接')
   await expect(page.locator('dialog')).toContainText('连接成功')

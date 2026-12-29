@@ -18,8 +18,7 @@
   border: 0;
   background: var(--wash);
 }
-.exam-row:hover,
-.boss:hover {
+.exam-row:hover {
   background: #edf1ee;
 }
 .exam-row p {
@@ -63,32 +62,6 @@
 }
 .exam-block progress {
   margin-top: 8px;
-}
-.boss-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
-  gap: 10px;
-}
-.boss-grid button {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  text-align: left;
-  padding: 16px;
-  border-radius: 12px;
-}
-.boss-grid svg {
-  color: var(--secondary);
-  width: 18px;
-  height: 18px;
-}
-.boss-grid small {
-  display: block;
-  color: #637275;
-}
-.boss-grid .passed {
-  background: #edf5eb;
-  color: var(--teal);
 }
 .exam-page,
 .stack[role='region'] {
@@ -246,12 +219,6 @@
   .exam-status {
     font-size: 12px;
   }
-  .boss-grid {
-    grid-template-columns: 1fr 1fr;
-  }
-  .boss-grid button {
-    padding: 13px;
-  }
   .exam-sheet .numbers {
     grid-template-columns: repeat(auto-fill, minmax(36px, 1fr));
   }
@@ -287,9 +254,6 @@
   }
   .question-card h3 {
     font-size: 16px;
-  }
-  .boss-grid button {
-    gap: 8px;
   }
 }
 .timed-run > .page-title {

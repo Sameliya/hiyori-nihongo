@@ -1,3 +1,4 @@
+import { quiet, quietMedia } from './quiet-media.mjs'
 import { chromium, expect } from '@playwright/test'
 import { mkdirSync, writeFileSync, readFileSync } from 'node:fs'
 
@@ -6,6 +7,7 @@ const folder = process.argv[3] || 'docs/evidence/lexicon'
 mkdirSync(folder, { recursive: true })
 const audioEvidence = JSON.parse(readFileSync('docs/evidence/lexicon/voice.json', 'utf8')).examples
 const result = {
+  media: quiet ? 'simulated' : 'native',
   checked: new Date().toISOString(),
   origin: url,
   queries: [],
@@ -16,13 +18,14 @@ const result = {
 }
 const browser = await chromium.launch({ headless: true })
 const ctx = await browser.newContext({ viewport: { width: 1366, height: 875 } })
+await quietMedia(ctx)
 const page = await ctx.newPage()
 page.setDefaultTimeout(6500)
 page.on('pageerror', (e) => result.failures.push(e.message))
 page.on('response', (r) => {
   if (r.status() >= 400) result.failures.push([r.status(), r.url().split('/').pop()])
 })
-// Observe playback events without replacing the audio source or playback API.
+// Measure real file metadata, and label UI-only runs in the report.
 await page.addInitScript(() => {
   const onPlay = HTMLMediaElement.prototype.play
   window.playStarts = []
@@ -117,7 +120,16 @@ try {
     if (day === 8) await snap('day8')
     await heard(button('朗读' + w, card), w)
   }
-  await button('五十音').click()
+  if (await page.locator('.main-nav').getByRole('button', { name: '五十音', exact: true }).count()) {
+    await page.locator('.main-nav').getByRole('button', { name: '五十音', exact: true }).click()
+  } else {
+    await page.locator('.main-nav').getByRole('button', { name: '工具', exact: true }).click()
+    await page.locator('[aria-controls="tools-study"]').click()
+    await page
+      .locator('#tools-study')
+      .getByRole('button', { name: /五十音/ })
+      .click()
+  }
   for (const [script, cat, glyph, word] of [
     ['片假名', '特殊拍', 'ッ', 'カップ'],
     ['平假名', '特殊拍', 'っ', 'きって'],
@@ -149,7 +161,7 @@ try {
     result.cards.length,
     'kana',
     result.kana.length,
-    'blob playback',
+    quiet ? 'simulated blob events' : 'blob playback',
     result.playback,
     'errors',
     result.failures,

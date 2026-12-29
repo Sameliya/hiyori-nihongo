@@ -1,5 +1,7 @@
 import { useSyncExternalStore } from 'react'
-import { resource, catalog, json } from './resources'
+import { resource, catalog } from './resources'
+import { strFromU8, unzlibSync } from 'fflate'
+import { voiceActivity } from '../sound/mix'
 import { bucket } from './shards'
 type VoiceTable = Record<string, [string, number, number]>
 const shards = new Map<number, Promise<VoiceTable>>()
@@ -7,10 +9,16 @@ const audioCache = new Map<string, Promise<Blob>>()
 async function locate(text: string) {
   const index = bucket(text)
   if (!shards.has(index)) {
-    const request = json<VoiceTable>(catalog.voice.paths[index]).catch((e) => {
-      shards.delete(index)
-      throw e
-    })
+    const request = resource(catalog.voice.paths[index])
+      .then((r) => r.arrayBuffer())
+      .then((data) => {
+        const raw = unzlibSync(new Uint8Array(data), { out: new Uint8Array(65536) })
+        return JSON.parse(strFromU8(raw)) as VoiceTable
+      })
+      .catch((e) => {
+        shards.delete(index)
+        throw e
+      })
     shards.set(index, request)
   }
   const group = await shards.get(index)!
@@ -38,7 +46,13 @@ export async function referenceAudio(text: string): Promise<Blob | null> {
     return null
   }
 }
-type Options = { speed?: number; loop?: boolean; end?: () => void; failed?: (s: string) => void }
+type Options = {
+  started?: () => void
+  speed?: number
+  loop?: boolean
+  end?: () => void
+  failed?: (s: string) => void
+}
 const subs = new Set<() => void>()
 const subscribe = (cb: () => void) => {
   subs.add(cb)
@@ -51,9 +65,9 @@ let playing = '',
   serial = 0,
   player: HTMLAudioElement | null = null,
   url = ''
-let activeUtterance: SpeechSynthesisUtterance | null = null
 function setPlaying(value: string) {
   playing = value
+  if (typeof window !== 'undefined' && typeof window.clearTimeout === 'function') voiceActivity(!!value)
   subs.forEach((cb) => cb())
 }
 export function useAudio() {
@@ -64,16 +78,14 @@ export function stop() {
   if (player) {
     player.onended = player.onerror = null
     player.pause()
+    // Cancel pending range reads before revoking the short-lived blob URL.
+    player.removeAttribute('src')
+    player.load()
     player = null
   }
   if (url) {
     URL.revokeObjectURL(url)
     url = ''
-  }
-  if (activeUtterance) {
-    activeUtterance.onend = activeUtterance.onerror = null
-    window.speechSynthesis?.cancel()
-    activeUtterance = null
   }
   setPlaying('')
 }
@@ -102,6 +114,14 @@ export async function play(text: string, options: Options = {}) {
       player = audio
       audio.loop = loop
       audio.playbackRate = speed
+      if (options.started)
+        audio.addEventListener(
+          'playing',
+          () => {
+            if (id === serial) options.started?.()
+          },
+          { once: true },
+        )
       audio.onended = onend
       audio.onerror = () => onerror('音频无法解码，请检查浏览器的媒体支持。')
       await audio.play()
@@ -110,31 +130,27 @@ export async function play(text: string, options: Options = {}) {
       if (id !== serial) return
     }
   }
-  try {
-    if (!window.speechSynthesis) {
-      onerror('本机没有日语语音，请选用课内范读。')
-      return
-    }
-    const synth = window.speechSynthesis
-    const voice = synth
-      .getVoices()
-      .filter((v) => /^ja/i.test(v.lang))
-      .sort((a, b) => Number(b.localService) - Number(a.localService))[0]
-    if (!voice || (!navigator.onLine && !voice.localService)) {
-      onerror('暂时听不到范读。联网后可先缓存本地区音频，或安装系统日语语音。')
-      return
-    }
-    activeUtterance = new SpeechSynthesisUtterance(text.includes('・') ? text.split('・').at(-1) : text)
-    activeUtterance.voice = voice
-    activeUtterance.rate = speed
-    activeUtterance.lang = 'ja-JP'
-    activeUtterance.onend = () => {
-      if (id === serial && loop) void play(text, options)
-      else onend()
-    }
-    activeUtterance.onerror = () => onerror('系统日语语音暂时不可用，请使用课内范读。')
-    synth.speak(activeUtterance)
-  } catch {
-    onerror('未能开始朗读，请检查浏览器的声音权限。')
+  if (text.startsWith('departure:') || text.startsWith('duty:')) {
+    onerror('这条留言尚未保存。可先看原文，或联网后再听。')
+    return
   }
+  if (/^N1[BC]-\d+:/.test(text)) {
+    onerror('听力音频暂不可用。请联网重试，或在这套卷的说明页下载整卷。')
+    return
+  }
+  if (text.startsWith('trial:')) {
+    onerror('短卷录音还没存好。请联网重试，或先在听力开始前保存本卷。')
+    return
+  }
+  if (text.startsWith('weekly:')) {
+    onerror('周测录音尚未保存。联网后可在试卷说明页下载。')
+    return
+  }
+  // A missing course clip must never be read by a different voice or be
+  // mistaken for a completed first listen. Free text stays on this device.
+  onerror(
+    clip
+      ? '没有开始播放。请检查浏览器的音频权限，点范读重试。'
+      : '还没有这句的范读。课内原句可联网后再试，或先保存本地区课件。',
+  )
 }

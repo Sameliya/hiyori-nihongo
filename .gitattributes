@@ -12,3 +12,11 @@ sourcemaps/** linguist-generated=true
 src/data/voice-*.json linguist-generated=true
 public/*.json linguist-generated=true
 public/voice/** linguist-generated=true
+
+# Recognize the existing Windows endings of the lexicon manuscripts without converting them.
+content/glossary/*.txt whitespace=cr-at-eol,blank-at-eol,blank-at-eof,space-before-tab
+content/lexicon/additional.tsv whitespace=cr-at-eol,blank-at-eol,blank-at-eof,space-before-tab
+# Preserve the single CRLF used by the existing generated voice maps.
+content/voice-day*.json whitespace=cr-at-eol,blank-at-eol,blank-at-eof,space-before-tab
+src/data/voice-day*.json whitespace=cr-at-eol,blank-at-eol,blank-at-eof,space-before-tab
+public/furigana.json whitespace=cr-at-eol,blank-at-eol,blank-at-eof,space-before-tab

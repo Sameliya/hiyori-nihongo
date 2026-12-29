@@ -1,5 +1,7 @@
+import { quiet, quietMedia } from './quiet-media.mjs'
 /**
  * N1 production check. Advances the page's JS clock; it does not wait out the media.
+ * HIYORI_EDITION selects N1 (default), N1B or N1C. Start each edition in its own process.
  * HIYORI_URL points at an existing loopback build; otherwise a private server is used.
  * FFmpeg can come from HIYORI_FFMPEG, PATH, or Python imageio-ffmpeg.
  */
@@ -14,9 +16,15 @@ import { chromium } from 'playwright'
 
 const began = performance.now()
 const root = fileURLToPath(new URL('../', import.meta.url))
-const out = join(root, 'docs/rework/timing.json')
+const edition = process.env.HIYORI_EDITION || 'N1'
+assert.ok(['N1', 'N1B', 'N1C'].includes(edition), 'HIYORI_EDITION must be N1, N1B or N1C')
+const original = edition === 'N1'
+const outputDir = process.env.HIYORI_TIMING_DIR || join(root, 'docs/rework')
+const out = join(outputDir, original ? 'timing.json' : 'timing-' + edition + '.json')
 const read = (path) => JSON.parse(readFileSync(join(root, path), 'utf8'))
-const timeline = read('src/data/n1-timeline.json')
+const voiceDir = 'public/reserve-voice/' + edition
+const clockDir = 'public/vertex-clock/' + edition
+const timeline = read(clockDir + '/timeline.json')
 const external =
   process.argv[2] ||
   process.env.HIYORI_URL ||
@@ -29,11 +37,13 @@ assert.ok(
 )
 let server, driver
 const evidence = {
+  edition,
   started: new Date().toISOString(),
   url: base.href,
   ownServer: !external,
-  method:
-    'Playwright clock + native HTMLAudioElement seeking + FFmpeg metadata, no wall-clock playback test',
+  method: quiet
+    ? 'Playwright clock + simulated media events + file metadata, no native audio output'
+    : 'Playwright clock + native HTMLAudioElement seeking + FFmpeg metadata, no wall-clock playback test',
   capSeconds: 30,
   success: false,
   errors: [],
@@ -41,7 +51,7 @@ const evidence = {
   positions: [],
 }
 function save() {
-  mkdirSync(join(root, 'docs/rework'), { recursive: true })
+  mkdirSync(outputDir, { recursive: true })
   evidence.wallMs = Math.round(performance.now() - began)
   writeFileSync(out, JSON.stringify(evidence, null, 2) + '\n')
 }
@@ -139,9 +149,24 @@ async function start() {
   assert.ok(catalog, 'Missing production catalog')
   evidence.catalog = catalog
   const meta = read('dist/' + catalog)
-  mediaMeta(meta.voice.timed)
-  const questions = read('dist/' + meta.tests.N1.path)
+  const recording = meta.voice.editions?.[edition]
+  assert.deepEqual(recording?.timeline, timeline, 'Wrong timeline in production catalog')
+  const track = original ? meta.voice.timed : recording.path
+  const source = clockDir + '/listen.mp3'
+  assert.ok(
+    readFileSync(join(root, 'dist', track)).equals(readFileSync(join(root, source))),
+    'Production recording differs from ' + source,
+  )
+  mediaMeta(track)
+  evidence.paper = meta.tests[edition].path
+  const questions = read('dist/' + evidence.paper)
   assert.equal(questions.length, 101)
+  for (const [i, q] of questions.entries()) assert.equal(q.id, edition + '-' + (i + 1))
+  if (!original) {
+    const recorded = read(voiceDir + '/texts.json')
+    for (const { id, type, material, prompt, answers } of questions.slice(71))
+      assert.deepEqual(recorded[id], { type, material, prompt, answers }, 'Stale recording for ' + id)
+  }
   assert.equal(timeline.items.length, 30)
   assert.equal(timeline.items[0].begin, 0)
   assert.equal(timeline.items.at(-1).end, timeline.review)
@@ -163,12 +188,22 @@ async function check(questions) {
     args: ['--mute-audio', '--autoplay-policy=no-user-gesture-required'],
   })
   const browser = await chromium.connect(driver.wsEndpoint())
-  const p = await browser.newPage({ viewport: { width: 1366, height: 900 } })
+  // newPage creates a fresh browser context, isolating the sitting and its media cache.
+  const p = await browser.newPage({
+    ...(process.env.HIYORI_MOBILE === '1'
+      ? { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true }
+      : { viewport: { width: 1366, height: 900 } }),
+  })
+  await quietMedia(p)
   evidence.chromium = browser.version()
+  evidence.viewport = p.viewportSize()
+  evidence.mediaMode = quiet ? 'simulated events and real metadata' : 'native seeking'
   p.setDefaultTimeout(2500)
   p.setDefaultNavigationTimeout(4500)
   p.on('pageerror', (err) => evidence.errors.push(err.message))
+  const loaded = new Set()
   p.on('response', (r) => {
+    if (r.ok()) loaded.add(r.url())
     if (r.status() >= 400) evidence.errors.push(r.status() + ' ' + new URL(r.url()).pathname)
   })
   p.on('console', (m) => {
@@ -176,10 +211,11 @@ async function check(questions) {
   })
   const epoch = Date.now()
   await p.clock.install({ time: new Date(epoch) })
-  await p.goto(new URL('#exam/N1', base).href)
+  await p.goto(new URL('#exam/' + edition, base).href)
   const press = (label) =>
     p.getByRole('button', { name: label, exact: true }).first().click({ force: true })
   const state = () => p.evaluate(() => JSON.parse(localStorage.getItem('hiyori.v1') || '{}'))
+  const attempt = async () => (await state()).attempts?.[edition]
   const now = () => p.evaluate(() => Date.now())
   const current = () => p.locator('.numbers .current')
   const claim = async (op, label, limit = 1900) => {
@@ -222,10 +258,15 @@ async function check(questions) {
     await freeze()
   }
   await p.getByRole('button', { name: '开始限时考试' }).waitFor()
+  const initial = await state()
+  assert.deepEqual(Object.keys(initial.attempts ?? {}), [])
+  assert.equal(initial.scores?.length ?? 0, 0)
+  assert.ok(loaded.has(new URL(evidence.paper, base).href), 'Expected paper was not loaded')
   await freeze()
   await press('开始限时考试')
-  await claim(async () => Boolean((await state()).attempts?.N1), 'Missing save after start')
-  const written = (await state()).attempts.N1
+  await claim(async () => Boolean(await attempt()), 'Missing save after start')
+  const written = await attempt()
+  assert.equal(written.id, edition)
   assert.equal((written.deadline - written.start) / 60000, 110)
   assert.equal(await p.locator('.numbers button').count(), 71)
   evidence.written = { minutes: 110, answers: [], clock: await p.locator('.clock').innerText() }
@@ -234,14 +275,14 @@ async function check(questions) {
     evidence.written.answers.push(await pick(i))
   }
   await claim(
-    async () => (await state()).attempts.N1.answers.slice(0, 71).every((a) => a === 0),
+    async () => (await attempt()).answers.slice(0, 71).every((a) => a === 0),
     'Written responses did not persist',
   )
   await jump(written.deadline - 10000)
   await reload(current())
   assert.equal(await current().textContent(), '71')
   assert.equal(await p.locator('.numbers .filled').count(), 71)
-  assert.equal((await state()).attempts.N1.deadline, written.deadline)
+  assert.equal((await attempt()).deadline, written.deadline)
   await jump(written.deadline - 1000)
   assert.equal(await p.locator('.clock').innerText(), '00:01')
   evidence.phases.push({
@@ -254,7 +295,7 @@ async function check(questions) {
   await rest.waitFor()
   await p.clock.fastForward(20 * 60 * 1000)
   await reload(rest)
-  assert.equal((await state()).attempts.N1.break, true)
+  assert.equal((await attempt()).break, true)
   evidence.phases.push({
     phase: 'intermission-after-reload',
     virtualSeconds: 1200,
@@ -269,12 +310,13 @@ async function check(questions) {
           const a = document.querySelector('.track audio')
           return a && Number.isFinite(a.duration) && !a.paused && a.readyState >= 2
         }),
-      'N1 recording not playing',
+      edition + ' recording not playing',
       3500,
     )
   }
   await watch()
-  const timed = (await state()).attempts.N1
+  assert.ok(loaded.has(new URL(evidence.media.track, base).href), 'Expected recording was not loaded')
+  const timed = await attempt()
   assert.equal(timed.deadline - startListen, 55 * 60 * 1000)
   assert.equal(await p.locator('.numbers button').count(), 30)
   evidence.listening = {
@@ -329,14 +371,14 @@ async function check(questions) {
     found.markedPosition = await pick(slot.index)
     if (slot.index === 86) {
       await press('标记回看')
-      await claim(
-        async () => (await state()).attempts.N1.flagged.includes(slot.index),
-        'Flag not persisted',
-      )
+      await claim(async () => (await attempt()).flagged.includes(slot.index), 'Flag not persisted')
       await reload(p.locator('.track'))
+      await p.getByRole('button', { name: '继续收听', exact: true }).waitFor()
+      assert(await p.locator('.track audio').evaluate((a) => a.paused))
+      await press('继续收听')
       await watch()
       const restored = await position(slot, ((await now()) - startListen) / 1000, '作答时间')
-      assert.equal((await state()).attempts.N1.deadline, timed.deadline)
+      assert.equal((await attempt()).deadline, timed.deadline)
       assert.equal(await p.locator('.answer[aria-pressed=true]').count(), 1)
       assert.equal(await p.locator('.numbers .flagged').count(), 1)
       evidence.phases.push({
@@ -361,21 +403,29 @@ async function check(questions) {
   await p.getByTestId('score').waitFor()
   const snap = await state()
   const result = snap.scores[0]
+  assert.equal(result.id, edition)
+  assert.equal(result.sitting.id, edition)
+  assert.ok(result.sitting.played.length < 30, 'Clock jumps counted as a complete listening paper')
   assert.equal(result.sitting.answers.length, 101)
   assert.equal(result.sitting.answers.filter((a) => a === 0).length, 101)
   assert.equal(result.at, timed.deadline)
   assert.equal(snap.scores.length, 1)
-  assert.equal(result.passed, true)
+  assert.equal(result.passed, false, 'Clock jumps must not earn a full-paper pass')
+  assert.equal(snap.awards['pass:' + edition], undefined)
+  await p.getByText('限时记录不完整', { exact: true }).waitFor()
   assert.equal(result.score, 180)
-  assert.equal(snap.attempts.N1, undefined)
+  assert.equal(snap.attempts[edition], undefined)
   const printed = await p.getByTestId('score').innerText()
   assert.match(printed, /180\s*\/\s*180/)
   await p.reload()
   await p.getByTestId('score').waitFor()
   assert.equal(await p.getByTestId('score').innerText(), printed)
-  assert.equal((await state()).scores.length, 1)
+  const restored = await state()
+  assert.equal(restored.scores.length, 1)
+  assert.deepEqual(restored.scores[0].sitting.played, result.sitting.played)
   evidence.result = {
     correct: result.right,
+    played: result.sitting.played.length,
     printed,
     committedAt: result.at,
     deadlineMatches: true,
@@ -408,6 +458,7 @@ try {
   clearTimeout(watchdog)
   console.log(
     JSON.stringify({
+      edition,
       success: evidence.success,
       wallMs: evidence.wallMs,
       seeks: evidence.positions.length,

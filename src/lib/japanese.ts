@@ -1,6 +1,6 @@
 import { toHiragana, toRomaji, isRomaji } from 'wanakana'
 import { type Course, type Word, words, wordId } from './course'
-import lexiconMeta from '../data/lexicon-meta.json'
+import lexiconMeta from '../data/lexicon-meta.json' with { type: 'json' }
 
 export type Segment = [string, string?, string?]
 let ruby: Record<string, Segment[]> = {}

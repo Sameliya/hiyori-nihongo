@@ -1,3 +1,4 @@
+import { adventurePath, stopFor } from '../adventure/route'
 import { Downloads } from '../ui/Downloads'
 import { useEffect, useLayoutEffect, useRef, useState, type PointerEvent } from 'react'
 import {
@@ -7,11 +8,9 @@ import {
   ChevronLeft,
   ChevronRight,
   Clock3,
-  Circle,
   Crosshair,
   Flag,
   Focus,
-  List,
   TrainFront,
   Minus,
   Plus,
@@ -25,8 +24,10 @@ import { Picture, Loading } from '../ui/Loading'
 import { Japanese, TeachingText } from '../ui/Japanese'
 import { cx, dayPath, useApp } from '../lib/app'
 import { SymbolOf, Stamp } from '../ui/Emblem'
-import { completed, dateKey, dayDone, due, stepNames } from '../lib/profile'
-import { Modal } from '../ui/Modal'
+import { completed, dayDone, stepNames } from '../lib/profile'
+import { MapTabs, useMapFocus } from '../story/MapTabs'
+import { chapterFor, chapterNumber, letterPath } from '../story/chapters'
+import { postState } from '../story/post'
 import { Errand } from '../ui/Errand'
 import { AudioButton } from '../ui/AudioButton'
 import { stop } from '../lib/voice'
@@ -600,76 +601,6 @@ function Scene({
     </div>
   )
 }
-function DayPicker({
-  day,
-  choose,
-  close,
-}: {
-  day: number
-  choose: (n: number) => void
-  close: () => void
-}) {
-  const { p, go } = useApp()
-  const [r, setRoute] = useState(region(day))
-  const [term, setTerm] = useState('')
-  return (
-    <Modal title="百日课程目录" onClose={close} wide>
-      <div className="stack jump">
-        <input
-          value={term}
-          placeholder="输入课号、地名、主题或语法"
-          maxLength={80}
-          aria-label="查找课程"
-          onChange={(e) => setTerm(e.target.value)}
-        />
-        <div className="segments">
-          {routes.map((zone) => (
-            <button
-              key={zone.level}
-              aria-pressed={r === zone && !term}
-              onClick={() => {
-                setTerm('')
-                setRoute(zone)
-              }}
-            >
-              {zone.level}
-            </button>
-          ))}
-        </div>
-        <div className="jump-grid">
-          {lessons
-            .filter((d) =>
-              !term
-                ? region(d.day) === r
-                : Number(term.replace(/day|[第课\s]/gi, '')) === d.day ||
-                  [d.title, d.grammar.name, region(d.day).zone, d.goal].some((t) =>
-                    t.includes(term.trim().replaceAll('東', '东').replaceAll('関', '关')),
-                  ),
-            )
-            .map((d) => (
-              <button
-                key={d.day}
-                className={cx('jump-row', d.day === day && 'here')}
-                onClick={() => {
-                  choose(d.day)
-                  close()
-                }}
-              >
-                <span>
-                  {dayLabel(d.day)} {dayDone(p, d.day) ? ' ✓' : ''}
-                </span>
-                <strong>{d.title}</strong>
-              </button>
-            ))}
-        </div>
-        <p className="no-jump muted">没找到这课。试试输入“95”或“東京”。</p>
-        <button className="link" onClick={() => go('exam')}>
-          查看周测与模拟考 <ArrowRight />
-        </button>
-      </div>
-    </Modal>
-  )
-}
 function Ticket({ day }: { day: number }) {
   const { p, go, open } = useApp()
   useEffect(() => () => stop(), [day])
@@ -679,6 +610,7 @@ function Ticket({ day }: { day: number }) {
   const progress = p.steps[day] || [],
     done = dayDone(p, day)
   const first = stepNames.findIndex((t) => !progress.includes(t))
+  const mission = stopFor(day)
   const boss = day % 7 === 0,
     exam = day === r.end
   return (
@@ -688,7 +620,7 @@ function Ticket({ day }: { day: number }) {
           <TrainFront /> {dayLabel(day)}
         </span>
         <span className="ticket-level">
-          {r.zone}　{r.level}
+          {r.zone}线　{r.level}
         </span>
         <button
           className="ticket-stamp"
@@ -743,6 +675,11 @@ function Ticket({ day }: { day: number }) {
           {done ? '重温本课' : progress.length ? '继续学习' : '开始学习'}
           <ArrowRight />
         </button>
+        <button className="link" onClick={() => go(adventurePath(mission))}>
+          <Flag />
+          {mission ? '委托 · ' + mission.task : '沿途委托'}
+          <ChevronRight />
+        </button>
         {boss && (
           <button className="link" onClick={() => go('exam/boss' + day)}>
             <Swords />
@@ -761,49 +698,45 @@ function Ticket({ day }: { day: number }) {
     </article>
   )
 }
-function Today() {
+function ChapterStops({ day }: { day: number }) {
   const { p, go } = useApp()
-  const events = p.log.filter((e) => dateKey(e.at) === dateKey())
-  const review = due(p)
-  const tasks = [
-    {
-      label: '学完一小节',
-      done: events.some((e) => e.kind === '练习' && e.good),
-      to: dayPath(
-        p.day,
-        Math.max(
-          0,
-          stepNames.findIndex((name) => !p.steps[p.day]?.includes(name)),
-        ),
-      ),
-      desc: '日课',
-    },
-    {
-      label: '听写一句日语',
-      done: events.some((e) => e.skill === '听力' && e.good),
-      to: dayPath(p.day, 1),
-      desc: '听力',
-    },
-    {
-      label: review.length ? '复习到期的卡片' : '复习一张卡片',
-      done: events.some((e) => e.kind === '温习'),
-      to: 'review',
-      desc: '温习',
-    },
-  ]
+  const chapter = chapterFor(day)
+  const sent = postState(p, chapter).sent
   return (
-    <section className="paper daily">
-      <div className="row split">
-        <h3 className="row">今日练习</h3>
-        <span className="muted small">{tasks.filter((t) => t.done).length} / 3</span>
-      </div>
-      {tasks.map(({ label, done, to, desc }) => (
-        <button key={desc} className={cx('quest', done && 'achieved')} onClick={() => go(to)}>
-          <span>{done ? <Check /> : <Circle />}</span>
-          <b>{label}</b>
-          <ChevronRight />
+    <section className="paper map-chapter">
+      <div className="map-chapter-title">
+        <div>
+          <small>
+            第 {chapterNumber(chapter)} 章 · {chapter.place}
+          </small>
+          <h2>{chapter.title}</h2>
+        </div>
+        <button className="link" onClick={() => go(letterPath(day))}>
+          {sent ? '重读来信' : chapter.end === 100 ? '未寄的信' : '拆开来信'} <ChevronRight />
         </button>
-      ))}
+      </div>
+      <div className="map-chapter-days">
+        {Array.from({ length: chapter.end - chapter.start + 1 }, (_, i) => chapter.start + i).map((n) => {
+          const done = dayDone(p, n)
+          const next = Math.max(
+            0,
+            stepNames.findIndex((t) => !p.steps[n]?.includes(t)),
+          )
+          return (
+            <button
+              key={n}
+              data-learned={done}
+              aria-current={n === day ? 'location' : undefined}
+              aria-description={done ? '已学完，重温本课' : next ? '继续学习' : '进入课程'}
+              onClick={() => go(dayPath(n, next))}
+            >
+              <span>{String(n).padStart(2, '0')}</span>
+              {lessons[n - 1].title}
+              {done ? <Check /> : <ChevronRight />}
+            </button>
+          )
+        })}
+      </div>
     </section>
   )
 }
@@ -819,50 +752,13 @@ export function MapPage({ day }: { day?: number }) {
     draft('orientation', 'seen')
     go(next)
   }
-  const [selected, select] = useState(day || p.day)
-  function setDay(n: number) {
-    select(n)
-    history.replaceState(null, '', '#map/' + n)
-  }
-  const [picker, setPicker] = useState(false)
+  const { day: selected, choose: setDay, preferred } = useMapFocus('map', day)
   const [quest, setQuest] = useState(false)
   const r = region(selected)
-  const clears = completed(p)
-  const here = clears.filter((d) => region(d) === r)
-  useEffect(() => {
-    select(day || p.day)
-  }, [day, p.day])
+  const here = completed(p).filter((d) => region(d) === r)
   return (
-    <div className="journey">
-      <div className="journey-head">
-        <div className="journey-title">
-          <div className="row">
-            <h1>百日巡礼</h1>
-          </div>
-          <div className="travel-progress">
-            <progress aria-label="百日进度" value={clears.length} max={100} />
-            <b>
-              {clears.length}
-              <small> / 100 课</small>
-            </b>
-          </div>
-        </div>
-        {newHere && (
-          <nav className="first-stop" aria-label="选择起点">
-            <button onClick={() => start('kana')}>
-              <span lang="ja">あ</span>零基础，先学五十音
-            </button>
-            <button onClick={() => start(dayPath(selected))}>
-              <BookOpen />
-              有基础，直接上课
-            </button>
-          </nav>
-        )}
-        <button className="btn secondary chapter-picker" onClick={() => setPicker(true)}>
-          <List />
-          课程目录
-        </button>
-      </div>
+    <main className="journey">
+      <MapTabs view="map" day={selected} choose={setDay} />
       <div className="journey-grid">
         <section className="paper map-paper" aria-label="日本百日学习地图">
           <div className="route-tabs">
@@ -870,7 +766,7 @@ export function MapPage({ day }: { day?: number }) {
               <button
                 key={route.level}
                 aria-pressed={r === route}
-                onClick={() => setDay(region(p.day) === route ? p.day : route.start)}
+                onClick={() => setDay(preferred((n) => region(n) === route, route.start))}
               >
                 <SymbolOf index={i} />
                 <span>
@@ -891,17 +787,27 @@ export function MapPage({ day }: { day?: number }) {
           <Loading key={selected} label="正在打开本课…">
             <Ticket day={selected} />
           </Loading>
-          <Today />
+          <ChapterStops day={selected} />
+          {newHere && (
+            <nav className="first-stop" aria-label="选择起点">
+              <button onClick={() => start('kana')}>
+                <span lang="ja">あ</span>零基础，先学五十音
+              </button>
+              <button onClick={() => start('departure')}>
+                <BookOpen />
+                找个起点
+              </button>
+            </nav>
+          )}
         </aside>
       </div>
       <div className="journey-notes">
         <p className="muted small">
-          百日主线是系统语法与精读实战骨架，按 N5 到 N1 编排。备考还需补充词汇、汉字和听力。
+          正在看 {r.zone}线 · {r.level}。第 {r.start}–{r.end} 课，已学完 {here.length} 课。
         </p>
         <Downloads day={selected} compact />
       </div>
       {quest && <Errand zone={r} photo={art[routes.indexOf(r)]} close={() => setQuest(false)} />}
-      {picker && <DayPicker day={selected} choose={setDay} close={() => setPicker(false)} />}
-    </div>
+    </main>
   )
 }

@@ -11,7 +11,7 @@ const files = {}
 const root = 'Hiyori/'
 function add(name, source = name) {
   const data = readFileSync(source)
-  const binary = /\.(webp|png|pack)$/.test(name)
+  const binary = /\.(webp|png|pack|mp3|woff2)$/.test(name)
   files[root + name] = [new Uint8Array(data), { level: binary ? 0 : 7 }]
 }
 const published = releaseFiles('dist')

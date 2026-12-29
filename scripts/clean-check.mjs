@@ -1,3 +1,4 @@
+import { quietMedia } from './quiet-media.mjs'
 // Fresh lockfile install in a new directory. Record an app-tree digest, not a
 // second copy of the test/browser profiles. Always dispose of our own workspace.
 import { spawn } from 'node:child_process'
@@ -30,6 +31,14 @@ const inputs = [
   'scripts',
   'tests',
   'public',
+  'models/cast',
+  'models/counter',
+  'models/handoff',
+  'models/letters',
+  'models/mementos',
+  'models/weekpins',
+  'models/waypoints',
+  'models/pieces',
   'sourcemaps',
   'content',
   'index.html',
@@ -155,14 +164,15 @@ try {
     isMobile: true,
     hasTouch: true,
   })
+  await quietMedia(page)
   page.on('pageerror', (e) => report.errors.push(e.message))
   page.on('response', (r) => {
     if (r.status() >= 400) report.errors.push([r.url(), r.status()])
   })
   await page.goto(base + entry)
-  await page.waitForSelector('.ticket .start-lesson')
+  await page.getByRole('main', { name: '旅行手帐' }).locator('.journal-photo img[src]').waitFor()
   await page.waitForSelector('.status-dot.ready')
-  await page.locator('.ticket .start-lesson').click()
+  await page.locator('.journal-lesson').tap()
   await page.locator('.grammar-block').waitFor()
   report.opened = await page.title()
   assert(report.opened.includes('第 01 课'))

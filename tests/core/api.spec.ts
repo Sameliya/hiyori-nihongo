@@ -70,12 +70,27 @@ test('回环协议替身 · SSE 分片、真实请求上下文、精批模型、
   const url = 'http://127.0.0.1:' + (server.address() as AddressInfo).port + '/v1'
   try {
     const click = (s: string) => page.getByRole('button', { name: s, exact: true }).first().click()
+    const mobile = process.env.HIYORI_MOBILE === '1'
+    const openSettings = async () => {
+      if (mobile) {
+        await click('个人菜单')
+        await click('设置与 AI')
+      } else await click('设置')
+      await click('连接自己的模型')
+    }
+    const openTutor = async () => {
+      if (mobile) {
+        await click('工具')
+        await page.locator('[aria-controls="tools-study"]').click()
+        await page.getByRole('button', { name: /小晴伴学/ }).click()
+      } else await click('伴学讲解')
+    }
     await page.goto('/#lesson/95/1')
     await expect(page.getByText(/已浏览的课件保存在本机/)).toBeVisible({ timeout: 30000 })
     await page.locator('.jp-input textarea').fill('どこかで間違えました。')
     await click('提交听写')
     await expect(page.locator('.unit')).toContainText('匹配度')
-    await click('设置')
+    await openSettings()
     await expect(page.getByRole('group', { name: '本地转发预设' })).toBeVisible()
     await page.getByLabel('服务地址').fill(url)
     await page.getByLabel('服务密钥').fill('fixture-only')
@@ -89,7 +104,7 @@ test('回环协议替身 · SSE 分片、真实请求上下文、精批模型、
     await expect(page.getByText(/已保存到此浏览器/)).toBeVisible()
     await click('关闭')
     await page.reload()
-    await click('伴学讲解')
+    await openTutor()
     await page.locator('dialog textarea').fill('请分析这次听写。')
     await click('发送')
     await expect(page.locator('.reply').last()).toHaveText('受信しました。')
@@ -120,12 +135,13 @@ test('回环协议替身 · SSE 分片、真实请求上下文、精批模型、
     await click('停止生成')
     await expect(page.getByText(/已停止，保留/)).toBeVisible()
     await click('关闭')
-    await click('设置')
+    if (mobile) await click('关闭')
+    await openSettings()
     await page.getByLabel('边生成边显示').uncheck()
     await click('保存设置')
     await expect(page.getByText(/已保存到此浏览器/)).toBeVisible()
     await click('关闭')
-    await click('伴学讲解')
+    await openTutor()
     await page.locator('dialog textarea').fill('改为普通返回')
     await click('发送')
     await expect(page.locator('.reply').last()).toHaveText('通常応答を受信しました。')

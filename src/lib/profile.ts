@@ -1,10 +1,14 @@
+import { finaleSchema } from '../finale/schema'
+import { encounterSchema } from '../encounter/schema'
+import { transferSchema } from '../pilot/schema'
+import { todaySchema } from '../today/schema'
 import { workshopOrigin } from './workshops'
 import { z } from 'zod'
 import { createEmptyCard, fsrs, type Card, type Grade } from 'ts-fsrs'
 import { type Skill, skills, type Course, type Word, wordId, dayLabel } from './course'
 import { kanaByGlyph } from '../data/kana'
 import { stages } from './exam'
-import focusExamples from '../../content/kanji-focus.json'
+import focusExamples from '../../content/kanji-focus.json' with { type: 'json' }
 
 // The shipped CSP disallows dynamic code. Avoid probing it during cold and offline startup.
 z.config({ jitless: true })
@@ -88,7 +92,8 @@ const collection = z.strictObject({
 })
 const sitting = z
   .strictObject({
-    id: id.regex(/^(N[1-5]|boss(7|14|21|28|35|42|49|56|63|70|77|84|91|98))$/),
+    id: id.regex(/^(N[1-5]|N1[BC]|boss(7|14|21|28|35|42|49|56|63|70|77|84|91|98))$/),
+    weekly: z.literal(2).optional(),
     start: integer,
     deadline: integer,
     timed: z.boolean(),
@@ -98,11 +103,17 @@ const sitting = z
     answers: z.array(z.number().int().min(-1).max(3)),
     flagged: z.array(integer),
     played: z.array(integer),
+    track: z
+      .string()
+      .regex(/^voice\/n1[bc]?-listening-[a-f0-9]{16}\.mp3$/)
+      .optional(),
+    trackChanged: z.literal(true).optional(),
     seconds: z.array(num),
     break: z.boolean(),
   })
   .refine(
     (s) =>
+      (s.weekly === undefined || s.id.startsWith('boss')) &&
       s.index < s.answers.length &&
       s.stage < stages(s.id).length &&
       s.seconds.length === s.answers.length &&
@@ -119,6 +130,10 @@ const result = z.strictObject({
 })
 export const stepNames = ['新知', '听力', '口语', '精读', '写作', '小测'] as const
 export const profileSchema = z.strictObject({
+  finale: finaleSchema.optional(),
+  encounters: encounterSchema.optional(),
+  transfer: transferSchema.optional(),
+  today: todaySchema.optional(),
   katakana: z.boolean().optional(),
   schema: z.literal(1),
   revision: integer,
@@ -158,7 +173,7 @@ export type Entry = z.infer<typeof event>
 export type Flash = z.infer<typeof flash>
 export type Cue = Omit<Flash, 'memory'>
 export type Change = (s: Profile) => void
-export type Commit = (change: Change) => boolean
+export type Commit = (change: Change, guardDraft?: string) => boolean
 export function fresh(): Profile {
   return {
     schema: 1,
@@ -312,6 +327,7 @@ export function finishStep(s: Profile, d: Course, name: (typeof stepNames)[numbe
   const parts = (s.steps[d.day] ??= [])
   if (parts.includes(name)) return
   parts.push(name)
+  s.drafts['progress:last-step'] = dateKey()
   if (name === '新知') addCourse(s, d)
   if (dayDone(s, d.day)) {
     addCourse(s, d)
@@ -341,27 +357,27 @@ export function mistake(s: Profile, problem: MistakeInput, when = Date.now()) {
     card.memory.due = new Date(when).toISOString()
   }
 }
-export function fix(s: Profile, key: string) {
+export function fix(s: Profile, key: string, at = Date.now()) {
   const old = s.mistakes[key]
-  if (old && !old.solved) {
-    old.solved = true
-    if (s.cards['err:' + key]) reviewCard(s, 'err:' + key, 3, 0)
-  }
+  if (!old || old.solved) return
+  old.solved = true
+  const card = s.cards['err:' + key]
+  if (!card) return
+  // A correction can follow a revealed answer. Record the original lapse once:
+  // mistake() already applied Again on previously studied cards.
+  if (!card.memory.reps) card.memory = nextCard(card, 1, at)
+  else card.memory.due = new Date(at + 60_000).toISOString()
+  logEvent(s, 'review:' + card.id + ':fix:' + dateKey(at), card.skill, false, 0, card.day, '练习', 0, at)
 }
-// A reading question can be attempted in both the text and the daily test.
-// Reconcile only attempts that actually exist. Never complete an unopened stage.
+// A correction can finish an attempted quiz. Preserve old read:DAY entries
+// and previously completed steps, without granting an independent reading task.
 export function reconcileQuestion(s: Profile, d: Course, index: number, correct: boolean) {
   const key = 'quiz:' + d.day + ':'
-  const read = 'read:' + d.day
   if (!correct) return
   fix(s, d.quiz[index].id)
   if (s.drafts[key + index] != null) {
     s.drafts[key + index] = '0'
     if (d.quiz.every((_, i) => s.drafts[key + i] === '0')) finishStep(s, d, '小测')
-  }
-  if (index === 0 && s.drafts[read] != null) {
-    s.drafts[read] = '0'
-    finishStep(s, d, '精读')
   }
 }
 export function errors(s: Profile) {
@@ -369,23 +385,45 @@ export function errors(s: Profile) {
     .filter((e) => !e.solved)
     .sort((a, b) => b.count - a.count || b.at - a.at)
 }
+// Legacy readings, daily quizzes and weekly papers can share question IDs.
+// Keep the original log and awards intact, including records from earlier versions.
+export function questionKey(id: string) {
+  return id.replace(/^retry:/, '').replace(/^(?:daily:|exam:boss\d+:)(d\d+-\d+)$/, '$1')
+}
 export function diagnostics(s: Profile) {
+  const open = errors(s)
   return skills.map((skill) => {
-    const entries = s.log.filter((e) => e.skill === skill && e.kind !== '过关')
-    const isSelf = (e: Entry) =>
-      e.kind === '温习' || /^(?:retry:)?(?:output|talk|shadow|core|free):/.test(e.id)
-    const self = entries.filter(isSelf).length
-    const history = entries.filter((e) => !isSelf(e)).slice(-40)
+    const seen = new Set<string>()
+    const first: Entry[] = []
+    let self = 0,
+      repeated = 0
+    for (const e of s.log) {
+      if (e.skill !== skill || e.kind === '过关') continue
+      if (e.kind === '温习' || /^(?:retry:)?(?:output|talk|shadow|core|free):/.test(e.id)) {
+        self++
+        continue
+      }
+      if (e.id.startsWith('review:')) continue
+      const key = questionKey(e.id)
+      // A retry can be the only surviving evidence of a prior attempt. Never
+      // turn it (or a later repeat) into a guessed first result.
+      if (e.id.startsWith('retry:') || seen.has(key)) repeated++
+      else first.push(e)
+      seen.add(key)
+    }
+    const history = first.slice(-40)
     const total = history.length,
       right = history.filter((e) => e.good).length
     const measured = history.filter((e) => e.seconds > 0.1)
     const seconds = measured.reduce((n, e) => n + e.seconds, 0) / Math.max(1, measured.length)
-    const recent = errors(s).filter((e) => e.skill === skill)
+    const recent = open.filter((e) => e.skill === skill)
     return {
       skill,
       total,
       right,
       self,
+      repeated,
+      timed: measured.length,
       accuracy: total ? Math.round((100 * right) / total) : 0,
       seconds,
       open: recent.length,
@@ -401,7 +439,7 @@ export function plan(s: Profile) {
   const weak = diagnostics(s).sort((a, b) => b.strain - a.strain)[0]
   const day = weak.focus?.day || s.day
   const hard = weak.open >= 3 || (weak.total > 3 && weak.accuracy < 65)
-  const strong = weak.total >= 5 && weak.accuracy >= 90 && !weak.open && weak.seconds < 30
+  const strong = weak.timed >= 5 && weak.accuracy >= 90 && !weak.open && weak.seconds < 30
   const load = hard ? 5 : strong ? 15 : 10
   const origin = workshopOrigin(weak.focus?.id || '')
   const available = Math.min(

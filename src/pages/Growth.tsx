@@ -1,4 +1,5 @@
 import { catalog } from '../lib/resources'
+import { firstPaper, fullPapers, independentPaper, formName, isFull, reserves } from '../lib/editions'
 import { gradeSections } from '../lib/exam'
 import { useState } from 'react'
 import {
@@ -83,7 +84,14 @@ function passport(p: Profile) {
     ['坚持七天', '累计七个练习日', streak(p).attended.size >= 7],
     ['一周一印', '通过周测', scored.some((c) => c.id.startsWith('boss'))],
     ['百日巡礼', '收集全部百枚御朱印', total === 100],
-    ['东京之巅', '通过 N1 限时练习卷', scored.some((c) => c.id === 'N1' && c.sitting.timed)],
+    [
+      '东京之巅',
+      '首次完成一套 N1 整卷，限时作答、听完所有题并达到练习线',
+      fullPapers.some((id) => {
+        const attempt = firstPaper(p, id)
+        return !!attempt?.passed && independentPaper(attempt.sitting)
+      }),
+    ],
   ] as const
 }
 function Radar() {
@@ -96,7 +104,7 @@ function Radar() {
   const points = (values: number[]) => values.map((v, i) => xy(i, v).join(',')).join(' ')
   return (
     <div className="radar">
-      <svg viewBox="0 0 280 260" role="img" aria-label="听说读写词汇语法练习正确率">
+      <svg viewBox="0 0 280 260" role="img" aria-label="听说读写词汇语法首答正确率">
         {[1, 2, 3, 4].map((i) => (
           <polygon fill="none" stroke="#d8e0d8" key={i} points={points(data.map(() => i * 21))} />
         ))}
@@ -124,11 +132,12 @@ function Radar() {
       </svg>
       <div>
         {data.map((t) => (
-          <div className="row split" key={t.skill}>
+          <div className="row split wrap" key={t.skill}>
             <b>{t.skill}</b>
             <span>
               {t.total ? t.right + ' / ' + t.total : '—'}
-              {t.self > 0 && <small className="muted"> · 自评或练习 {t.self}</small>}
+              {t.repeated > 0 && <small className="muted"> · 重做 {t.repeated}</small>}
+              {t.self > 0 && <small className="muted"> · 自评与复习 {t.self}</small>}
             </span>
           </div>
         ))}
@@ -138,7 +147,9 @@ function Radar() {
 }
 function ExamHistory() {
   const { p, go } = useApp()
-  const [level, choose] = useState(p.scores.find((r) => /^N[1-5]$/.test(r.id))?.id || region(p.day).level)
+  const [level, choose] = useState(
+    p.scores.find((r) => /^N[1-5]$/.test(r.id) || isFull(r.id))?.id || region(p.day).level,
+  )
   const [limit, more] = useState(5)
   const attempts = p.scores.filter((r) => r.id === level)
   const scores = attempts.map((s) => ({
@@ -159,7 +170,13 @@ function ExamHistory() {
         >
           {routes.map((r) => (
             <option key={r.level} value={r.level}>
-              {r.level} · {p.scores.filter((s) => s.id === r.level).length} 次
+              {isFull(r.level) ? formName(r.level) : r.level} ·{' '}
+              {p.scores.filter((s) => s.id === r.level).length} 次
+            </option>
+          ))}
+          {reserves.map((id) => (
+            <option key={id} value={id}>
+              {formName(id)} · {p.scores.filter((s) => s.id === id).length} 次
             </option>
           ))}
         </select>
@@ -169,7 +186,8 @@ function ExamHistory() {
       ) : (
         <>
           <p className="small muted">
-            用每次交卷的答案计算分项。变化值与上一次同级练习比较，重复做同一套卷可能受记忆影响。
+            {level} 首次交卷 {attempts.at(-1)!.score} 分，共交卷 {attempts.length} 次。
+            分项与上一次交卷比较。同卷重做会受记忆影响。
           </p>
           {scores.slice(0, limit).map((result, i) => (
             <article key={result.at} className="past-paper stack short">
@@ -186,7 +204,8 @@ function ExamHistory() {
                       hour: '2-digit',
                       minute: '2-digit',
                     })}{' '}
-                    · {result.sitting.timed ? '限时' : '自由练习'}
+                    · {result.sitting.timed ? '限时' : '自由练习'} ·{' '}
+                    {i === scores.length - 1 ? '首次交卷' : '同卷重做'}
                   </p>
                 </div>
                 <button className="link" onClick={() => go('result/' + level + '/' + result.at)}>
@@ -307,11 +326,14 @@ export function Growth() {
           </button>
         )}
       </div>
-      <h3>能力雷达 · 练习记录</h3>
+      <button className="btn secondary" onClick={() => go('readiness')}>
+        N1 备考记录 <ChevronRight />
+      </button>
+      <h3>能力雷达 · 首答正确率</h3>
       <Radar />
       <p className="muted small">
-        每项取最近 40
-        次有标准答案的练习。自评、自由写作和跟读另计次数，不计入正确率。横线表示还没有可计分的答案。
+        合并各级练习，每题只取第一次作答，每项看最近 40 道新题。考试按首次交卷计分，未答计错。
+        同题重做、订正、自评和复习另计次数。横线表示没有首答记录。
       </p>
       <div className="soft">
         {insight.advice}

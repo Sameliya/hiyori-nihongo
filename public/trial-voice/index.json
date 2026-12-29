@@ -1,0 +1,146 @@
+{
+  "trial:archive:0": [
+    0,
+    195960
+  ],
+  "trial:archive:1": [
+    195960,
+    233040
+  ],
+  "trial:archive:2": [
+    429000,
+    212952
+  ],
+  "trial:archive:3": [
+    641952,
+    93456
+  ],
+  "trial:archive:4": [
+    735408,
+    90888
+  ],
+  "trial:archive:5": [
+    826296,
+    302232
+  ],
+  "trial:design:0": [
+    1128528,
+    223800
+  ],
+  "trial:design:1": [
+    1352328,
+    242760
+  ],
+  "trial:design:2": [
+    1595088,
+    205896
+  ],
+  "trial:design:3": [
+    1800984,
+    81504
+  ],
+  "trial:design:4": [
+    1882488,
+    77136
+  ],
+  "trial:design:5": [
+    1959624,
+    303192
+  ],
+  "trial:press:0": [
+    2262816,
+    213768
+  ],
+  "trial:press:1": [
+    2476584,
+    234912
+  ],
+  "trial:press:2": [
+    2711496,
+    243336
+  ],
+  "trial:press:3": [
+    2954832,
+    84240
+  ],
+  "trial:press:4": [
+    3039072,
+    92184
+  ],
+  "trial:press:5": [
+    3131256,
+    300480
+  ],
+  "trial:harvest:0": [
+    3431736,
+    197976
+  ],
+  "trial:harvest:1": [
+    3629712,
+    208944
+  ],
+  "trial:harvest:2": [
+    3838656,
+    208152
+  ],
+  "trial:harvest:3": [
+    4046808,
+    86352
+  ],
+  "trial:harvest:4": [
+    4133160,
+    91512
+  ],
+  "trial:harvest:5": [
+    4224672,
+    288216
+  ],
+  "trial:museum:0": [
+    4512888,
+    195696
+  ],
+  "trial:museum:1": [
+    4708584,
+    189888
+  ],
+  "trial:museum:2": [
+    4898472,
+    202584
+  ],
+  "trial:museum:3": [
+    5101056,
+    84840
+  ],
+  "trial:museum:4": [
+    5185896,
+    94296
+  ],
+  "trial:museum:5": [
+    5280192,
+    295800
+  ],
+  "trial:residency:0": [
+    5575992,
+    223056
+  ],
+  "trial:residency:1": [
+    5799048,
+    221640
+  ],
+  "trial:residency:2": [
+    6020688,
+    214752
+  ],
+  "trial:residency:3": [
+    6235440,
+    86976
+  ],
+  "trial:residency:4": [
+    6322416,
+    89304
+  ],
+  "trial:residency:5": [
+    6411720,
+    277656
+  ]
+}

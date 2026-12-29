@@ -1,3 +1,4 @@
+import { formName, isFull } from './editions'
 import { routes, type Bank, type Question } from './course'
 
 export const areas: Bank[] = ['词汇', '语法', '阅读', '听力']
@@ -5,7 +6,7 @@ export const groupName = (q: Question) => q.bank + ' · ' + q.type
 export type Stage = { name: string; minutes: number; banks: Bank[] }
 export function stages(id: string): Stage[] {
   if (id.startsWith('boss')) return [{ name: '周测', minutes: 20, banks: areas }]
-  const r = routes.find((r) => r.level === id)!
+  const r = routes.find((r) => r.level === (isFull(id) ? 'N1' : id))!
   const first: Stage[] =
     r.minutes.length === 3
       ? [
@@ -17,7 +18,7 @@ export function stages(id: string): Stage[] {
 }
 export function gradeSections(id: string, categories: Bank[], answers: number[]) {
   const boss = id.startsWith('boss')
-  const r = routes.find((r) => r.level === id)
+  const r = routes.find((r) => r.level === (isFull(id) ? 'N1' : id))
   const checks = categories.map((_, i) => answers[i] === 0)
   const right = checks.filter(Boolean).length
   const counts = (banks: Bank[]) => {
@@ -75,11 +76,15 @@ export function grade(id: string, paper: Question[], answers: number[]) {
   }
 }
 export const examDay = (id: string) =>
-  id.startsWith('boss') ? Number(id.slice(4)) : routes.find((r) => r.level === id)!.end
+  id.startsWith('boss')
+    ? Number(id.slice(4))
+    : routes.find((r) => r.level === (isFull(id) ? 'N1' : id))!.end
 export function examName(id: string) {
   return id.startsWith('boss')
     ? '第 ' + Number(id.slice(4)) / 7 + ' 周 · 周测'
-    : id + (id === 'N1' ? ' 完整模拟考' : ' 阶段模拟考')
+    : isFull(id)
+      ? formName(id) + ' · 完整模拟考'
+      : id + ' 阶段模拟考'
 }
 export function shuffle(count: number, seed: number) {
   // Stable across refresh, different for every sitting and item.

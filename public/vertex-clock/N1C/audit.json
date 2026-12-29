@@ -1,0 +1,19 @@
+{
+  "paper": "N1C",
+  "orderSeed": 1736373,
+  "mode": "weighted",
+  "sampleRate": 24000,
+  "samples": 79200000,
+  "total": 3300,
+  "spoken": 1991.836,
+  "reviewSeconds": 90.0,
+  "keys": 218,
+  "placements": 294,
+  "previewCount": 13,
+  "answerCount": 30,
+  "minimumAnswer": 11.399,
+  "minimumPreview": 13.679,
+  "sourceSHA256": "b8e01b28d18500d86679921e5a833474f8b7167ff175da3a45dae86ffe2fdb0e",
+  "trackSHA256": "fa9337f1b06bb112f24ec99c0a455aafe114ad789bece65b46ce66937e1ad669",
+  "timelineSHA256": "659ef2a77fec3d8dbf2eb9790f239ef1a89031fcb6bcf4a4932df96bf5dcefd3"
+}

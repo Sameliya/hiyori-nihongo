@@ -18,6 +18,8 @@ export type Panel =
   | '成就'
   | '见闻'
 export type Popup = { panel: Panel; query?: string; source?: string; day?: number }
+export const isStudyAid = (panel: Panel) =>
+  panel === '词典' || panel === '伴学' || panel === '语法' || panel === '发音'
 export type Save = (entry: Omit<Item, 'at' | 'fav' | 'tags'>, review?: Cue) => void
 export type App = {
   p: Profile
@@ -32,6 +34,7 @@ export type App = {
   bookmark: (w: Word) => void
   draft: (key: string, value: string) => void
   locked: boolean
+  assessment?: { name: string; route: string }
   ready: boolean
 }
 export const AppContext = createContext<App | null>(null)

@@ -1,0 +1,524 @@
+import { CastFace, cast } from '../cast/CastFace'
+import { firstMark, greeting } from '../cast/replies'
+import { ForwardNote, useEncounter, allowsEncounter } from '../encounter'
+import { FinaleLink, finaleStatus } from '../finale'
+import { useEffect, useRef, useState } from 'react'
+import {
+  ArrowLeft,
+  ArrowRight,
+  Check,
+  ChevronRight,
+  Ear,
+  Images,
+  Lightbulb,
+  RotateCcw,
+  Subtitles,
+} from 'lucide-react'
+import { dayPath, useApp } from '../lib/app'
+import { dayLabel, region } from '../lib/course'
+import { enqueue, grammarCue } from '../lib/profile'
+import { useLesson } from '../lib/resources'
+import { feedback as soundEffect } from '../sound/mix'
+import { stop as silence, useAudio } from '../lib/voice'
+import { Picture } from '../ui/Loading'
+import { useActionView } from '../ui/useActionView'
+import { AudioButton } from '../ui/AudioButton'
+import { AudioSequence } from '../ui/AudioSequence'
+import { Japanese } from '../ui/Japanese'
+import { adventurePath, stopFor, type Stop } from './route'
+import { chapterFor, pageArt, letterPath } from '../story/chapters'
+import { postState } from '../story/post'
+import { WeekReminder } from '../weekly/Pins'
+import { Atlas } from './Atlas'
+import { Morning } from './Morning'
+import { Board } from './Board'
+import { arrangement, entryValue, renderBoard } from './boards'
+import { perform, recalls, recallPath } from './memory'
+import { newSeed, resume, sessionKey, type Action, type Session } from './session'
+import { taskFor } from './scenes'
+import { Scene } from './Scene'
+import './adventure.css'
+
+export function Adventure({ id, source }: { id?: string; source?: number }) {
+  const selected = stopFor(Number(id))
+  return selected ? <Play key={selected.day} station={selected} /> : <Atlas source={source} />
+}
+function Play({ station }: { station: Stop }) {
+  const { p, go, confirm, locked } = useApp()
+  const course = useLesson(station.day)
+  const [seed] = useState(newSeed)
+  const feedback = useRef<HTMLDivElement>(null)
+  const key = sessionKey(station)
+  const raw = p.drafts[key]
+  const s = resume(station, raw, seed)
+  const task = taskFor(station, course, s)
+  const encounter = useEncounter(station, course, s, raw, task)
+  const listening = useAudio()
+  const beat = s.history.length
+  const { current } = s
+  const [busy, setBusy] = useState(false)
+  const [transcript, setTranscript] = useState(current.transcript)
+  const title = useRef<HTMLHeadingElement>(null)
+  const identity = s.seed + ':' + beat
+  useEffect(() => {
+    setTranscript(current.transcript)
+    title.current?.focus({ preventScroll: true })
+    window.scrollTo(0, 0)
+    return silence
+  }, [identity])
+  // confirm() obtains the profile lock and reads the latest data. A delayed
+  // audio callback or stale tab must not undo another device-local step.
+  async function dispatch(action: Action) {
+    if (!task && action.type !== 'replay') return
+    const background = action.type === 'heard' || action.type === 'voice'
+    if (!background) setBusy(true)
+    let applied = false
+    const saved = await confirm((draft) => {
+      if (!allowsEncounter(draft, station, course, s, action)) return
+      applied = perform(draft, station, course, s, raw, action)
+    })
+    if (saved && applied && task) {
+      if (action.type === 'next' && beat === station.steps - 1) soundEffect('arrival')
+      if (action.type === 'answer' || action.type === 'deliver') {
+        const value =
+          action.type === 'answer'
+            ? action.value
+            : task.beat
+              ? entryValue(task.beat, arrangement(task.beat, current.ink))
+              : null
+        if (value !== null) soundEffect(task.accepts(value) ? 'check' : 'erase')
+      }
+    }
+    if (action.type === 'showText' && (!saved || !applied)) setTranscript(false)
+    if (!background) setBusy(false)
+  }
+  const ready = !task?.lines || current.transcript || current.plays > 0
+  const changed =
+    task?.beat && !task.choices.length
+      ? entryValue(task.beat, arrangement(task.beat, current.ink)) !== current.last
+      : current.parts && current.parts.join(task?.join ?? '') !== current.last
+  const failed = current.last && !current.solved && !changed
+  const greetingLine = greeting(station.day, current.solved)
+  const actor = encounter.actor ?? greetingLine?.actor
+  const mood =
+    encounter.blocked || failed
+      ? 'worry'
+      : listening
+        ? 'listen'
+        : current.solved
+          ? current.misses
+            ? 'relief'
+            : 'happy'
+          : encounter.repaired
+            ? 'relief'
+            : 'normal'
+  const receiptImage = pageArt(station.day)
+  const showResult = !!(current.solved || failed)
+  // On a short phone, the old feedback was hidden behind the fixed bottom bar.
+  useEffect(() => {
+    if (!showResult && !current.hint) return
+    const frame = requestAnimationFrame(() => {
+      const el = feedback.current
+      if (!el) return
+      const rect = el.getBoundingClientRect()
+      const lower = window.innerHeight - 84
+      if (rect.bottom > lower || rect.top < 65)
+        el.scrollIntoView({ block: 'nearest', behavior: 'instant' })
+    })
+    return () => cancelAnimationFrame(frame)
+  }, [showResult, current.hint, current.last])
+  const actionArea = useActionView(
+    !!task?.lines &&
+      ready &&
+      !showResult &&
+      !encounter.blocked &&
+      !current.hint &&
+      identity + (transcript ? ':open' : ':listen'),
+  )
+  const submitted =
+    task?.beat && !task.choices.length ? renderBoard(task.beat, current.ink ?? []) : current.last
+  const next = () => {
+    silence()
+    void dispatch({ type: 'next' })
+  }
+  return (
+    <main className="adventure narrow stack">
+      <div className="row split">
+        <button className="link" onClick={() => go('journal/' + station.day)}>
+          <ArrowLeft />
+          回到手帐
+        </button>
+        <button className="link" onClick={() => go('adventure/list/' + station.day)}>
+          全部委托 <ChevronRight />
+        </button>
+      </div>
+      <section className="paper pad stack scene-sheet">
+        <div className="row split small muted">
+          <span>
+            {chapterFor(station.day).place} · {region(station.day).level}　{dayLabel(station.day)}
+          </span>
+          <span>
+            {Math.min(beat + 1, station.steps)} / {station.steps}
+          </span>
+        </div>
+        <h1 ref={title} tabIndex={-1}>
+          {station.title}
+        </h1>
+        {task && (
+          <div className="scene-progress" aria-hidden="true">
+            {Array.from({ length: 4 }, (_, i) => (
+              <i
+                key={i}
+                className={
+                  i < beat || (i === beat && current.solved) ? 'done' : i === beat ? 'active' : ''
+                }
+              />
+            ))}
+          </div>
+        )}
+        {task ? (
+          <div className="stack scene-step" key={identity}>
+            {course.trip && beat === 0 && (
+              <div className="trip-intro">
+                <Picture image={receiptImage} alt={chapterFor(station.day).place + '寄来的明信片'} />
+                <p>{course.trip.intro}</p>
+              </div>
+            )}
+            {task.beat?.note && (
+              <div className="scene-note">
+                <p lang="ja">{task.beat.note}</p>
+              </div>
+            )}
+            {actor && greetingLine ? (
+              <div className="scene-line" data-reaction={mood}>
+                <CastFace actor={actor} mood={mood} size={76} />
+                <div>
+                  <small>
+                    {cast[actor]}
+                    {listening ? ' · 正在听' : ''}
+                  </small>
+                  <h2>{task.prompt}</h2>
+                </div>
+              </div>
+            ) : (
+              <h2>{task.prompt}</h2>
+            )}
+            {task.lines && (
+              <>
+                <div className="row wrap split">
+                  {task.seats ? (
+                    <div className="platform-calls" role="group" aria-label="两位旅客的自我介绍">
+                      {task.lines.map((line, i) => {
+                        const heard = Boolean(current.voices?.[i])
+                        return (
+                          <div key={i} data-heard={heard}>
+                            <AudioSequence
+                              lines={[line]}
+                              rate={p.speed}
+                              label={task.seats![i] + (heard ? ' · 已听' : '')}
+                              after={() => void dispatch({ type: 'voice', side: i === 0 ? 0 : 1 })}
+                            />
+                          </div>
+                        )
+                      })}
+                    </div>
+                  ) : (
+                    <AudioSequence
+                      lines={task.lines}
+                      rate={p.speed}
+                      label={current.plays ? '再听一遍' : '听对话'}
+                      after={() => void dispatch({ type: 'heard' })}
+                    />
+                  )}
+                  <button
+                    className="link"
+                    disabled={busy || locked}
+                    aria-expanded={transcript}
+                    onClick={() => {
+                      if (!transcript && !current.transcript) void dispatch({ type: 'showText' })
+                      setTranscript(!transcript)
+                    }}
+                  >
+                    <Subtitles />
+                    {transcript ? '收起原文' : '看日文'}
+                  </button>
+                </div>
+                {transcript && (
+                  <div className="scene-script">
+                    {task.lines.map((line, i) => (
+                      <p key={i}>
+                        {task.seats && <small>{task.seats[i]}　</small>}
+                        <Japanese day={station.day} text={line} interactive={false} />
+                      </p>
+                    ))}
+                  </div>
+                )}
+                {!ready && (
+                  <p className="small muted">
+                    <Ear size={15} />{' '}
+                    {task.seats
+                      ? '两位都听完再交票，也可以看日文。'
+                      : '听完即可动手。安静时可点「看日文」。'}
+                  </p>
+                )}
+              </>
+            )}
+            {!current.solved && (
+              <div className="scene-controls" ref={actionArea}>
+                {station.day === 6 && beat === 0 && task.beat?.mode === 'dial' ? (
+                  <Morning
+                    b={task.beat}
+                    s={s}
+                    disabled={busy || locked || !ready || encounter.blocked}
+                    send={(action) => {
+                      if (action.type === 'deliver') silence()
+                      void dispatch(action)
+                    }}
+                  />
+                ) : task.beat ? (
+                  <Board
+                    day={station.day}
+                    b={task.beat}
+                    s={s}
+                    disabled={busy || locked || !ready || encounter.blocked}
+                    send={(action) => {
+                      if (action.type === 'answer' || action.type === 'deliver') silence()
+                      void dispatch(action)
+                    }}
+                  />
+                ) : (
+                  <Scene
+                    session={s}
+                    task={task}
+                    course={course}
+                    disabled={busy || !ready || locked || encounter.blocked}
+                    edit={(field, value) => void dispatch({ type: 'edit', field, value })}
+                    submit={(value) => {
+                      silence()
+                      void dispatch({ type: 'answer', value })
+                    }}
+                  />
+                )}
+              </div>
+            )}
+            {beat === 0 && !course.trip && !task.seats && current.solved && (
+              <Picture className="scene-postcard" image={receiptImage} alt="" />
+            )}
+            {current.solved && current.last && !task.branch && (
+              <div className="submission">
+                <small>已交付</small>{' '}
+                <span lang={/[ぁ-ヺ]/.test(submitted || '') ? 'ja' : undefined}>{submitted}</span>
+                {station.day === 1 && beat === 3 && (
+                  <AudioButton
+                    icon
+                    label="听林的自我介绍"
+                    text={course.grammar.example}
+                    speed={p.speed}
+                  />
+                )}
+                {station.day === 7 && beat === 3 && (
+                  <AudioButton icon label="听点餐范读" text={course.translation[1]} speed={p.speed} />
+                )}
+              </div>
+            )}
+            <div ref={feedback} className="scene-outcome">
+              <div role="status" aria-live="polite">
+                {failed && <p className="feedback warn">{task.feedback(current.last!)}</p>}
+                {current.solved && (
+                  <p className="feedback good">
+                    {task.branch && station.day === 2
+                      ? current.last === '林'
+                        ? '林拿回了伞。'
+                        : '店员替林取回了伞。'
+                      : task.branch && course.trip
+                        ? '你选择了「' + current.last + '」。'
+                        : task.success}
+                  </p>
+                )}
+              </div>
+              {encounter.panel}
+              {current.solved ? (
+                <button className="btn primary" disabled={busy} onClick={next}>
+                  {beat + 1 === station.steps ? '完成委托' : '继续'}
+                  <ArrowRight />
+                </button>
+              ) : encounter.blocked ? null : current.hint ? (
+                <p className="feedback">{task.hint}</p>
+              ) : (
+                <button
+                  className="link"
+                  disabled={busy || locked}
+                  onClick={() => void dispatch({ type: 'help' })}
+                >
+                  <Lightbulb />
+                  给我一点提示
+                </button>
+              )}
+            </div>
+          </div>
+        ) : (
+          <Receipt
+            station={station}
+            session={s}
+            replay={() => void dispatch({ type: 'replay', seed: newSeed() })}
+          />
+        )}
+      </section>
+    </main>
+  )
+}
+
+function Receipt({ station, session, replay }: { station: Stop; session: Session; replay: () => void }) {
+  const { p, go, confirm } = useApp()
+  const course = useLesson(station.day)
+  const cue = grammarCue(course)
+  const history = session.history
+  const day = station.day
+  const next = day === 100 ? null : stopFor(day + 1)
+  const { pending } = recalls(p)
+  const chapter = chapterFor(day)
+  const arrived = day === chapter.end
+  const answered = postState(p, chapter).sent
+  const first = session.firstRun ?? history
+  const firstMiss = first.reduce((n, item) => n + item.misses, 0)
+  const replayed =
+    (session.cleared !== undefined &&
+      session.firstAt !== undefined &&
+      session.updated !== session.firstAt) ||
+    JSON.stringify(first) !== JSON.stringify(history)
+  const route = course.trip?.fork
+  const mark = firstMark(p, day, session)
+  const reply = greeting(day, true)
+  const needsShift = (day === 7 || day === 11) && !finaleStatus(p, day).completed
+
+  const audio = history.filter((a) => a.plays || a.transcript)
+  const listens = audio.reduce((n, a) => n + a.plays, 0)
+  const misses = history.reduce((n, a) => n + a.misses, 0)
+  const hints = history.filter((a) => a.hint).length
+  return (
+    <div className="stack">
+      {reply ? (
+        <div className="scene-witness">
+          <CastFace actor={reply.actor} mood={misses ? 'relief' : 'happy'} size={82} />
+          <p>{reply.text}</p>
+        </div>
+      ) : (
+        <Picture image="letter-haru" className="receipt-haru" alt="" />
+      )}
+      <h2>
+        <Check /> 委托完成
+      </h2>
+      {day <= 11 && mark && <span className="route-imprint">初到这站 · {mark}</span>}
+      {course.trip && route && (
+        <div className="order-slip ticket-stub">
+          <small>
+            第 {day} 站 · {history[route.at]?.last}
+          </small>
+          <p>{course.trip.ending}</p>
+        </div>
+      )}
+      {station.day === 1 && (
+        <div className="order-slip ticket-stub">
+          <small>博多 · 01　首站票根</small>
+          <p lang="ja">{history[3].last}</p>
+          <p>
+            在博多站把票交给了{history[0].last}的旅客，又帮
+            {history[1].last === '听林的留言' ? '林' : '田中'}填好了报名卡。
+          </p>
+        </div>
+      )}
+      <p>
+        {[
+          audio.some((a) => a.transcript) ? '看过日文' : '',
+          listens ? '听完 ' + listens + ' 组录音' : '',
+          misses ? '改了 ' + misses + ' 次' : '一次完成',
+          hints ? '用过提示' : '未看提示',
+        ]
+          .filter(Boolean)
+          .join(' · ')}
+      </p>
+      {replayed && (
+        <p className="small muted">
+          第一次走这站，{firstMiss ? '改了 ' + firstMiss + ' 次' : '一次完成'}
+          {first.some((h) => h.transcript || h.hint) ? '，看过原文或提示' : ''}。
+        </p>
+      )}
+      <ForwardNote day={day} session={session} />
+      <div className="stack route-onward">
+        <FinaleLink day={day} />
+        {arrived && !answered && (
+          <button
+            className={needsShift ? 'btn secondary' : 'btn primary'}
+            onClick={() => go(letterPath(day))}
+          >
+            {day === 100 ? '去教室门口迎新' : '翻开本章来信'} <ArrowRight />
+          </button>
+        )}
+        {next && (
+          <button
+            className={arrived && !answered ? 'btn secondary' : 'btn primary'}
+            onClick={() => go(adventurePath(next))}
+          >
+            下一站 · {next.task} <ArrowRight />
+          </button>
+        )}
+        {day === 100 && answered && (
+          <button className="btn primary" onClick={() => go('keepsakes/100')}>
+            翻看整本手帐 <ArrowRight />
+          </button>
+        )}
+        {pending.length > 0 && (
+          <button className="link" onClick={() => go(recallPath(day))}>
+            有 {pending.length} 站可以回访 <ChevronRight />
+          </button>
+        )}
+      </div>
+      <p className="small muted">
+        {misses > 0 ? '这里改过的内容，会在新场景里再见面。' : '隔几站，小晴会带来一道新问题。'}
+      </p>
+      <WeekReminder day={day} />
+      <section className="receipt-line">
+        <small>带走这句话</small>
+        <div className="row split">
+          <Japanese text={course.grammar.example} day={day} />
+          <AudioButton icon text={course.grammar.example} label="听这句话" speed={p.speed} />
+        </div>
+        <p>{course.grammar.zh}</p>
+        <p className="small muted">{course.grammar.meaning}</p>
+      </section>
+      <button
+        className="btn secondary"
+        disabled={!!p.cards[cue.id]}
+        onClick={() => void confirm((draft) => enqueue(draft, cue))}
+      >
+        {p.cards[cue.id] ? '已在复习队列' : '加入复习'} · {course.grammar.name}
+      </button>
+      {(!arrived || answered) && (
+        <button className="link" onClick={() => go(letterPath(station.day))}>
+          {answered ? '重读本章来信' : '翻开本章来信'} <ArrowRight />
+        </button>
+      )}
+      <button className="btn secondary" onClick={() => go(dayPath(station.day))}>
+        回到本课新知 <ArrowRight />
+      </button>
+      <button className="link" onClick={() => go(dayPath(station.day, 3))}>
+        读这篇课文 <ArrowRight />
+      </button>
+      <button className="link" onClick={() => go('photos/' + day)}>
+        <Images />
+        翻看第 {day} 站的照片
+        <ChevronRight />
+      </button>
+      <div className="row split wrap">
+        <button className="link" onClick={replay}>
+          <RotateCcw />
+          再玩一次
+        </button>
+        <button className="link" onClick={() => go('adventure/list/' + station.day)}>
+          选下一站 <ChevronRight />
+        </button>
+      </div>
+      <small className="muted">这里单独记录练习，不代替课内小测或模考。</small>
+    </div>
+  )
+}

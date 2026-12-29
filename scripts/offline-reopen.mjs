@@ -1,3 +1,4 @@
+import { quiet, quietMedia } from './quiet-media.mjs'
 /** A complete browser restart with neither a live local server nor a usable network. */
 import { chromium } from 'playwright'
 import { spawn } from 'node:child_process'
@@ -38,6 +39,7 @@ const start = async (offline) => {
     offline,
     viewport: { width: 1366, height: 930 },
   })
+  await quietMedia(context)
   const page = context.pages()[0]
   page.setDefaultTimeout(10000)
   page.on('pageerror', (e) => report.failures.push(e.message))
@@ -111,7 +113,8 @@ try {
   })
   await button('考前试音').click()
   await second.waitForFunction(() => window.heard)
-  report.realPlayback = true
+  report.realPlayback = !quiet
+  report.simulated = quiet
   await second.screenshot({ path: dir + '/audio.png' })
   assert.equal(await check(), null)
   assert.deepEqual(report.failures, [])

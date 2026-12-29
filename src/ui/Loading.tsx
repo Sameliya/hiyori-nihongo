@@ -1,13 +1,21 @@
 import { Component, Suspense, type ReactNode, useEffect, useState, type ImgHTMLAttributes } from 'react'
 import { catalog, resource, retryFailed } from '../lib/resources'
-type Props = { children: ReactNode; label?: string }
+type Props = { children: ReactNode; label?: string; route?: string }
 class FailedLoad extends Component<Props, { failed: boolean }> {
   state = { failed: false }
+  componentDidUpdate(previous: Props) {
+    if (this.state.failed && this.props.route !== previous.route) {
+      retryFailed()
+      this.setState({ failed: false })
+    }
+  }
   static getDerivedStateFromError() {
     return { failed: true }
   }
   render() {
     if (!this.state.failed) return this.props.children
+    const office = this.props.route?.startsWith('office')
+    const adventure = this.props.route?.startsWith('adventure/') || this.props.route?.startsWith('recall')
     return (
       <section className="paper pad stack load-failure" role="alert">
         <b>这部分内容暂时打不开</b>
@@ -25,19 +33,20 @@ class FailedLoad extends Component<Props, { failed: boolean }> {
           <button
             className="btn secondary"
             onClick={() => {
-              location.hash = 'map'
+              retryFailed()
+              location.hash = office ? 'journal' : adventure ? 'adventure' : 'map'
             }}
           >
-            回到地图
+            {office ? '回到手帐' : adventure ? '返回全部委托' : '回到地图'}
           </button>
         </div>
       </section>
     )
   }
 }
-export function Loading({ children, label = '正在打开…' }: Props) {
+export function Loading({ children, label = '正在打开…', route }: Props) {
   return (
-    <FailedLoad>
+    <FailedLoad route={route}>
       <Suspense
         fallback={
           <div className="opening" role="status">

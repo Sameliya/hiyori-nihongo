@@ -23,6 +23,7 @@ test('汉字音读与同形异义 · 实际播放、错误重练、分组复习�
   })
   await page.goto('/')
   await hit('工具')
+  await page.locator('[aria-controls="tools-study"]').click()
   await page.getByRole('button', { name: /汉字音读推演工坊/ }).click()
   await expect(page.locator('.phonetic-rail')).toContainText('dōng')
   const search = page.getByLabel('查找训练词')
@@ -53,6 +54,7 @@ test('汉字音读与同形异义 · 实际播放、错误重练、分组复习�
   const sc = (await profile(page)).cards['err:' + sid]
   expect(sc.memory.reps).toBeGreaterThan(0)
   await hit('工具')
+  await page.locator('[aria-controls="tools-study"]').click()
   await page.getByRole('button', { name: /同形异义防坑表/ }).click()
   await search.fill('大丈夫')
   await expect(page.locator('.compare-card')).toContainText('男子汉')

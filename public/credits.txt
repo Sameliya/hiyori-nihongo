@@ -1,6 +1,21 @@
-日和日语 · 素材与数据说明
+日和日语 · 沿途来信 · 素材与数据说明
 
 九州、关西、中部、关东、东京五组铁路模型与柴犬小晴由本项目使用 Blender 几何建模和正交相机渲染。构建脚本在源码的 models 文件夹。场景为学习路线的缩景，不按真实地理比例绘制。
+
+沿途来信的 17 个地方场景、海岸列车、雨伞、屋台道具与小晴使用 Blender 建模、分阶着色和 Freestyle 描线。场景源文件见 models/letters，章节取材记录见 docs/letters.md。人物、店铺和来信是虚构的。
+
+另以 Blender 制作 81 幅站点近景、17 件回信纪念物、14 枚周测纪念章、17 张分格的回信道具图、来信地图、主屏图标、印刷机、活字房和车站小邮局。盖章、列车和报纸出机均用模型逐帧渲染。可编辑工程和校验脚本见源码 models 目录。
+
+林、小晴、田中、千代各有五个表情。前两章的 24 件道具、庭院、车厢和屋台托盘为 Blender 场景渲染，源文件见 models/cast、models/counter 和 models/handoff。
+
+活字房的字种取自日本文化厅《常用漢字表》（平成22年内閣告示第2号）的音训索引。取出表头单字后按本课程重新安排。词例、读音练习和学习顺序由本项目编排。字表只用于一般日语读写练习。
+https://www.bunka.go.jp/kokugo_nihongo/sisaku/joho/joho/kijun/naikaku/kanji/joyokanjisakuin/
+
+活字房 Hiyori Type 是 Noto Serif JP Medium 的日文字形子集，源包 @fontsource/noto-serif-jp 6.0.0。© 2017–2024 Adobe (http://www.adobe.com/)。按照 SIL Open Font License 1.1 分发，完整许可见 fonts/OFL.txt。
+https://fontsource.org/fonts/noto-serif-jp
+
+Hiyori Journal 由霞鹜文楷字形子集转换而成。© 2021–2026 LXGW，© 2020 The Klee Project Authors。SIL Open Font License 1.1，完整文本见 fonts/Journal-OFL.txt。
+https://github.com/lxgw/LxgwWenKai
 
 界面整理参考 unslop by Damir Sokolovsky (@heydamir)，CC BY 4.0。
 https://github.com/heydamir/unslop
@@ -18,10 +33,16 @@ https://creativecommons.org/licenses/by-sa/3.0/
 字源参考 三重県立松阪高等学校 書道 I 第5回，异说不作定论
 https://www.mie-c.ed.jp/hmatus/hp-tsuushin/zaikouseipage/gakusyusien/7_geizyutu/H29/shodou1/No5.pdf
 
-离线日语语音为机器合成。采用 Open JTalk / pyopenjtalk-plus 与 HTS Voice "Mei"。
+本项目另编写了车站委托、信件、值班、精读夹句、周测新场景、短卷与增补整卷。试卷用于学习，未使用正式试题。
+
+日语范读与试卷录音为机器合成。前两章课内词句与对话、两封来信、前两章值班、部分周测、N1 短卷及整卷听力使用 Google Cloud Vertex AI 的 Gemini 2.5 Flash TTS。调型练习中，使用 Praat 处理了五个三拍例词的基频，以突出下降位置。详见 docs/voice.md。
+
+手帐主题配乐、博多站台和云仙泉水环境声、翻页、盖章、答对、订正和到站提示音由 Sound 生成，经过剪辑、响度调整和移动端压缩。
+
+其余保留的旧版语音使用 Open JTalk / pyopenjtalk-plus 与 HTS Voice "Mei"。
 © 2009–2013 Nagoya Institute of Technology, Department of Computer Science
 MMDAgent Project Team, https://mmdagent.wordpress.com/
-以原创文字合成，调节语速、音高、响度并转为 MP3。音频采用 CC BY 3.0
+以原创文字合成，调节语速、音高、响度并转为 MP3。这部分 Mei 音频采用 CC BY 3.0
 https://creativecommons.org/licenses/by/3.0/
 
 形态、读音和东京式单词重音参考 UniDic 与 Open JTalk 词典，已按课文处理。

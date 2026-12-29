@@ -14,7 +14,7 @@
   line-height: 1.7;
   font-size: 16px;
 }
-.lesson > .row select {
+.lesson-turn select {
   max-width: min(270px, 62vw);
   font-size: 14px !important;
 }
@@ -330,7 +330,8 @@
   font-size: 14px;
   color: var(--secondary);
 }
-.culture-foot span {
+.culture-foot h3 {
+  font-size: 15px;
   color: var(--ink);
   font-weight: 600;
   margin-bottom: 5px;
@@ -514,9 +515,9 @@
   color: var(--red);
 }
 .reading .japanese {
-  font-size: 19px;
+  font-size: inherit;
   letter-spacing: 0;
-  line-height: 2.45;
+  line-height: inherit;
 }
 .lesson-finish .seal {
   color: var(--red);
@@ -625,16 +626,6 @@
   }
   .word-card strong {
     font-size: 20px;
-  }
-  .reading .japanese {
-    font-size: 17px;
-    line-height: 2.35;
-  }
-  .lesson > .row {
-    gap: 3px;
-  }
-  .lesson > .row select {
-    max-width: calc(100vw - 128px);
   }
   .listen-main {
     padding: 10px 14px;
@@ -911,66 +902,247 @@
   display: block;
   height: 0.72em;
 }
-.reading-guide .link {
-  font-size: 14px;
-  gap: 4px;
+/* Station navigation and a quiet reading surface. Keep the kana and exam
+   controls outside this scope, even when they share a Japanese token renderer. */
+.lesson {
+  --ink: var(--note-ink);
+  --line: var(--note-line);
+  --secondary: var(--note-muted);
+  --red: var(--note-stamp);
+  --teal: #365e59;
+  color: var(--ink);
 }
-.reading-guide .link svg {
-  height: 16px;
+.lesson-directions {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+.lesson-directions > button,
+.lesson-directions .icon,
+.lesson-letter {
+  min-height: 44px;
+}
+.lesson-directions .icon {
+  width: 44px;
+}
+.lesson-turn {
+  margin-left: auto;
+}
+.lesson-turn select {
+  text-overflow: ellipsis;
+  background-color: var(--note-paper);
+}
+.lesson-heading h1 {
+  font: 400 clamp(26px, 3vw, 34px)/1.35 var(--hand);
+  -webkit-text-stroke: 0.45px;
+  text-wrap: balance;
+}
+.lesson-letter {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 14px;
+  text-align: left;
+  color: var(--teal);
+  justify-self: start;
+  max-width: 100%;
+}
+.lesson-letter span {
+  border-bottom: 1px dashed var(--line);
+}
+.lesson-letter:hover {
+  color: var(--red);
+}
+.lesson-path button.selected,
+.lesson-menu .lesson-path button.selected {
+  background: var(--paper-grain), #fae4db;
+  color: #8d3727;
+}
+.lesson-path button {
+  min-height: 44px;
+}
+.lesson .station-no {
+  border-radius: 46% 53% 50% 48%;
+  font-family: var(--hand);
+  font-size: 17px;
+}
+.culture-foot h3 svg {
+  vertical-align: -3px;
+  color: var(--red);
+  margin-right: 6px;
+}
+.culture-foot {
+  display: block;
+  border-top: 1px dashed var(--line);
+  padding: 18px 0 0;
 }
 .breakdown {
   scroll-margin-top: 80px;
 }
-@media (max-width: 480px) {
-  .reading-guide {
-    gap: 6px;
-  }
-  .reading-guide .link {
-    font-size: 13px;
-  }
-  .reading-guide p {
-    font-size: 12px;
-  }
-  .unit .reading .japanese {
-    line-height: 2.23;
-  }
+.lesson .reader-sheet {
+  background: var(--note-paper);
+  padding: 22px clamp(20px, 4vw, 58px) 28px;
+  box-shadow:
+    0 3px 0 #f7eddb,
+    0 4px 0 var(--line);
+  gap: 12px;
 }
-.lesson-turn select {
-  text-overflow: ellipsis;
+.reader-sheet > .row,
+.reader-sheet > .reading-actions,
+.reader-sheet > .reader-title,
+.reader-sheet > .culture-foot,
+.reader-sheet > .passage,
+.reader-sheet > .soft {
+  width: min(100%, 680px);
+  margin-inline: auto;
 }
-@media (max-width: 380px) {
-  .lesson .lesson-turn {
+.reader-title {
+  position: relative;
+}
+.reader-title h2 {
+  position: absolute;
+  top: 7px;
+  left: 0;
+  font: 400 22px/1.35 var(--hand);
+  -webkit-text-stroke: 0.35px;
+  background: linear-gradient(transparent 65%, #d6e4de 65% 95%, transparent 95%);
+}
+.reader-sheet .link {
+  min-height: 44px;
+}
+.reader-sheet .passage {
+  color: var(--ink);
+  padding-block: 6px;
+  white-space: normal;
+  line-break: strict;
+  overflow-wrap: normal;
+}
+.reader-sheet .japanese .token {
+  scroll-margin-block: 84px;
+}
+.reader-sheet .reading-actions {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+.reading-actions .chip,
+.reading-actions .sound {
+  min-height: 44px;
+  font-size: 14px;
+  gap: 5px;
+}
+.reading-guide {
+  color: var(--secondary);
+  font-size: 14px;
+  border-bottom: 1px dashed var(--line);
+  padding-bottom: 3px;
+}
+.reading-guide summary {
+  justify-content: flex-end;
+  cursor: pointer;
+  min-height: 44px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  list-style: none;
+}
+.reading-guide summary::-webkit-details-marker {
+  display: none;
+}
+.reading-guide summary svg {
+  width: 17px;
+  height: 17px;
+}
+.reading-guide[open] summary svg:last-child {
+  transform: rotate(180deg);
+}
+.reading-preference {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-bottom: 6px;
+}
+.reading-preference > span {
+  width: 3em;
+}
+.reading-preference button {
+  flex: 1;
+  min-height: 44px;
+  border-radius: 8px;
+}
+.reading-preference button[aria-pressed='true'] {
+  background: #e2eee8;
+  color: #21574c;
+  font-weight: 600;
+}
+.reading-guide p {
+  padding: 4px 0 10px;
+}
+@media (max-width: 670px) {
+  .lesson-directions {
     display: grid;
-    grid-template-columns: 34px minmax(0, 1fr) 34px;
-    width: 100%;
-    gap: 3px;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0 6px;
   }
-  .lesson .lesson-turn select {
+  .lesson-directions > button:first-child {
+    justify-self: start;
+  }
+  .lesson-directions > button:nth-child(2) {
+    justify-self: end;
+  }
+  .lesson-turn {
+    grid-column: 1/-1;
+    display: grid;
+    grid-template-columns: 44px minmax(0, 1fr) 44px;
+    gap: 3px;
     width: 100%;
+  }
+  .lesson-turn select {
+    width: 100%;
+    min-height: 44px;
     max-width: 100%;
-    font-size: 13px !important;
     padding-left: 6px;
     padding-right: 2px;
   }
-  .reading-actions {
-    display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 6px;
-    width: 100%;
+  .lesson-heading {
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+  .lesson.stack {
+    gap: 8px;
+  }
+  .lesson-no {
+    flex-wrap: wrap;
+    max-width: 80px;
+  }
+  .lesson-letter {
+    font-size: 13px;
+    line-height: 1.5;
+  }
+  .lesson .reader-sheet {
+    padding: 14px;
+    gap: 8px;
+  }
+  .reader-sheet .reading-actions {
+    gap: 5px;
   }
   .reading-actions .chip,
   .reading-actions .sound {
     font-size: 13px;
-    padding: 5px 3px;
-    gap: 3px;
-    min-height: 39px;
+    padding: 5px 2px;
+    gap: 4px;
   }
-  .reading-actions .chip svg,
+}
+@media (max-width: 380px) {
+  .reading-actions .chip svg {
+    display: none;
+  }
   .reading-actions .sound svg {
     width: 14px;
   }
-  .reading-guide p {
-    font-size: 12px;
-    line-height: 1.8;
+  .lesson-path button > svg {
+    display: none;
+  }
+  .reading-preference > span {
+    width: 2.5em;
   }
 }

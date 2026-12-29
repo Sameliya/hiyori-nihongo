@@ -39,7 +39,7 @@ assert(
 )
 assert.equal(distribution.releaseFiles, published.length)
 const runtime =
-  /^(?:(?:voice|art|data|assets)\/[\w-]+\.(?:pack|mp3|webp|woff2|json|js|css)|index\.html|credits\.txt|open\.html|open\.js|sw\.js|hiyori\.svg|manifest\.webmanifest|fonts\/OFL\.txt)$/
+  /^(?:(?:voice|art|data|assets)\/[\w-]+\.(?:pack|mp3|webp|woff2|json|js|css)|index\.html|credits\.txt|open\.html|open\.js|sw\.js|hiyori\.svg|manifest\.webmanifest|fonts\/(?:Journal-)?OFL\.txt|icons\/(?:apple-touch-icon|hiyori-192|hiyori-512|hiyori-maskable)\.png)$/
 const legacy =
   /^(?:library\.json|dictionary\.json|glossary\.json|furigana\.json|fonts\/Hiyori(?:JP|SC|Title)\.woff2)$/
 assert(prior.every((file) => file === '.nojekyll' || runtime.test(file) || legacy.test(file)))

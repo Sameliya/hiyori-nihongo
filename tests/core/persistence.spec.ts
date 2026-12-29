@@ -1,7 +1,12 @@
+import { quietMedia } from '../../scripts/quiet-media.mjs'
 import { test, expect, record, artifact } from '../observe'
 import { chromium, type Page } from '@playwright/test'
 import { readFileSync, writeFileSync } from 'node:fs'
 import { type Profile } from '../../src/lib/profile'
+
+const mobile = process.env.HIYORI_MOBILE === '1'
+const phone = { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true }
+if (mobile) test.use(phone)
 
 async function readState(page: Page): Promise<Profile> {
   return page.evaluate(() => JSON.parse(localStorage.getItem('hiyori.v1') || '{}'))
@@ -29,20 +34,28 @@ test('从界面建立存档，刷新、关闭浏览器、跨配置迁移，损�
     const ctx = await chromium.launchPersistentContext(dir, {
       headless: true,
       baseURL,
-      viewport: { width: 1320, height: 960 },
+      ...(mobile ? phone : { viewport: { width: 1320, height: 960 } }),
     })
+    await quietMedia(ctx)
     const pg = ctx.pages()[0]
     pg.on('pageerror', (e) => failures.push(e.message))
     pg.on('response', (r) => {
       if (r.status() === 404) failures.push(r.url())
     })
     await pg.goto('/')
-    await pg.locator('.map-paper').waitFor()
+    await pg.getByRole('main', { name: '旅行手帐' }).waitFor()
     return ctx
   }
   let ctx = await launch()
   let p = ctx.pages()[0]
   const button = (name: string) => p.getByRole('button', { name, exact: true }).first()
+  const openSettings = async () => {
+    if (mobile) {
+      await button('个人菜单').click()
+      await button('设置与 AI').click()
+    } else await button('设置').click()
+    await button('连接自己的模型').click()
+  }
   const go = async (path: string) => {
     await p.goto('/#' + path)
   }
@@ -50,7 +63,9 @@ test('从界面建立存档，刷新、关闭浏览器、跨配置迁移，损�
   let snapshot: Profile
   let file = ''
   try {
-    await p.getByText('五十音', { exact: true }).click()
+    await button('工具').click()
+    await p.locator('[aria-controls="tools-study"]').click()
+    await p.locator('#tools-study').getByText('五十音', { exact: true }).click()
     await button('测测记忆').click()
     await p.locator('.kana-choices').getByRole('button', { name: 'あ', exact: true }).click()
     await button('进入第 01 课').click()
@@ -65,7 +80,11 @@ test('从界面建立存档，刷新、关闭浏览器、跨配置迁移，损�
     await p.locator('.lesson-menu').getByText('主动写作').click()
     await button('作文').click()
     await p.locator('.jp-input textarea').fill('长文草稿「第一次见面」🙂。初めまして。')
-    await button('随手笔记').click()
+    if (mobile) {
+      await button('工具').click()
+      await p.locator('[aria-controls="tools-notebook"]').click()
+      await p.getByRole('button', { name: /旅途笔记/ }).click()
+    } else await button('随手笔记').click()
     await p.getByPlaceholder('写下例句、辨析或疑问…').fill('笔记“留学生” <b>纯文本</b>')
     await button('保存笔记').click()
     await button('关闭').click()
@@ -77,7 +96,7 @@ test('从界面建立存档，刷新、关闭浏览器、跨配置迁移，损�
     await button('自由练习').click()
     await p.locator('.answer-grid button').nth(2).click()
     await button('标记回看').click()
-    await button('设置').click()
+    await openSettings()
     await input('旅行者昵称').fill('风铃')
     await input('服务地址').fill('https://example.test/v1')
     await input('服务密钥').fill(masked)
@@ -118,7 +137,8 @@ test('从界面建立存档，刷新、关闭浏览器、跨配置迁移，损�
     await ctx.close()
   }
   const b = await chromium.launch()
-  p = await b.newPage({ baseURL })
+  p = await b.newPage({ baseURL, ...(mobile ? phone : {}) })
+  await quietMedia(p)
   try {
     await p.goto('/')
     await button('备份与恢复').click()
@@ -147,7 +167,7 @@ test('从界面建立存档，刷新、关闭浏览器、跨配置迁移，损�
       }
       await route.fulfill({ json: { choices: [{ message: { content: 'OK' } }] } })
     })
-    await button('设置').click()
+    await openSettings()
     await button('测试连接').click()
     await expect(p.locator('dialog')).toContainText('连接成功')
     expect(verifiedKey).toBe(true)
@@ -211,12 +231,27 @@ test('手动保存全部课件后关闭标签重开，断网可用范读、词�
   const p = await context.newPage()
   await p.goto('/#lesson/95/3')
   await p.locator('.parsed').waitFor()
+  await p.evaluate(() => {
+    const play = HTMLMediaElement.prototype.play
+    HTMLMediaElement.prototype.play = function () {
+      this.addEventListener(
+        'playing',
+        () => {
+          document.body.dataset.played = this.currentSrc
+        },
+        { once: true },
+      )
+      return play.call(this)
+    }
+  })
   await p.getByRole('button', { name: '听全文' }).click()
+  await expect(p.locator('body')).toHaveAttribute('data-played', /^blob:/)
   await expect(p.locator('.sound.active')).toHaveCount(1)
   await p.locator('.reading [data-word]').first().click()
   await expect(p.getByRole('dialog')).toBeVisible()
   await p.getByRole('button', { name: '关闭', exact: true }).click()
   await p.getByRole('button', { name: '工具', exact: true }).first().click()
+  await p.locator('[aria-controls="tools-study"]').click()
   await p.getByRole('button', { name: /语法手册/ }).click()
   await p.getByLabel('语法级别').selectOption('N1')
   await expect(p.getByText('15 条', { exact: true })).toBeVisible()

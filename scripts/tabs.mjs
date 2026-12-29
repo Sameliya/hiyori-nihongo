@@ -1,3 +1,4 @@
+import { quietMedia } from './quiet-media.mjs'
 /** Race two live app tabs. Record only non-sensitive field presence and revisions. */
 import { chromium } from 'playwright'
 import { createHash } from 'node:crypto'
@@ -13,6 +14,7 @@ const ctx = await b.newContext({
   baseURL: 'http://127.0.0.1:' + (Number(process.env.HIYORI_PORT) || 5198),
 })
 const observations = []
+await quietMedia(ctx)
 const one = await ctx.newPage(),
   two = await ctx.newPage()
 for (const p of [one, two]) p.setDefaultTimeout(11000)

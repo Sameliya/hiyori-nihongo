@@ -47,7 +47,11 @@ test('E · 401 拒绝、禁用麦克风、特殊字符、超长草稿与损坏�
     await page.goto('/#lesson/1/2')
     await button('开始录音').click()
     await expect(page.getByRole('main')).toContainText(/麦克风权限被拒绝|麦克风不可用/)
-    await button('设置').click()
+    if (process.env.HIYORI_MOBILE === '1') {
+      await button('个人菜单').click()
+      await button('设置与 AI').click()
+    } else await button('设置').click()
+    await button('连接自己的模型').click()
     await dialog.locator('input[type=url]').fill(server + '/v1')
     await dialog.locator('input[type=password]').fill('fixture-rejected')
     await dialog.getByLabel(/日常模型/).fill('local-error-case')

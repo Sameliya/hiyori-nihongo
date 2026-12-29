@@ -1,0 +1,149 @@
+.departure {
+  color: var(--note-ink);
+  --line: var(--note-line);
+  --teal: #235c52;
+  --red: #a5412e;
+}
+.departure h1,
+.departure h2 {
+  font: 400 28px / 1.4 var(--hand);
+  -webkit-text-stroke: 0.38px;
+}
+.departure h2 {
+  font-size: 23px;
+}
+.departure .post-nav {
+  margin: 0 0 1px;
+}
+.departure .route-slip {
+  position: relative;
+  margin: 12px 0 22px;
+  padding: clamp(14px, 4vw, 22px);
+  background: var(--paper-grain), var(--note-paper);
+  box-shadow:
+    0 1px 4px #70492124,
+    0 6px 0 -3px #fff8e7,
+    0 7px 0 -3px #dac6a8;
+  border-radius: 8px;
+  border: 1px solid var(--line);
+  line-height: 1.7;
+}
+.departure small {
+  font-size: 14px;
+  color: var(--note-muted);
+}
+.departure-letter {
+  display: grid;
+  grid-template-columns: 29% 1fr;
+  gap: 12px;
+  align-items: center;
+}
+.departure-letter img {
+  display: block;
+  width: 100%;
+  aspect-ratio: 1;
+}
+.departure-letter p {
+  font: 400 19px / 1.6 var(--hand);
+}
+.ticket-list button,
+.departure-skip button {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 48px;
+  padding: 9px 2px;
+  border-top: 1px dashed var(--line);
+  text-align: left;
+}
+.ticket-list button svg,
+.departure-skip button svg {
+  flex-shrink: 0;
+  width: 20px;
+  color: var(--note-stamp);
+}
+.ticket-list button svg:last-child,
+.departure-skip button svg:last-child {
+  color: var(--teal);
+  margin-left: auto;
+}
+.ticket-list small {
+  display: block;
+}
+.departure-skip {
+  padding: 3px 10px;
+}
+.departure-skip .wash-title {
+  font-size: 20px;
+  margin-bottom: 12px;
+}
+.departure-skip button strong {
+  color: var(--note-stamp);
+}
+.guide-text {
+  margin: 0;
+  background: var(--note-rule), #f6efd9;
+  padding: 11px 12px;
+  border-radius: 4px;
+  font: 400 18px/1.8 var(--ja);
+}
+.guide-choices {
+  display: grid;
+  gap: 9px;
+}
+.guide-choices button {
+  position: relative;
+  min-height: 49px;
+  padding: 10px 14px;
+  font-size: 16px;
+  line-height: 1.6;
+  text-align: left;
+  border-radius: 6px;
+  background: #fffdf8;
+  border: 1px solid #baac93;
+}
+.guide-choices .best:disabled,
+.guide-choices .picked:disabled {
+  opacity: 1;
+  padding-right: 35px;
+}
+.guide-choices button svg {
+  width: 18px;
+  position: absolute;
+  right: 10px;
+  top: calc(50% - 12px);
+}
+.guide-choices .best {
+  background: #e3efdf;
+  color: #205336;
+  border-color: #548761;
+}
+.guide-choices .picked {
+  background: #fff1e6;
+  color: #882e21;
+  border-color: #a14336;
+}
+.departure .guide-feedback {
+  gap: 8px;
+}
+.guide-photo {
+  aspect-ratio: 2.15;
+  width: 100%;
+  object-fit: cover;
+  border-radius: 4px;
+}
+.departure details {
+  border-top: 1px dashed var(--line);
+}
+.departure summary {
+  min-height: 44px;
+  padding-block: 10px;
+}
+.departure summary small {
+  float: right;
+  color: var(--teal);
+}
+.departure details p {
+  margin-bottom: 12px;
+}

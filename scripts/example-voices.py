@@ -1,6 +1,9 @@
 """Build missing local pronunciation and ruby for the authored lexicon only.
 
 Use --prepare for the text sources. --render uses the same TTS as scripts/voice.py.
+After editing the dictionary, use --incremental --verify instead of --prepare
+and --render. It compares the new prompts to the current pack's source snapshot,
+reuses identical clips by key, and renders just the new or changed prompts.
 --verify checks new and reused keys and writes the small release-audit report.
 """
 import argparse
@@ -238,7 +241,7 @@ def source_text(item):
     return item if isinstance(item,str) else item['text']
 
 
-def prepare():
+def prepare(write=True):
     old=legacy()
     previous=read('public/furigana.json')
     tokenizer=dictionary.Dictionary().tokenizer()
@@ -257,9 +260,11 @@ def prepare():
         if ex not in old:
             entries[ex]={'text':pronounce(ex),'pitch':-2,'speed':.94}
     assert not (old.keys() & entries.keys() or previous.keys() & ruby.keys())
-    save('content/dictionary-ruby.json',ruby)
-    save('content/voice-examples.json',entries)
-    print('Prepared',len(entries),'new audio keys and',len(ruby),'new readings')
+    if write:
+        save('content/dictionary-ruby.json',ruby)
+        save('content/voice-examples.json',entries)
+    print('Prepared',len(entries),'audio keys and',len(ruby),'readings')
+    return ruby, entries
 
 
 def alias_clip(old,key):
@@ -269,19 +274,46 @@ def alias_clip(old,key):
         return handle.read(n)
 
 
-def build():
+def reusable_clips(entries):
+    # Offsets change whenever an earlier phrase changes length. Only reuse
+    # the bytes, never the old offset, and compare pitch, pace and accent too.
+    previous = read('content/voice-examples.json')
+    index = read('src/data/voice-examples.json')
+    body = (ROOT/'public/voice/examples.pack').read_bytes()
+    if previous.keys() != index.keys():
+        raise ValueError('Example sources and index differ. Restore the matching source or use --render.')
+    clips = {}
+    end = 0
+    for key, (offset, size) in index.items():
+        if offset != end or size <= 0 or offset + size > len(body):
+            raise ValueError('Invalid example clip offset or size: ' + key)
+        end += size
+        if key in entries and entries[key] == previous[key] and key not in ALIASES:
+            clips[key] = body[offset:end]
+    if end != len(body):
+        raise ValueError('Example index does not cover the full pack.')
+    return clips
+
+
+def build(incremental=False):
     old=legacy()
-    entries=read('content/voice-examples.json')
+    if incremental:
+        ruby, entries = prepare(write=False)
+    else:
+        entries=read('content/voice-examples.json')
     assert not old.keys()&entries.keys()
     # scripts/voice.py writes the TTS cache relative to the current folder.
     (SCRATCH/'.scratch/clips').mkdir(parents=True,exist_ok=True)
     os.chdir(SCRATCH)
-    blobs={key:alias_clip(old,src) for key,src in ALIASES.items() if key in entries}
+    blobs = reusable_clips(entries) if incremental else {}
+    blobs.update({key:alias_clip(old,src) for key,src in ALIASES.items() if key in entries})
     jobs=[(key,clip) for key,clip in entries.items() if key not in blobs]
-    with ProcessPoolExecutor(max_workers=4) as pool:
-        for index,(key,blob) in enumerate(pool.map(render,jobs,chunksize=6)):
-            blobs[key]=blob
-            if index%500==0:print('Rendered',index,'of',len(jobs),flush=True)
+    print('Reusing', len(blobs), 'clips; rendering', len(jobs), flush=True)
+    if jobs:
+        with ProcessPoolExecutor(max_workers=4) as pool:
+            for index,(key,blob) in enumerate(pool.map(render,jobs,chunksize=6), 1):
+                blobs[key]=blob
+                if index%500==0:print('Rendered',index,'of',len(jobs),flush=True)
     manifest={}
     packed=bytearray()
     for key in entries:
@@ -290,6 +322,9 @@ def build():
         assert sr==24000 and len(signal)/sr>.19 and np.isfinite(signal).all() and np.max(np.abs(signal))>.05,key
         manifest[key]=[len(packed),len(part)]
         packed.extend(part)
+    if incremental:
+        save('content/dictionary-ruby.json', ruby)
+        save('content/voice-examples.json', entries)
     (ROOT/'public/voice/examples.pack').write_bytes(packed)
     save('src/data/voice-examples.json',manifest)
     print('Examples',len(manifest),'bytes',len(packed))
@@ -422,7 +457,12 @@ if __name__=='__main__':
     cli.add_argument('--prepare',action='store_true')
     cli.add_argument('--render',action='store_true')
     cli.add_argument('--verify',action='store_true')
+    cli.add_argument('--incremental', action='store_true',
+                     help='prepare and render using the existing manifest, audio and prompt snapshot')
     flags=cli.parse_args()
-    if flags.prepare:prepare()
-    if flags.render:build()
-    if flags.verify or not (flags.prepare or flags.render):verify()
+    if flags.incremental:
+        build(incremental=True)
+    else:
+        if flags.prepare:prepare()
+        if flags.render:build()
+    if flags.verify or not (flags.prepare or flags.render or flags.incremental):verify()

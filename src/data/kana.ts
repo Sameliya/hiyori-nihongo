@@ -1,5 +1,5 @@
 // Paths © Ulrich Apel / KanjiVG https://kanjivg.tagaini.net, CC BY-SA 3.0. See public/credits.txt.
-import paths from './strokes.json'
+import paths from './strokes.json' with { type: 'json' }
 import { sceneFor } from './kana-scenes'
 
 export type KanaGroup = '清音' | '拨音' | '浊音' | '半浊音' | '拗音' | '特殊拍'

@@ -1,18 +1,97 @@
 import { useEffect, useRef, useState } from 'react'
 import { Check, Download, Pause } from 'lucide-react'
-import { downloadInfo, manifest, saveResources, cached } from '../lib/resources'
+import { catalog, manifest, saveResources, cached } from '../lib/resources'
+import { chapters } from '../story/chapters'
 import { region, routes } from '../lib/course'
+import { fullPapers, formName } from '../lib/editions'
 import { useApp } from '../lib/app'
 import './downloads.css'
 const size = (n: number) => (n / 1000000).toFixed(1) + ' MB'
-export function Downloads({ day, compact = false }: { day: number; compact?: boolean }) {
+const routeNames = routes.map((r) =>
+  chapters
+    .filter((c) => c.start <= r.end && c.end >= r.start)
+    .map((c) => c.place.split('·').at(-1))
+    .join('、'),
+)
+export function Downloads({
+  day,
+  compact = false,
+  bag = false,
+  paper,
+  extra,
+}: {
+  day: number
+  compact?: boolean
+  bag?: boolean
+  paper?: string
+  extra?: { file: { path: string; bytes: number }; action: string; done: string }
+}) {
   const { ready } = useApp()
-  const current = routes.indexOf(region(day))
-  const [index, choose] = useState(current)
-  const i = compact ? current : index
+  const area = routes.indexOf(region(day))
+  const [index, choose] = useState(String(area))
+  const options = [
+    ...routes.flatMap((r, j) => [
+      {
+        id: 'journey-' + j,
+        file: catalog.voice.regions[j].journey,
+        title: r.level + ' · 第 ' + r.start + '–' + r.end + ' 课 · 主线',
+        description:
+          routeNames[j] + '。含课文、范读、地图、委托和来信。值班录音、词袋和活字请选含加练的版本。',
+        action: '下载' + r.zone + '主线',
+        saved: r.zone + '主线已存好',
+      },
+      {
+        id: String(j),
+        file: catalog.voice.regions[j],
+        title: r.level + ' · 第 ' + r.start + '–' + r.end + ' 课 · 主线与加练',
+        description:
+          routeNames[j] +
+          '。含主线、值班录音、周测、小邮局、活字房' +
+          (r.end >= 61 ? '、沿途小报' : '') +
+          (r.level === 'N1' ? '、短卷' : '') +
+          '和配套录音。整卷可单独保存。',
+        action: '下载' + r.zone + '课件与音频',
+        saved: r.zone + '音频已存好',
+      },
+    ]),
+    ...fullPapers.map((id, j) => ({
+      id: String(10 + j),
+      file: catalog.voice.full[j],
+      title: formName(id) + ' · 试题、逐题音频和连续听解',
+      description: '含试音、全部试题、自由练习、限时听解和考后练习。',
+      action: '离线保存 ' + formName(id),
+      saved: formName(id) + '已存好',
+    })),
+    {
+      id: '-2',
+      file: catalog.printable,
+      title: '全部文字课件与词典，不含音频',
+      description: '含所有文章、注音、词典、语法、地图与试题。音频会在第一次播放时保存。',
+      action: '下载文字课件',
+      saved: '文字课件已存好',
+    },
+    {
+      id: '-1',
+      file: { path: catalog.all, bytes: catalog.bundleSize },
+      title: '全部课程、词典、专项练习与模考',
+      description: '含五十音、完整词典和整卷听力。建议先确认本机有足够空间。',
+      action: '下载全部课件',
+      saved: '全部课件已存好',
+    },
+  ]
+  const selected = !compact
+    ? index
+    : paper
+      ? String(10 + fullPapers.findIndex((id) => id === paper))
+      : 'journey-' + area
+  const option = options.find((o) => o.id === selected) ?? options[0]
+  const file = extra?.file ?? (bag ? catalog.voice.mailbags[day - 1].download : option.file)
+  const completedLabel = extra ? extra.done : bag ? '词袋已存好' : option.saved
+  const action = extra ? extra.action : bag ? '保存本袋和录音' : option.action
+  const { path, bytes } = file
   const [saved, set] = useState(0)
   const [status, tell] = useState('')
-  const [total, count] = useState(downloadInfo(i).bytes)
+  const [total, count] = useState(bytes)
   const [running, busy] = useState(false)
   const active = useRef<AbortController | null>(null)
   useEffect(() => {
@@ -20,9 +99,8 @@ export function Downloads({ day, compact = false }: { day: number; compact?: boo
     busy(false)
     set(0)
     tell('')
-    count(downloadInfo(i).bytes)
+    count(bytes)
     // Do not fetch the download manifest during startup.
-    const path = downloadInfo(i).path
     void cached(path)
       .then(async (prior) => {
         if (!prior || !live) return
@@ -47,7 +125,7 @@ export function Downloads({ day, compact = false }: { day: number; compact?: boo
       active.current?.abort()
       active.current = null
     }
-  }, [i])
+  }, [path, bytes])
   async function begin() {
     if (active.current) {
       active.current.abort()
@@ -63,7 +141,7 @@ export function Downloads({ day, compact = false }: { day: number; compact?: boo
     tell('')
     set(0)
     try {
-      const files = await manifest(i, ac.signal)
+      const files = await manifest(file, ac.signal)
       const target = files.reduce((n, [, b]) => n + b, 0)
       if (ac.signal.aborted) {
         if (active.current === ac) tell('已暂停，下次会接着下载。')
@@ -103,25 +181,17 @@ export function Downloads({ day, compact = false }: { day: number; compact?: boo
             <select
               aria-label="下载范围"
               disabled={running}
-              value={i}
-              onChange={(e) => choose(+e.target.value)}
+              value={index}
+              onChange={(e) => choose(e.target.value)}
             >
-              {routes.map((r, j) => (
-                <option value={j} key={r.level}>
-                  {r.zone} · {r.level} 课文、地图与范读
+              {options.map((o) => (
+                <option value={o.id} key={o.id}>
+                  {o.title}
                 </option>
               ))}
-              <option value={-2}>全部文字课件与词典，不含音频</option>
-              <option value={-1}>全部课程、词典、专项练习与模考</option>
             </select>
           </label>
-          <p className="small muted">
-            {i === -2
-              ? '含所有文章、注音、词典、语法、地图与试题。音频会在第一次播放时保存。'
-              : i === -1
-                ? '含五十音、完整词典和整卷听力。建议先确认本机有足够空间。'
-                : '包含这个地区的课文、注音、地图和课堂范读。完整词典、模考及专项训练请选全部下载。'}
-          </p>
+          <p className="small muted">{option.description}</p>
         </>
       )}
       <div className="download-line">
@@ -132,27 +202,17 @@ export function Downloads({ day, compact = false }: { day: number; compact?: boo
           onClick={() => void begin()}
         >
           {running ? <Pause /> : done ? <Check /> : <Download />}
-          {running
-            ? '暂停下载'
-            : done
-              ? i === -2
-                ? '文字课件已存好'
-                : i === -1
-                  ? '全部课件已存好'
-                  : routes[i].zone + '音频已存好'
-              : i === -2
-                ? '下载文字课件'
-                : i === -1
-                  ? '下载全部课件'
-                  : compact
-                    ? '缓存当前地区音频'
-                    : '下载' + routes[i].zone + '课件与音频'}
+          {running ? '暂停下载' : done ? completedLabel : action}
         </button>
         <span className="small muted">
-          {compact ? routes[i].zone + ' · ' : ''}
           {total ? (running || (!done && saved > 0) ? size(saved) + ' / ' : '') + size(total) : '计算中'}
         </span>
       </div>
+      {compact && !paper && !bag && !extra && (
+        <small className="muted">
+          第 {routes[area].start}–{routes[area].end} 课 · {routeNames[area]}
+        </small>
+      )}
       {running && <progress aria-label="下载进度" max={total || 1} value={saved} />}
       {status && (
         <p className="small" role="status">

@@ -48,6 +48,7 @@ let probe: Promise<boolean> | undefined
 export function hasRelay(): Promise<boolean> {
   if (
     typeof location === 'undefined' ||
+    (typeof navigator !== 'undefined' && navigator.onLine === false) ||
     !['localhost', '127.0.0.1'].includes(location.hostname) ||
     location.protocol !== 'http:' ||
     location.pathname.split('/').length !== 2

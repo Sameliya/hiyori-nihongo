@@ -1,0 +1,189 @@
+import { useMemo, useState } from 'react'
+import {
+  ArrowLeft,
+  ArrowRight,
+  Check,
+  ChevronRight,
+  Images,
+  MailOpen,
+  NotebookPen,
+  Stamp,
+} from 'lucide-react'
+import { chapterFor, chapterNumber, chapters, letterPath } from './chapters'
+import { memoKey, postState } from './post'
+import { DutyLink, DutyTally, useShifts } from '../duty/Book'
+import { passport } from '../adventure/memory'
+import { adventurePath, journalDay, stopFor } from '../adventure/route'
+import { cx, useApp } from '../lib/app'
+import { dayLabel } from '../lib/course'
+import { Flipbook } from '../ui/Flipbook'
+import { WeekCollection } from '../weekly/Pins'
+import { Picture } from '../ui/Loading'
+import { Modal } from '../ui/Modal'
+import type { Chapter } from './types'
+import './keepsakes.css'
+
+export function PawStamp({ play }: { play: boolean }) {
+  return (
+    <Flipbook
+      play={play}
+      sheet="stamp-haru"
+      still="stamp-rest"
+      alt="小晴把爪印盖在信上"
+      className="paw-stamp"
+      cols={5}
+      rows={4}
+    />
+  )
+}
+
+export function Keepsakes({ source }: { source?: number }) {
+  const { p, go } = useApp()
+  const [selected, pick] = useState<Chapter | null>(null)
+  const day = source ?? journalDay(p)
+  const duties = useShifts(day)
+  const { all, count } = useMemo(() => passport(p), [p])
+  const posts = chapters.map((c) => {
+    const active = postState(p, c).sent
+    const days = Array.from({ length: c.end - c.start + 1 }, (_, i) => c.start + i)
+    const done = days.filter((d) => !!all.get(d)?.firstRun)
+    return { c, active, days, done, full: active && days.length === done.length }
+  })
+  const holding = posts.filter((c) => c.active)
+  const stamped = posts.filter((c) => c.full)
+  const chosen = posts.find((x) => x.c === selected)
+  const missing = chosen?.days.find((d) => !chosen.done.includes(d))
+  const notes = chosen
+    ? Object.values(p.items)
+        .filter((i) => i.kind === '笔记' && chosen.days.includes(i.day))
+        .sort((a, b) => a.day - b.day)
+    : []
+  return (
+    <main className="objects-book">
+      <nav className="post-nav">
+        <button onClick={() => go('journal/' + day)}>
+          <ArrowLeft />
+          回到手帐
+        </button>
+        <button onClick={() => go('letters')}>
+          全部来信
+          <ChevronRight />
+        </button>
+      </nav>
+      <div className="album-cover">
+        <div>
+          <h1>旅途收藏</h1>
+          <p>
+            收下 {holding.length} / {chapters.length} 件 · 走过 {count} 站
+          </p>
+          <small>回信收纪念物。完成本章全部委托和回信，再盖一枚到访章。</small>
+        </div>
+        <PawStamp play={false} />
+      </div>
+      <button className="album-browse" onClick={() => go('photos/' + day)}>
+        <Images />
+        沿途相册 · {count} 张<ChevronRight />
+      </button>
+      <WeekCollection />
+      {stamped.length === chapters.length && (
+        <article className="last-leaf">
+          <h2 className="wash-title">给下一位旅行者</h2>
+          <p>十七个邮戳，最后一枚印在封底。林把这本手帐放回博多的早餐桌，扉页上又多了一句话。</p>
+          <blockquote>{p.drafts[memoKey(chapterFor(100))] || '说完第一句，记得等一等。'}</blockquote>
+          <button className="link" onClick={() => go('lesson/100/4/essay')}>
+            给林写一封信 <ArrowRight />
+          </button>
+          <button className="link" onClick={() => go('readiness')}>
+            看看 N1 还要练什么 <ArrowRight />
+          </button>
+        </article>
+      )}
+      {stamped.length === chapters.length && (
+        <>
+          <DutyLink source={day} showAll />
+          <DutyTally book={duties} />
+        </>
+      )}
+      <div className="album-grid">
+        {posts.map(({ c, active, full, done, days }) => (
+          <button className={cx('album-spot', full && 'stamped')} key={c.id} onClick={() => pick(c)}>
+            <small>
+              {chapterNumber(c)} · {c.place.split('·').at(-1)}
+            </small>
+            <div className="object-frame">
+              {active ? (
+                <Picture image={'token-' + c.id} alt={c.item} />
+              ) : (
+                <span className="empty-object">
+                  <MailOpen />
+                </span>
+              )}
+              {full && <span className="arrival">到访</span>}
+            </div>
+            <strong>{active ? c.item : c.title}</strong>
+            <small>
+              {active ? '已收下' : '未回信'}　{done.length}/{days.length} 站
+            </small>
+          </button>
+        ))}
+      </div>
+      <div className="post-nav">
+        <span>
+          到访章 {stamped.length} / {chapters.length}
+        </span>
+        <button onClick={() => go('adventure/list/' + day)}>
+          沿途委托 <ArrowRight />
+        </button>
+      </div>
+      {chosen && selected && (
+        <Modal title={selected.place} onClose={() => pick(null)}>
+          <article className="object-card stack">
+            {chosen.active && (
+              <Picture className="object-full" image={'token-' + selected.id} alt={selected.item} />
+            )}
+            <h2>{chosen.active ? selected.item : selected.title}</h2>
+            <p>{chosen.active ? selected.reply : selected.intro}</p>
+            {chosen.active && p.drafts[memoKey(selected)] && (
+              <blockquote>你留了句话「{p.drafts[memoKey(selected)]}」</blockquote>
+            )}
+            {notes.map((n) => (
+              <p key={n.id}>
+                <NotebookPen size={15} /> {dayLabel(n.day)}　{n.back}
+              </p>
+            ))}
+            <button
+              className={'btn ' + (chosen.active ? 'secondary' : 'primary')}
+              onClick={() => go(letterPath(selected.start))}
+            >
+              <MailOpen />
+              {chosen.active ? '重读来信' : '拆开来信'}
+              <ArrowRight />
+            </button>
+            {missing ? (
+              <button className="btn primary" onClick={() => go(adventurePath(stopFor(missing)))}>
+                第 {missing} 站 · {stopFor(missing)?.task} <ArrowRight />
+              </button>
+            ) : (
+              <p className="good">
+                <Stamp size={17} /> {chosen.full ? '已盖到访章' : '回信后就能盖章'}
+              </p>
+            )}
+            {chosen.full && <DutyLink chapter={selected.id} source={day} />}
+            <ul className="object-steps">
+              {chosen.days.map((d) => (
+                <li key={d}>
+                  <button onClick={() => go('journal/' + d)}>
+                    {all.get(d)?.firstRun ? <Check aria-label="已完成" /> : <span />}
+                    <small>{String(d).padStart(2, '0')}</small>
+                    {stopFor(d)?.title}
+                    <ChevronRight />
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </article>
+        </Modal>
+      )}
+    </main>
+  )
+}

@@ -1,8 +1,6 @@
 .journey {
   --station: #c43e24;
 }
-.journey-head,
-.journey-title,
 .travel-progress,
 .route-tabs,
 .map-range,
@@ -13,22 +11,9 @@
 .side-link,
 .ticket-head,
 .ticket-stats,
-.ticket-stats span,
-.quest {
+.ticket-stats span {
   display: flex;
   align-items: center;
-}
-.journey-head {
-  justify-content: space-between;
-  margin-bottom: 20px;
-  gap: 12px;
-}
-.journey-title {
-  gap: 24px;
-}
-.journey-title h1 {
-  font: 700 32px/1.35 var(--serif);
-  letter-spacing: 0;
 }
 .travel-progress {
   gap: 12px;
@@ -53,10 +38,6 @@
 }
 .travel-progress progress::-webkit-progress-value {
   background: var(--teal);
-}
-.chapter-picker {
-  min-height: 40px;
-  padding: 8px 16px;
 }
 .journey-grid {
   display: grid;
@@ -530,49 +511,6 @@
   justify-content: space-between;
   padding: 4px 0;
 }
-.daily {
-  padding: 20px 24px 12px;
-}
-.daily h3 {
-  font-size: 17px;
-  font-weight: 600;
-}
-.daily > .row {
-  margin-bottom: 8px;
-}
-.quest {
-  gap: 12px;
-  width: 100%;
-  min-height: 44px;
-  text-align: left;
-}
-.quest + .quest {
-  border-top: 1px solid var(--line);
-}
-.quest span {
-  display: inline-flex;
-  color: #788786;
-}
-.quest b {
-  font-size: 14px;
-  font-weight: 400;
-  flex: 1;
-}
-.quest > svg {
-  width: 16px;
-  height: 16px;
-  color: var(--faint);
-}
-.achieved span {
-  color: #206953;
-}
-.achieved b {
-  color: var(--faint);
-  text-decoration: line-through;
-}
-.quest:hover b {
-  color: var(--red);
-}
 
 .jump-grid {
   display: grid;
@@ -685,38 +623,16 @@
   .ticket-actions .btn {
     min-height: 44px;
   }
-  .daily {
-    padding: 12px 20px 8px;
-  }
-  .daily > .row {
-    margin-bottom: 4px;
-  }
-  .quest {
-    min-height: 36px;
-  }
 }
 @media (max-width: 959px) {
   .journey-grid {
     grid-template-columns: minmax(0, 1fr);
     gap: 16px;
   }
-  .journey-head {
-    margin-bottom: 16px;
-  }
   .trip-side {
     display: grid;
     grid-template-columns: minmax(0, 1.36fr) minmax(0, 1fr);
     gap: 16px;
-  }
-  .daily {
-    padding: 20px;
-    align-self: start;
-  }
-  .quest {
-    min-height: 48px;
-  }
-  .journey-title h1 {
-    font-size: 28px;
   }
 }
 @media (max-width: 700px) {
@@ -727,31 +643,12 @@
   .journey-grid {
     gap: 12px;
   }
-  .journey-head {
-    margin-bottom: 12px;
-  }
-  .journey-title {
-    gap: 12px;
-  }
-  .journey-title h1 {
-    font-size: 24px;
-  }
   .travel-progress progress {
     width: 64px;
   }
   .travel-progress {
     font-size: 13px;
     gap: 8px;
-  }
-  .chapter-picker {
-    padding: 8px 12px;
-    gap: 4px;
-    font-size: 13px;
-    min-height: 36px;
-  }
-  .chapter-picker svg {
-    width: 16px;
-    height: 16px;
   }
   .ticket {
     display: flex;
@@ -828,12 +725,6 @@
   .ticket-actions .link svg:last-child {
     margin-left: auto;
   }
-  .daily {
-    padding: 16px 16px 8px;
-  }
-  .quest {
-    min-height: 44px;
-  }
   .jump-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
@@ -842,11 +733,6 @@
   .travel-progress progress {
     width: 44px;
     height: 4px;
-  }
-  .journey-title {
-    flex-direction: column;
-    gap: 0;
-    align-items: start;
   }
   .travel-progress {
     gap: 6px;
@@ -1060,23 +946,6 @@
   .ticket-body .ticket-goal {
     margin-top: 12px;
   }
-  .trip-side .daily {
-    grid-column: 1/-1;
-    display: grid;
-    grid-template-columns: 160px repeat(3, minmax(0, 1fr));
-    padding: 12px 20px;
-    gap: 20px;
-    align-items: center;
-  }
-  .daily > .row {
-    margin-bottom: 0;
-  }
-  .daily .quest {
-    border-top: 0;
-    border-left: 1px solid var(--line);
-    padding-left: 20px;
-    min-height: 36px;
-  }
   .ticket-stats {
     padding-bottom: 20px;
   }
@@ -1192,14 +1061,8 @@
   }
 }
 @media (max-width: 870px) {
-  .journey-head {
-    display: grid;
-    grid-template-columns: 1fr auto;
-    gap: 7px;
-  }
   .first-stop {
     grid-column: 1/-1;
-    grid-row: 2;
     display: grid;
     grid-template-columns: 1fr 1fr;
     gap: 0;
@@ -1243,5 +1106,74 @@
   }
   .ticket-stats span {
     font-size: 12px;
+  }
+}
+
+.map-chapter {
+  background: var(--paper-grain), var(--note-paper);
+  align-self: start;
+  padding: 14px 16px 10px;
+  color: var(--note-ink);
+}
+.map-chapter-title {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.map-chapter-title h2 {
+  font: 400 21px/1.4 var(--hand);
+  -webkit-text-stroke: 0.28px;
+  margin: 0;
+}
+.map-chapter-title small {
+  color: var(--note-muted);
+  font-size: 13px;
+}
+.map-chapter-title .link {
+  flex-shrink: 0;
+  min-height: 44px;
+  font-size: 14px;
+  gap: 3px;
+}
+.map-chapter-days {
+  margin-top: 8px;
+}
+.map-chapter-days button {
+  display: grid;
+  align-items: center;
+  width: 100%;
+  grid-template-columns: 34px minmax(0, 1fr) 16px;
+  gap: 8px;
+  text-align: left;
+  min-height: 44px;
+  border-top: 1px dashed var(--note-line);
+  overflow-wrap: anywhere;
+}
+.map-chapter-days button span {
+  color: var(--note-muted);
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+  font-size: 14px;
+}
+.map-chapter-days svg {
+  width: 16px;
+  height: 16px;
+  color: var(--teal);
+}
+.map-chapter-days [aria-current] span {
+  background: #f7de9d;
+  color: #773920;
+  font-weight: 600;
+  border-radius: 2px;
+}
+.map-chapter-days [aria-current] {
+  color: var(--note-stamp);
+  font-weight: 600;
+}
+@media (min-width: 960px) and (max-width: 1135px) {
+  .trip-side .map-chapter,
+  .trip-side .first-stop {
+    grid-column: 1/-1;
   }
 }

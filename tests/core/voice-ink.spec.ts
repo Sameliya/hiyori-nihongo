@@ -1,7 +1,11 @@
+import { quiet, quietMedia } from '../../scripts/quiet-media.mjs'
 import { test, expect, type Page, type Locator } from '@playwright/test'
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 
+test.beforeEach(async ({ context }) => {
+  await quietMedia(context)
+})
 const evidence = process.env.BEGINNER_EVIDENCE === '1'
 const folder = 'docs/rework/beginner'
 const button = (p: Page, name: string) => p.getByRole('button', { name, exact: true }).first()
@@ -62,6 +66,7 @@ async function virtualMic(page: Page) {
 }
 
 test('虚拟麦克风 · 两种基频实时可辨，回放保留双轨，静音不伪造音高', async ({ page, browserName }) => {
+  test.skip(quiet, 'Quiet UI checks disable microphone, Web Audio and playback')
   const issues = watch(page)
   await virtualMic(page)
   await page.goto('/#lesson/1/2')
@@ -111,7 +116,7 @@ test('虚拟麦克风 · 两种基频实时可辨，回放保留双轨，静音�
   await expect(button(page, '已对照自查，继续')).toBeVisible()
   const widths = []
   for (const viewport of [
-    { width: 1440, height: 900 },
+    ...(process.env.HIYORI_MOBILE === '1' ? [] : [{ width: 1440, height: 900 }]),
     { width: 390, height: 844 },
     { width: 320, height: 568 },
   ]) {

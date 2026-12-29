@@ -1,3 +1,4 @@
+import { quietMedia } from './quiet-media.mjs'
 import { firefox } from 'playwright'
 import { readFileSync, writeFileSync, mkdtempSync, mkdirSync } from 'node:fs'
 import { resolve } from 'node:path'
@@ -25,6 +26,7 @@ const ctx = await firefox.launchPersistentContext(mkdtempSync(resolve('.scratch'
   viewport: { width: 1440, height: 960 },
   baseURL: 'http://127.0.0.1:' + (process.env.HIYORI_PORT || 5198),
 })
+await quietMedia(ctx)
 const p = ctx.pages()[0]
 report.version = ctx.browser().version()
 p.on('pageerror', (e) => report.errors.push(e.message))

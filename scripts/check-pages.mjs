@@ -1,3 +1,4 @@
+import { quiet, quietMedia } from './quiet-media.mjs'
 // Production smoke test with an isolated, unauthenticated touch context.
 import { chromium, expect } from '@playwright/test'
 import { readFileSync, writeFileSync } from 'node:fs'
@@ -13,6 +14,7 @@ const context = await browser.newContext({
   hasTouch: true,
 })
 const result = {
+  media: quiet ? 'simulated' : 'native',
   base,
   version,
   checked: new Date().toISOString(),
@@ -22,6 +24,7 @@ const result = {
   errors: [],
   passed: false,
 }
+await quietMedia(context)
 const page = await context.newPage()
 page.setDefaultTimeout(19000)
 const shot = (name) =>
@@ -95,6 +98,9 @@ try {
   await hear(page.getByRole('button', { name: '考前试音' }), 'N1 试音')
   await click('工具')
   await page.getByRole('button', { name: /设置与 AI/ }).click()
+  await page.getByLabel('旅行者昵称').waitFor()
+  const modelOptions = page.locator('button[aria-controls="model-fields"][aria-expanded="false"]')
+  if (await modelOptions.isVisible()) await modelOptions.click()
   result.direct = await page.locator('.web-presets button').allTextContents()
   assert.deepEqual(result.direct, ['OpenAI', 'DeepSeek', 'Gemini', 'OpenRouter'])
   await page.locator('dialog .modal-body').evaluate((el) => {
