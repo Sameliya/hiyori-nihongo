@@ -1,8 +1,8 @@
-/* Daily Journal leaf — editorial asymmetric spread on desktop, calm tactile card on mobile */
+/* Daily Journal leaf — editorial Learn → Practice → Test homepage */
 
 .journal.daily-leaf {
   width: 100%;
-  max-width: 960px;
+  max-width: 1020px;
   margin: 0 auto;
   min-width: 0;
 }
@@ -88,7 +88,7 @@
   padding: 0 6px;
 }
 
-/* Primary artwork moment — crisp, straight, un-taped, breathing */
+/* Primary artwork moment */
 .leaf-landscape {
   position: relative;
   z-index: 1;
@@ -166,7 +166,7 @@
   color: var(--accent);
   display: inline-flex;
   gap: 6px;
-  min-height: 32px;
+  min-height: 28px;
   width: fit-content;
   max-width: 100%;
 }
@@ -182,51 +182,180 @@
 }
 
 .daily-leaf h1 {
-  font: 500 clamp(24px, 3vw, 32px)/1.28 var(--serif);
+  font: 500 clamp(22px, 3vw, 30px)/1.28 var(--serif);
   letter-spacing: -0.01em;
   color: var(--ink);
   margin: 0;
   text-wrap: pretty;
 }
 
-.daily-leaf .journal-lead {
-  margin: 4px 0 0;
-  line-height: 1.7;
+.journal-target {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 6px 10px;
+  padding: 8px 12px;
+  background: var(--surface-2);
+  border: 1px solid var(--hairline);
+  border-radius: var(--r-sm);
+  margin-top: 2px;
+}
+
+.journal-target > span {
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--ink-3);
+}
+
+.journal-target > strong {
   font-size: 15px;
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.journal-target > small {
+  font-size: 12px;
+  color: var(--ink-3);
+}
+
+.daily-leaf .journal-lead {
+  margin: 2px 0 0;
+  line-height: 1.65;
+  font-size: 14px;
   color: var(--ink-2);
   overflow-wrap: anywhere;
 }
 
-.daily-leaf .journal-action {
-  margin: 4px 0;
-  display: flex;
+/* Zero-beginner onboarding bar */
+.starter-strip {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
 }
 
-.daily-leaf .journal-action .journal-start {
+.starter-card {
   display: flex;
-  justify-content: center;
-  width: 100%;
-  min-height: 48px;
-  gap: 10px;
-  padding: 12px 20px;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  padding: 10px 12px;
+  border-radius: var(--r-md);
+  background: var(--surface-2);
+  border: 1px solid var(--hairline-strong);
+  text-align: left;
+  min-height: 54px;
+}
+
+.starter-card:hover {
+  background: var(--surface-3);
+  border-color: rgba(29, 26, 22, 0.25);
+}
+
+.starter-card b {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ink);
+}
+
+.starter-card small {
+  font-size: 12px;
+  color: var(--ink-3);
   line-height: 1.4;
+}
+
+/* Explicit Learn → Practice → Test 3-step station card */
+.daily-leaf .station-flow {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  width: 100%;
+  gap: 8px;
+  margin: 0;
+}
+
+.flow-step {
+  width: 100%;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 12px;
+  border-radius: var(--r-md);
+  background: var(--surface);
+  border: 1px solid var(--hairline);
+}
+
+.flow-step.flow-next {
+  background: var(--accent-soft);
+  border-color: rgba(166, 52, 35, 0.24);
+}
+
+.flow-step.flow-done {
+  background: var(--surface-2);
+}
+
+.flow-badge {
+  font-size: 12px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  padding: 3px 8px;
+  border-radius: var(--r-xs);
+  background: var(--surface-2);
+  color: var(--ink-2);
+  white-space: nowrap;
+}
+
+.flow-step.flow-next .flow-badge {
   background: var(--accent);
   color: #fff;
-  font: 500 15px/1.4 var(--ui);
-  border-radius: var(--r-md);
 }
 
-.daily-leaf .journal-action .journal-start:hover:not(:disabled) {
-  background: var(--accent-hover);
+.flow-step.flow-done .flow-badge {
+  background: var(--ok-soft);
+  color: var(--ok);
 }
 
-.daily-leaf .journal-start svg {
-  width: 17px;
-  height: 17px;
+.flow-copy {
+  min-width: 0;
+}
+
+.flow-copy strong {
+  display: block;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--ink);
+  line-height: 1.35;
+}
+
+.flow-copy small {
+  display: block;
+  font-size: 12px;
+  color: var(--ink-3);
+  line-height: 1.4;
+  margin-top: 2px;
+  overflow-wrap: anywhere;
+}
+
+.flow-step .btn {
+  min-height: 40px;
+  padding: 8px 14px;
+  font-size: 13px;
+  white-space: nowrap;
+}
+
+.flow-step .btn svg {
+  width: 15px;
+  height: 15px;
+}
+
+.daily-leaf .journal-routes .journal-handoff,
+.daily-leaf .journal-routes .journal-onward.link {
+  justify-content: center;
+  min-height: 40px;
 }
 
 .daily-leaf .today-link {
-  min-height: 56px;
+  min-height: 52px;
 }
 
 .daily-leaf .journal-resume {
@@ -352,51 +481,37 @@
   text-align: center;
 }
 
-/* Desktop asymmetric editorial layout — no narrow centered phone column! */
-@media (min-width: 841px) {
+/* Desktop editorial asymmetric 2-column layout */
+@media (min-width: 880px) {
   .daily-leaf .journal-intro {
     display: grid;
-    grid-template-columns: minmax(0, 1.18fr) minmax(0, 1fr);
-    grid-template-rows: auto auto auto auto auto;
+    grid-template-columns: minmax(0, 1.05fr) minmax(0, 1.15fr);
     column-gap: 32px;
-    row-gap: 16px;
+    row-gap: 14px;
     padding: 20px 28px 24px;
     align-items: start;
   }
   .leaf-toolbar {
     grid-column: 1 / -1;
-    grid-row: 1;
   }
   .leaf-landscape {
     grid-column: 1;
-    grid-row: 2 / 6;
+    grid-row: 2 / 7;
     align-self: stretch;
     display: flex;
   }
   .leaf-landscape .journal-photo {
     aspect-ratio: auto;
-    min-height: 340px;
+    min-height: 360px;
     height: 100%;
   }
-  .daily-leaf .journal-story {
-    grid-column: 2;
-    grid-row: 2;
-    padding-top: 4px;
-  }
-  .daily-leaf .journal-action {
-    grid-column: 2;
-    grid-row: 3;
-    margin: 0;
-  }
+  .daily-leaf .journal-story,
+  .daily-leaf .starter-strip,
+  .daily-leaf .station-flow,
   .daily-leaf .today-link,
-  .daily-leaf .journal-resume {
+  .daily-leaf .journal-resume,
+  .daily-leaf .leaf-footer {
     grid-column: 2;
-    grid-row: 4;
-  }
-  .leaf-footer {
-    grid-column: 2;
-    grid-row: 5;
-    margin-top: auto;
   }
   .leaf-content {
     grid-template-columns: minmax(0, 1fr) minmax(0, 1.35fr);
@@ -408,7 +523,7 @@
   }
 }
 
-@media (max-width: 840px) {
+@media (max-width: 879px) {
   .daily-leaf .journal-intro {
     padding: 12px 16px 8px;
     gap: 12px;
@@ -417,13 +532,27 @@
     padding-bottom: 8px;
   }
   .leaf-landscape .cast-face {
-    width: 72px !important;
-    height: 72px !important;
+    width: 70px !important;
+    height: 70px !important;
     bottom: 8px;
     right: 8px;
   }
   .leaf-content {
     padding: 16px;
+  }
+}
+
+@media (max-width: 350px) {
+  .starter-strip {
+    grid-template-columns: 1fr;
+  }
+  .flow-step {
+    grid-template-columns: auto minmax(0, 1fr);
+    row-gap: 8px;
+  }
+  .flow-step .btn {
+    grid-column: 1 / -1;
+    width: 100%;
   }
 }
 
@@ -433,22 +562,14 @@
     gap: 10px;
   }
   .leaf-landscape .journal-photo {
-    aspect-ratio: 2.05;
+    aspect-ratio: 2.1;
   }
   .leaf-landscape .cast-face {
-    width: 64px !important;
-    height: 64px !important;
+    width: 62px !important;
+    height: 62px !important;
   }
   .daily-leaf h1 {
-    font-size: 22px;
-  }
-  .daily-leaf .journal-lead {
-    font-size: 14px;
-    line-height: 1.55;
-  }
-  .daily-leaf .journal-action .journal-start {
-    min-height: 44px;
-    padding: 10px 14px;
+    font-size: 21px;
   }
 }
 
@@ -464,17 +585,4 @@
     font-size: 12px;
     gap: 8px;
   }
-}
-
-.daily-leaf .journal-action.journal-routes {
-  flex-direction: column;
-  min-width: 0;
-}
-.journal-routes .journal-handoff {
-  min-height: 44px;
-}
-.journal-routes .edition-link {
-  border: 0;
-  padding-block: 6px 0;
-  font-size: 14px;
 }

@@ -40,11 +40,12 @@
 .coach .coach-paper {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: 9px;
+  gap: 10px;
   width: 100%;
-  border-block: 1px dashed var(--note-line);
-  padding: 8px 12px 14px;
-  background: var(--paper-grain), #fff9e9;
+  border-block: 1px solid var(--hairline);
+  padding: 12px 14px;
+  background: var(--surface-2);
+  border-radius: var(--r-md);
   overflow-wrap: anywhere;
   line-height: 1.7;
 }
@@ -94,8 +95,10 @@
 }
 .coach-notice,
 .coach-rehearse {
-  padding: 7px 10px;
-  background: var(--paper-grain), #f1e5c7;
+  padding: 10px 12px;
+  border-radius: var(--r-sm);
+  background: var(--surface);
+  border: 1px solid var(--hairline);
 }
 .coach-rehearse b {
   display: block;

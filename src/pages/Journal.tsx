@@ -9,7 +9,6 @@ import { TodayLink } from '../today'
 import { feedback } from '../sound/mix'
 import { WeekReminder } from '../weekly/Pins'
 import { visitPlan } from '../adventure/visitPlan'
-import { journalHeading } from '../story/headlines'
 import { understoodKey } from '../story/Handoff'
 import { postState } from '../story/post'
 import {
@@ -140,7 +139,11 @@ export function Journal({ day, returnTo }: { day: number; returnTo?: string }) {
   }, [bookmark?.deadline])
   const guide = readGuide(readRecord(p, guideKey))
   const picking = guide && !locate(guide)?.complete
-  const title = journalHeading(day === 1 ? '今天，到博多！' : lesson.title)
+  const learnedCore = !!p.steps[day]?.includes('新知')
+  const passedQuiz = !!p.steps[day]?.includes('小测')
+  const practicedSteps = ['听力', '口语', '精读', '写作'].filter((s) => p.steps[day]?.includes(s)).length
+  const isFreshStarter = day === 1 && !count && !completedDays.length && !p.log.length
+  const placeName = chapter.place.split('·').at(-1) ?? chapter.place
 
   return (
     <main className="journal daily-leaf" aria-label="旅行手帐">
@@ -189,7 +192,7 @@ export function Journal({ day, returnTo }: { day: number; returnTo?: string }) {
             )}
             <button className="journal-place" onClick={() => go('map/' + day)}>
               <MapPin />
-              {chapter.place.split('·').at(-1)} · {area.level}
+              {placeName} · {area.level}
             </button>
           </div>
           <div className="journal-story">
@@ -200,26 +203,109 @@ export function Journal({ day, returnTo }: { day: number; returnTo?: string }) {
               </span>
               <ChevronRight />
             </button>
-            <h1>{title.replaceAll('\n', '').replace(/！$/, '')}</h1>
+            <h1>{lesson.title}</h1>
+            <p className="journal-target">
+              <span>本课核心</span>
+              <strong lang="ja">{lesson.grammar.name}</strong>
+              <small>
+                {lesson.words.length} 个新词 · {lesson.grammar.tag}
+              </small>
+            </p>
             <p className="journal-lead">
               {completedStory ||
                 (day === 1
-                  ? '田中老师递来一本接力手帐。林问路，你来记。小晴叼来一张车票，谁是失主？'
+                  ? '田中老师递来一本接力手帐。先学完今天的自我介绍，再去帮小晴把捡到的车票交还失主。'
                   : day === 100 && !letter.sent && p.drafts[understoodKey] !== 'phone'
                     ? '开门前，林把昨晚那张地图推到你面前。“他只说了半句。换了你，会怎么接？”'
                     : beat)}
             </p>
           </div>
-          <div className="journal-action journal-routes">
-            {next && (
-              <button
-                className={cx('journal-start', !!nextMission && !chooseShift && 'journal-onward')}
-                onClick={() => go(next.route)}
-              >
-                {next.title}
-                <ArrowRight />
+          {(isFreshStarter || picking) && (
+            <div className="starter-strip" aria-label="新手入门分流">
+              <button className="starter-card" onClick={() => go('kana')}>
+                <b>零基础？先学五十音</b>
+                <small>认假名、听发音与描红</small>
               </button>
+              <button className="starter-card" onClick={() => go('departure')}>
+                <b>{picking ? '接着找起点' : '学过日语？找个起点'}</b>
+                <small>三组小任务跳过已会内容</small>
+              </button>
+            </div>
+          )}
+          <div className="station-flow journal-action journal-routes" aria-label="本站学练测路线">
+            <div className={cx('flow-step', !learnedCore && 'flow-next', learnedCore && 'flow-done')}>
+              <span className="flow-badge">01 学</span>
+              <div className="flow-copy">
+                <strong>新词与语法</strong>
+                <small>
+                  {learnedCore
+                    ? practicedSteps
+                      ? '已学新知，已练 ' + practicedSteps + '/4 项技能'
+                      : '已学完本课新知'
+                    : '先花 3 分钟掌握「' + lesson.grammar.name + '」'}
+                </small>
+              </div>
+              <button
+                className={cx('journal-lesson', !learnedCore ? 'btn primary' : 'btn secondary')}
+                onClick={() => go(dayPath(day, Math.max(0, step)))}
+              >
+                {done ? '重温本课' : step > 0 ? '继续学习' : '开始学习'}
+              </button>
+            </div>
+            {next && (
+              <div
+                className={cx(
+                  'flow-step',
+                  learnedCore && !completedStory && 'flow-next',
+                  completedStory && !chooseShift && !readLetter && 'flow-done',
+                )}
+              >
+                <span className="flow-badge">02 练</span>
+                <div className="flow-copy">
+                  <strong>情境闯关</strong>
+                  <small>
+                    {playing
+                      ? '进行中 · 第 ' + ((record?.history.length ?? 0) + 1) + ' / 4 步'
+                      : completedStory
+                        ? '已完成本站委托，可继续推进'
+                        : '在' + placeName + '场景里实战运用本课日语'}
+                  </small>
+                </div>
+                <button
+                  className={cx(
+                    'journal-start',
+                    learnedCore ? 'btn primary' : 'btn secondary',
+                    !!nextMission && !chooseShift && 'journal-onward',
+                  )}
+                  onClick={() => go(next.route)}
+                >
+                  {next.title}
+                  <ArrowRight />
+                </button>
+              </div>
             )}
+            <div
+              className={cx(
+                'flow-step',
+                learnedCore && completedStory && !passedQuiz && 'flow-next',
+                passedQuiz && 'flow-done',
+              )}
+            >
+              <span className="flow-badge">03 测</span>
+              <div className="flow-copy">
+                <strong>过关小测</strong>
+                <small>{passedQuiz ? '已通过本课检验' : '3 道情境题检测是否真正掌握'}</small>
+              </div>
+              <button
+                className={cx(
+                  'btn',
+                  learnedCore && completedStory && !passedQuiz ? 'primary' : 'secondary',
+                )}
+                onClick={() => go(dayPath(day, 5))}
+              >
+                {passedQuiz ? '再测一次' : '去做小测'}
+              </button>
+            </div>
             {resumeShift && (
               <button className="link journal-handoff" onClick={() => go(handoff.route)}>
                 继续本章交接单 · 已办 {handoff.stage}/3 <ChevronRight />
@@ -254,8 +340,8 @@ export function Journal({ day, returnTo }: { day: number; returnTo?: string }) {
             <TodayLink />
           )}
           <div className="leaf-footer">
-            <button className="journal-lesson" onClick={() => go(dayPath(day, Math.max(0, step)))}>
-              <BookOpen /> {done ? '重温本课' : step > 0 ? '继续学习' : '开始学习'}
+            <button onClick={() => go('kana')}>
+              <BookOpen /> 五十音
             </button>
             <button onClick={() => go('letters')}>
               <Mail /> 信箱

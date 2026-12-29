@@ -863,6 +863,7 @@ function Checkpoint({ d, next }: PartProps) {
 const modes = [Core, Listening, Speaking, Reading, Writing, Checkpoint]
 const icons = [BookOpen, Headphones, Mic, ScrollText, PenLine, ListChecks]
 const labels = ['核心新知', '听力听写', '口语跟读', '分级精读', '主动写作', '过关小测']
+const phases = ['学', '练', '练', '练', '练', '测'] as const
 export function LessonPage({ day, step, task }: { day: number; step: number; task?: string }) {
   const { p, commit, go, open } = useApp()
   const d = useLesson(day)
@@ -962,6 +963,9 @@ export function LessonPage({ day, step, task }: { day: number; step: number; tas
                   className={cx(i === idx && 'selected', ok && i !== 4 && i !== 2 && 'ok')}
                   onClick={() => go(dayPath(day, i))}
                 >
+                  <em className="step-phase" data-phase={phases[i]}>
+                    {phases[i]}
+                  </em>
                   <Icon />
                   <span>{labels[i]}</span>
                   <small>

@@ -182,6 +182,16 @@ function Play({ station }: { station: Stop }) {
         )}
         {task ? (
           <div className="stack scene-step" key={identity}>
+            {!p.steps[station.day]?.includes('新知') && beat === 0 && !current.solved && (
+              <div className="prestudy-cue">
+                <span>
+                  还没学过本课的 <strong lang="ja">{course.grammar.name}</strong> 和新词？
+                </span>
+                <button className="link" onClick={() => go(dayPath(station.day, 0))}>
+                  先学本课新知 <ArrowRight size={15} />
+                </button>
+              </div>
+            )}
             {station.day === 1 && beat === 0 && !current.solved && <FirstSoundChoice />}
             {beat === 0 && !current.solved && <CompanionLine day={station.day} />}
             {course.trip && beat === 0 && (

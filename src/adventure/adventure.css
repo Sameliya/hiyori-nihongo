@@ -100,6 +100,27 @@
   background: var(--accent);
 }
 
+.prestudy-cue {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 6px 12px;
+  padding: 8px 12px;
+  background: var(--surface-2);
+  border: 1px solid var(--hairline);
+  border-radius: var(--r-sm);
+  font-size: 13px;
+  color: var(--ink-2);
+}
+
+.prestudy-cue .link {
+  min-height: 36px;
+  padding: 2px 0;
+  font-size: 13px;
+  color: var(--accent);
+}
+
 .adventure .scene-script,
 .adventure .order-slip,
 .adventure .meal-tray,
@@ -630,5 +651,14 @@
   .adventure .scene-step h2 {
     font-size: 15px;
     line-height: 1.45;
+  }
+  .prestudy-cue {
+    padding: 4px 8px;
+    font-size: 12px;
+    gap: 4px 8px;
+  }
+  .prestudy-cue .link {
+    min-height: 28px;
+    font-size: 12px;
   }
 }
