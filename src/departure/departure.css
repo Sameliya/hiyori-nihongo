@@ -7,7 +7,6 @@
 .departure h1,
 .departure h2 {
   font: 400 28px / 1.4 var(--hand);
-  -webkit-text-stroke: 0.38px;
 }
 .departure h2 {
   font-size: 23px;

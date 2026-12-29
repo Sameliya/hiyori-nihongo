@@ -1,13 +1,13 @@
 {
-  "version": "hiyori-d5239c7016e97ab8",
+  "version": "hiyori-1da59fedcb336e3f",
   "assets": [
     {
-      "asset": "assets/index-DSJrLv99.css",
-      "map": "assets/index-DSJrLv99.css.map",
-      "sha256": "fe2b704cde0dceccbe9b8c87f8e71b37671f839645f434e4f72d13c4c7db20f7",
-      "mapSha256": "5d209fa4d6662f34a606bfc563fb13cd4e4afa78903bda024149297ee3f8f623",
-      "sources": 46,
-      "mappings": 40444
+      "asset": "assets/index-BQQ1Fdwq.css",
+      "map": "assets/index-BQQ1Fdwq.css.map",
+      "sha256": "73afb0dcca67c5301eabed438bbf48c78716cbe19944899a330b57596ee6ba31",
+      "mapSha256": "07df7189e832779e9caa4e79ed0d7aca7c1c051c1d4b8fe84fe4178e63e2c2e9",
+      "sources": 47,
+      "mappings": 38896
     },
     {
       "asset": "assets/journey-Ct0QAo1R.js",
@@ -34,12 +34,12 @@
       "mappings": 1024
     },
     {
-      "asset": "assets/main-f0a096159ff4f9d1.js",
-      "map": "assets/main-f0a096159ff4f9d1.js.map",
-      "sha256": "f0a096159ff4f9d10d06145ba07948d2c9e41f6890a5861934d69d3576d29dd4",
-      "mapSha256": "21e1b153aa540fae6df94a5927a08668016751799b82d42fa9a871536a818110",
+      "asset": "assets/main-2cafa41d9f1e7365.js",
+      "map": "assets/main-2cafa41d9f1e7365.js.map",
+      "sha256": "2cafa41d9f1e7365559c769573bcf362e864f3b5322b52dbf187d37af0a4b593",
+      "mapSha256": "9d0b2c42f74125119e53effadf38f9b38a05f2d73ec486bb17737b46dd0fdf5b",
       "sources": 73,
-      "mappings": 99355
+      "mappings": 99362
     },
     {
       "asset": "assets/notebook-Bls8h6JA.js",
@@ -76,7 +76,7 @@
     {
       "asset": "sw.js",
       "map": "sw.js.map",
-      "sha256": "61f645bc497f912debc8c1c4d27acce08b7a8c1735b1417419fcc3fcbc64169a",
+      "sha256": "e9deac90a695e88c5611074e81a29a608562e4a77872df4b3f8f44a97c95043d",
       "mapSha256": "e81cbd0e4d2bb4c5ca2feb817ae5fc3c4307810aefe35e246c2119a4a1edab68",
       "sources": 1,
       "mappings": 123

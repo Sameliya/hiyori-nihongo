@@ -30,12 +30,10 @@
 }
 .office h1 {
   font: 400 clamp(25px, 6vw, 30px)/1.35 var(--hand);
-  -webkit-text-stroke: 0.4px;
   flex-shrink: 0;
 }
 .office h2 {
   font: 400 clamp(21px, 5.3vw, 25px)/1.45 var(--hand);
-  -webkit-text-stroke: 0.25px;
 }
 .office-title select {
   width: min(52%, 232px);
@@ -312,7 +310,6 @@
 }
 .journal-counter strong {
   font: 400 19px/1.5 var(--hand);
-  -webkit-text-stroke: 0.25px;
 }
 .journal-counter small {
   color: var(--note-muted);

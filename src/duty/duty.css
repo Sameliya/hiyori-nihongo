@@ -15,7 +15,6 @@
 .duty-tally h2 {
   font-family: var(--hand);
   font-weight: 400;
-  -webkit-text-stroke: 0.35px;
 }
 .duty h1 {
   margin: 7px 0 10px;

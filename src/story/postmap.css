@@ -1,35 +1,42 @@
+/* Postal Map & unified Map Spread navigation */
+
 .postal-map {
-  max-width: 520px;
+  max-width: 1080px;
   margin: auto;
-  color: var(--note-ink);
+  color: var(--ink);
 }
+
 .postal-map .atlas-heading svg,
 .postal-map .postal-actions svg {
   width: 16px;
   height: 16px;
   flex-shrink: 0;
 }
+
 .postal-map .atlas-heading button,
 .postal-map .postal-actions button {
   min-height: 44px;
 }
+
 .archipelago {
   position: relative;
-  margin: 9px auto 12px;
+  margin: 12px auto 16px;
   width: 100%;
-  aspect-ratio: 7/8;
-  border-radius: 9px 6px 9px 6px;
+  aspect-ratio: 7 / 8;
+  border-radius: var(--r-xl);
   background: #85d3cc;
-  box-shadow:
-    0 0 0 5px #fffcf6,
-    0 3px 7px 4px #6840302b;
+  border: 1px solid var(--hairline);
+  box-shadow: var(--shadow-sm);
+  overflow: hidden;
 }
+
 .archipelago img {
   display: block;
   width: 100%;
-  aspect-ratio: 7/8;
+  aspect-ratio: 7 / 8;
   border-radius: inherit;
 }
+
 .archipelago button.island-pin {
   position: absolute;
   transform: translate(-50%, -78%);
@@ -41,358 +48,430 @@
   flex-direction: column;
   padding: 0;
   z-index: 1;
-  color: var(--note-ink);
+  color: var(--ink);
 }
+
 .island-pin span {
   display: block;
   white-space: nowrap;
-  font: 400 15px/1.5 var(--hand);
-  padding: 2px 5px;
-  background: var(--paper-grain), #fffaf0;
-  border: 1px solid #997e54;
-  box-shadow: 0 2px 3px #3c372b42;
-  border-radius: 5px;
-  -webkit-text-stroke: 0.25px;
+  max-width: 52px;
+  font: 500 12px/1.4 var(--ui);
+  padding: 2px 6px;
+  background: rgba(253, 252, 249, 0.96);
+  border: 1px solid rgba(29, 26, 22, 0.2);
+  box-shadow: 0 2px 6px rgba(29, 26, 22, 0.14);
+  border-radius: var(--r-xs);
+  pointer-events: none;
 }
+
 .island-pin:after {
   content: '';
   position: absolute;
   top: 28px;
   left: calc(50% - 1px);
-  width: 2px;
-  height: 9px;
-  background: #88603a;
+  width: 1.5px;
+  height: 8px;
+  background: rgba(29, 26, 22, 0.45);
   z-index: -1;
+  pointer-events: none;
 }
+
 .island-pin i,
 .island-pin svg {
   width: 10px;
   height: 10px;
   margin-top: 4px;
-  border: 1px solid ivory;
+  border: 1.5px solid #fff;
   border-radius: 50%;
-  background: #bc4926;
-  box-shadow: 0 1px 3px #583f26aa;
+  background: var(--accent);
+  box-shadow: 0 1px 3px rgba(29, 26, 22, 0.35);
+  pointer-events: none;
 }
+
 .archipelago .collected span {
-  background: #f0ffea;
-  color: #2c503a;
-  border-color: #396144;
+  background: var(--ok-soft);
+  color: var(--ok);
+  border-color: rgba(33, 91, 77, 0.35);
 }
+
 .island-pin svg {
   width: 15px;
   height: 15px;
-  background: #225d4b;
-  color: white;
+  background: var(--ok);
+  color: #fff;
 }
+
 .archipelago .island-pin[aria-pressed='true'] {
   z-index: 2;
 }
+
 .archipelago .island-pin[aria-pressed='true'] span {
-  background: #963d28;
-  color: white;
-  border-color: #fffdfa;
-  outline: 2px solid #963d28;
+  background: var(--accent);
+  color: #fff;
+  border-color: var(--accent);
 }
+
 .archipelago small {
   position: absolute;
-  bottom: 8px;
-  right: 8px;
-  color: #194a48;
-  background: #effefaaf;
-  border-radius: 3px;
-  font-size: 12px;
-  padding: 2px 6px;
+  bottom: 10px;
+  right: 10px;
+  color: #163d3a;
+  background: rgba(253, 252, 249, 0.88);
+  border-radius: var(--r-xs);
+  font-size: 11px;
+  font-weight: 500;
+  padding: 3px 8px;
 }
+
 .postal-panel {
   scroll-margin-top: 68px;
-  scroll-margin-bottom: calc(85px + env(safe-area-inset-bottom));
+  scroll-margin-bottom: calc(84px + env(safe-area-inset-bottom));
 }
+
 .postal-panel h2 {
-  font-size: 19px;
+  font: 500 18px/1.35 var(--serif);
 }
+
 .postal-panel > .atlas-heading {
-  margin-top: 15px;
+  margin-top: 16px;
+  margin-bottom: 12px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
 }
+
+.postal-panel > .atlas-heading button {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--ink-2);
+}
+
+.postal-panel > .atlas-heading button:hover {
+  color: var(--accent);
+}
+
 .postal-stop {
-  background: var(--paper-grain), var(--note-paper);
-  padding: 13px 12px 2px;
-  border-radius: 7px;
-  box-shadow: 0 1px 4px #593e2f1f;
-  margin: 6px 0 12px;
+  background: var(--surface);
+  border: 1px solid var(--hairline);
+  padding: 16px 16px 4px;
+  border-radius: var(--r-lg);
+  box-shadow: var(--shadow-sm);
+  margin: 0 0 12px;
 }
+
+.postal-stop[aria-current] {
+  border-color: rgba(166, 52, 35, 0.28);
+}
+
 .postal-info {
   text-align: left;
   display: grid;
-  grid-template-columns: 28% 1fr 17px;
-  gap: 12px;
+  grid-template-columns: 96px 1fr 16px;
+  gap: 14px;
   align-items: center;
   width: 100%;
 }
+
 .postal-info img {
   width: 100%;
   display: block;
-  transform: rotate(-3deg);
   aspect-ratio: 1.42;
   object-fit: cover;
+  border-radius: var(--r-sm);
+  border: 1px solid var(--hairline);
 }
-.postal-info img:not(.collected) {
-  outline: 3px solid #fff;
-  box-shadow: 0 1px 3px 3px #59412a38;
-}
+
 .postal-info img.collected {
   object-fit: contain;
+  border: 0;
 }
+
 .postal-info strong {
   display: block;
-  font: 400 20px/1.5 var(--hand);
-  -webkit-text-stroke: 0.24px;
+  font: 500 17px/1.4 var(--serif);
+  color: var(--ink);
+  margin-top: 2px;
 }
+
 .postal-info small {
-  font-size: 13px;
-  color: var(--note-muted);
+  font-size: 12px;
+  color: var(--ink-3);
 }
+
+.postal-info > svg {
+  color: var(--ink-3);
+}
+
+.postal-stop[aria-current] .postal-info small:first-child {
+  color: var(--accent);
+  font-weight: 600;
+}
+
+.postal-course {
+  display: grid;
+  align-items: center;
+  grid-template-columns: auto auto minmax(0, 1fr) auto;
+  gap: 8px;
+  min-height: 44px;
+  width: 100%;
+  color: var(--ink-2);
+  font-size: 13px;
+  text-align: left;
+  margin-top: 12px;
+  border-top: 1px solid var(--hairline);
+}
+
+.postal-course:hover {
+  color: var(--ink);
+}
+
+.postal-course span {
+  font-size: 12px;
+  color: var(--ink-3);
+}
+
+.postal-course svg {
+  width: 15px;
+  height: 15px;
+  color: var(--ink-3);
+}
+
+.postal-course b {
+  border-left: 1px solid var(--hairline-strong);
+  padding-left: 8px;
+  font-weight: 500;
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+
 .postal-actions {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  border-top: 1px dashed var(--note-line);
-  margin-top: 0;
+  border-top: 1px solid var(--hairline);
 }
+
 .postal-actions button {
-  display: flex;
+  display: inline-flex;
   align-items: center;
-  gap: 5px;
-  font-size: 14px;
-  color: var(--teal);
-}
-.postal-actions button + button {
-  color: var(--note-stamp);
-}
-@media (max-width: 350px) {
-  .postal-stop {
-    padding-inline: 9px;
-  }
-  .postal-info {
-    gap: 9px;
-    grid-template-columns: 22% 1fr 13px;
-  }
-  .postal-actions button {
-    font-size: 13px;
-    gap: 3px;
-  }
-  .postal-panel h2 {
-    font-size: 16px;
-  }
-}
-.archipelago .island-pin span {
-  max-width: 46px;
+  gap: 6px;
   font-size: 13px;
-  padding-inline: 2px;
-  line-height: 1.6;
-  pointer-events: none;
-}
-.island-pin i,
-.island-pin svg,
-.island-pin:after {
-  pointer-events: none;
-}
-.postal-stop[aria-current] .postal-info small:first-child {
-  color: var(--note-stamp);
-  font-weight: 600;
+  font-weight: 500;
+  color: var(--ink-2);
 }
 
-@media (max-height: 640px) and (max-width: 480px) {
-  .main-wrap[data-page='postmap'] {
-    padding-top: 4px;
-  }
-  .archipelago {
-    width: min(100%, max(276px, calc(87.5dvh - 196px)));
-    margin-top: 6px;
-  }
+.postal-actions button:hover {
+  color: var(--ink);
 }
 
-/* One binding across the two views. Keep the title and tabs on a single
-   row, leaving the southern islands reachable above the phone's tab bar. */
+.postal-actions button + button {
+  color: var(--accent);
+}
+
+.postal-actions button + button:hover {
+  color: var(--accent-hover);
+}
+
+/* Shared map header strip */
 .map-spread {
-  color: var(--note-ink);
-  width: min(100%, 640px);
-  margin: 0 auto 12px;
+  color: var(--ink);
+  width: 100%;
+  margin: 0 auto 16px;
   font-variant-numeric: tabular-nums;
 }
+
 .map-spread-nav {
   display: grid;
   grid-template-columns: 44px minmax(0, 1fr) auto 44px;
   align-items: center;
-  border-bottom: 1px dashed #b7a789;
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--hairline);
+  gap: 4px;
 }
+
 .map-spread h1 {
   margin: 0;
-  color: var(--note-ink);
-  font: 400 clamp(20px, 6.2vw, 27px)/1.25 var(--hand);
-  -webkit-text-stroke: 0.35px;
-  letter-spacing: 0;
+  color: var(--ink);
+  font: 500 clamp(20px, 4.5vw, 24px)/1.3 var(--serif);
 }
+
 .map-spread button {
   display: flex;
   align-items: center;
   justify-content: center;
   min-height: 44px;
-  color: #255d53;
+  color: var(--ink-2);
 }
+
+.map-spread button:hover {
+  color: var(--ink);
+}
+
 .map-spread-nav > button svg {
-  width: 20px;
-  height: 20px;
+  width: 18px;
+  height: 18px;
 }
+
 .map-spread .map-return {
   justify-content: flex-start;
 }
+
 .map-spread .chapter-picker {
   justify-content: flex-end;
 }
+
 .map-views {
   display: flex;
-  align-items: stretch;
+  align-items: center;
+  background: var(--surface-2);
+  padding: 3px;
+  border-radius: var(--r-sm);
   gap: 2px;
 }
+
 .map-views button {
-  gap: 4px;
-  font-size: 14px;
-  padding: 0 7px;
-  position: relative;
-  isolation: isolate;
+  gap: 6px;
+  font-size: 13px;
+  font-weight: 500;
+  min-height: 36px;
+  padding: 0 10px;
+  border-radius: var(--r-xs);
+  color: var(--ink-2);
 }
+
 .map-views button svg {
-  width: 16px;
-  height: 16px;
+  width: 15px;
+  height: 15px;
 }
+
 .map-views button[aria-pressed='true'] {
-  color: #6c311e;
-  font-weight: 600;
+  background: var(--surface);
+  color: var(--ink);
+  box-shadow: var(--shadow-sm);
 }
-.map-views button[aria-pressed='true']::before {
-  content: '';
-  position: absolute;
-  inset: 6px 0 0;
-  z-index: -1;
-  background: var(--paper-grain), #f7de9d;
-  border: 1px solid #cdad6e;
-  border-bottom: 2px solid #a84535;
-  border-radius: 6px 7px 0 0;
-}
+
 .map-position {
   display: grid;
   align-items: center;
   grid-template-columns: minmax(0, 1fr) auto auto;
-  column-gap: clamp(2px, 1vw, 8px);
-  padding: 4px 0;
+  column-gap: 12px;
+  padding: 8px 0;
 }
+
 .map-position button {
   flex-direction: column;
-  line-height: 1.5;
-  font-size: 13px;
+  line-height: 1.4;
+  font-size: 12px;
 }
+
 .map-position .postal-here {
   text-align: left;
   align-items: flex-start;
-  gap: 1px;
-  color: var(--note-muted);
+  gap: 2px;
+  color: var(--ink-3);
 }
+
 .postal-here strong {
   display: inline;
-  font: 400 17px/1.4 var(--hand);
-  -webkit-text-stroke: 0.28px;
-  color: var(--note-stamp);
+  font: 500 15px/1.4 var(--ui);
+  color: var(--accent);
 }
+
 .postal-here strong svg {
   display: inline;
-  width: 15px;
-  height: 15px;
+  width: 14px;
+  height: 14px;
   vertical-align: -2px;
 }
+
 .map-position .map-bookmark {
-  padding-inline: 8px;
-  border-inline: 1px dashed #c0ac8c;
-  color: #285851;
+  padding-inline: 12px;
+  border-inline: 1px solid var(--hairline);
+  color: var(--ink-2);
   min-width: 72px;
 }
+
 .map-bookmark[aria-current] svg {
-  fill: var(--teal);
+  fill: var(--accent);
+  color: var(--accent);
 }
+
 .map-position .postal-count {
   align-items: flex-end;
   min-width: 80px;
   text-align: right;
-  color: var(--note-muted);
+  color: var(--ink-3);
 }
+
 .map-position :is(.map-bookmark, .postal-count) span {
   display: flex;
   align-items: center;
   gap: 4px;
 }
+
 .travel-progress.map-progress progress {
   margin: 0;
   display: block;
   width: 100%;
   height: 3px;
 }
-.postal-course {
-  display: grid;
-  align-items: center;
-  grid-template-columns: auto auto minmax(0, 1fr) auto;
-  gap: 5px;
-  min-height: 44px;
-  width: 100%;
-  color: #24594f;
-  font-size: 14px;
-  text-align: left;
-  margin-top: 9px;
-  border-top: 1px dashed var(--note-line);
+
+/* Desktop 2-column editorial map layout */
+@media (min-width: 880px) {
+  .postal-map {
+    display: grid;
+    grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr);
+    column-gap: 32px;
+    align-items: start;
+  }
+  .postal-map .map-spread {
+    grid-column: 1 / -1;
+  }
+  .postal-map .archipelago {
+    margin: 0;
+    position: sticky;
+    top: 76px;
+  }
+  .postal-map .postal-panel > .atlas-heading {
+    margin-top: 0;
+  }
 }
-.postal-course span {
-  font-size: 13px;
+
+@media (max-width: 480px) {
+  .postal-info {
+    grid-template-columns: 76px 1fr 14px;
+    gap: 12px;
+  }
 }
-.postal-course svg {
-  width: 16px;
-  height: 16px;
-}
-.postal-course b {
-  border-left: 1px solid var(--note-line);
-  padding-left: 7px;
-  font-weight: 500;
-  overflow-wrap: anywhere;
-}
+
 @media (max-width: 380px) {
   .map-views button svg {
     display: none;
   }
-  .map-position button {
-    font-size: 12px;
-  }
   .map-position .postal-count {
-    min-width: 69px;
+    min-width: 68px;
   }
   .map-position .map-bookmark {
-    min-width: 62px;
-    padding-inline: 4px;
-  }
-  .postal-here strong {
-    font-size: 16px;
-  }
-  .postal-course,
-  .postal-course span {
-    font-size: 13px;
+    min-width: 60px;
+    padding-inline: 6px;
   }
 }
+
 @media (max-height: 640px) and (max-width: 480px) {
+  .main-wrap[data-page='postmap'],
   .main-wrap[data-page='map'] {
     padding-top: 4px;
   }
-  .map-spread {
-    margin-bottom: 6px;
+  .archipelago {
+    width: min(100%, max(276px, calc(87.5dvh - 196px)));
+    margin-top: 6px;
   }
-  .map-position {
-    padding: 1px 0;
+  .map-spread {
+    margin-bottom: 8px;
   }
 }

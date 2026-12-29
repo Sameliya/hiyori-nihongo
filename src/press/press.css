@@ -44,7 +44,6 @@
 }
 .press-mast h1 {
   font: 400 clamp(26px, 8vw, 34px)/1.45 var(--hand);
-  -webkit-text-stroke: 0.7px;
   letter-spacing: 0.08em;
 }
 .press-mast select {
@@ -125,7 +124,6 @@
 .press-banner h2,
 .desk-footer h2 {
   font: 400 clamp(18px, 5vw, 22px)/1.4 var(--hand);
-  -webkit-text-stroke: 0.32px;
 }
 .press-feature p {
   color: var(--note-muted);

@@ -1,5 +1,6 @@
 import { createRoot } from 'react-dom/client'
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
+import './tokens.css'
 import './base.css'
 import './shell.css'
 import { AppContext, isStudyAid, type App, type Popup, type Save } from './lib/app'

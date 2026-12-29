@@ -104,7 +104,6 @@
 .slips h2 {
   font-family: var(--hand);
   font-weight: 400;
-  -webkit-text-stroke: 0.28px;
   line-height: 1.35;
 }
 .slips h1 {

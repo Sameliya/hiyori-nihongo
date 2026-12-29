@@ -13,7 +13,6 @@
 }
 .study-log h1 {
   font: 400 clamp(26px, 7vw, 34px)/1.4 var(--hand);
-  -webkit-text-stroke: 0.38px;
 }
 .study-log header p {
   margin-top: 4px;
@@ -33,7 +32,6 @@
 }
 .study-log h2 {
   font: 400 22px/1.45 var(--hand);
-  -webkit-text-stroke: 0.25px;
 }
 .study-log .next-practice h2 {
   display: flex;
@@ -61,7 +59,6 @@
 .study-paper > .row strong {
   font: 400 22px/1.5 var(--hand);
   color: var(--note-stamp);
-  -webkit-text-stroke: 0.22px;
 }
 .study-paper p {
   font-size: 14px;
@@ -147,7 +144,6 @@
 }
 .independent-total h3 {
   font: 400 20px / 1.6 var(--hand);
-  -webkit-text-stroke: 0.3px;
 }
 .independent-total p {
   font-size: 14px;

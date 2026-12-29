@@ -8,7 +8,6 @@
 }
 .trial h1 {
   font: 400 clamp(25px, 7vw, 34px)/1.45 var(--hand);
-  -webkit-text-stroke: 0.4px;
   margin: 5px 0;
 }
 .trial h2 {
@@ -123,7 +122,6 @@
 }
 .trial-entry strong {
   font: 400 20px/1.5 var(--hand);
-  -webkit-text-stroke: 0.25px;
 }
 .trial-entry small {
   display: block;
@@ -351,7 +349,6 @@
 .exam-trial-open strong {
   display: block;
   font: 400 21px/1.3 var(--hand);
-  -webkit-text-stroke: 0.35px;
 }
 .exam-trial-open span {
   font-size: 14px;

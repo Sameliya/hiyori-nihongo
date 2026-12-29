@@ -22,7 +22,6 @@
   font-size: 17px;
   line-height: 1.65;
   font-weight: 500;
-  -webkit-text-stroke: 0;
 }
 .evidence-lines {
   display: flex;

@@ -14,7 +14,6 @@
 .return-visit h1,
 .objects-book h1 {
   font: 400 32px/1.4 var(--hand);
-  -webkit-text-stroke: 0.42px;
 }
 .atlas-heading,
 .atlas-meta,
@@ -126,7 +125,6 @@
 }
 .atlas-info h2 {
   font: 400 22px/1.45 var(--hand);
-  -webkit-text-stroke: 0.25px;
   margin: 6px 0;
   text-wrap: balance;
 }
@@ -163,7 +161,6 @@
 .atlas-steps strong {
   font: 400 19px/1.36 var(--hand);
   display: block;
-  -webkit-text-stroke: 0.25px;
 }
 .atlas-steps small {
   display: block;

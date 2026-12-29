@@ -1123,7 +1123,6 @@
 }
 .map-chapter-title h2 {
   font: 400 21px/1.4 var(--hand);
-  -webkit-text-stroke: 0.28px;
   margin: 0;
 }
 .map-chapter-title small {

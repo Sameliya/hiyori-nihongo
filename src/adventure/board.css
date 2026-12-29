@@ -1,30 +1,39 @@
 .adventure .mission-board {
-  --board-ink: #3c352d;
-  --board-active: #245748;
   display: grid;
-  gap: 10px;
+  gap: 12px;
   min-width: 0;
-  color: var(--board-ink);
-  font-size: 16px;
+  color: var(--ink);
+  font-size: 15px;
 }
+
 .mission-board .board-caption,
 .mission-board .board-caption button {
   display: flex;
   align-items: center;
 }
+
 .board-caption {
   justify-content: space-between;
-  font-size: 14px;
-  color: var(--note-muted);
-  gap: 3px;
+  font-size: 13px;
+  color: var(--ink-3);
+  gap: 8px;
 }
+
 .mission-board .board-caption button {
   flex-shrink: 0;
   gap: 4px;
-  padding: 0 5px;
-  min-height: 44px;
-  color: var(--board-active);
+  padding: 0 8px;
+  min-height: 36px;
+  border-radius: var(--r-xs);
+  color: var(--ink-2);
+  font-weight: 500;
 }
+
+.mission-board .board-caption button:hover:not(:disabled) {
+  background: var(--surface-2);
+  color: var(--ink);
+}
+
 .piece-bank,
 .dial-row > div,
 .word-tray {
@@ -32,170 +41,184 @@
   flex-wrap: wrap;
   gap: 8px;
 }
+
 .board-say .piece-bank {
   justify-content: center;
 }
+
 .adventure .piece-bank button,
 .adventure .dial-row button,
 .adventure .slot-tray button,
 .adventure .word-tray button {
   position: relative;
-  background: var(--paper-grain), #fffefa;
-  border: 1px solid #d6c7ad;
+  background: var(--surface);
+  border: 1px solid var(--hairline-strong);
   min-height: 44px;
   min-width: 44px;
-  border-radius: 6px;
-  box-shadow: 0 2px 0 #d2bf9a87;
-  padding: 9px 11px;
-  line-height: 1.6;
+  border-radius: var(--r-md);
+  box-shadow: var(--shadow-sm);
+  padding: 10px 12px;
+  line-height: 1.5;
   max-width: 100%;
   text-align: left;
   overflow-wrap: anywhere;
   font-weight: 500;
-  transition:
-    background-color 120ms,
-    transform 120ms;
+  color: var(--ink);
 }
-.adventure .piece-bank button:active:not(:disabled),
-.adventure .dial-row button:active:not(:disabled) {
-  transform: translateY(2px);
+
+.adventure .piece-bank button:hover:not(:disabled),
+.adventure .dial-row button:hover:not(:disabled) {
+  background: var(--surface-2);
 }
+
 .adventure .piece-bank button[aria-pressed='true'],
 .adventure .dial-row button[aria-pressed='true'] {
-  background: var(--paper-grain), #e0eee7;
-  box-shadow: inset 0 0 0 1px var(--board-active);
-  border-color: var(--board-active);
-  color: var(--board-active);
+  background: var(--ok-soft);
+  box-shadow: inset 0 0 0 1px var(--ok);
+  border-color: var(--ok);
+  color: var(--ok);
 }
+
 .adventure .piece-bank button small {
   position: absolute;
-  min-width: 17px;
-  height: 17px;
-  padding: 0 3px;
-  top: -5px;
-  left: -4px;
-  background: var(--board-active);
-  color: white;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 4px;
+  top: -6px;
+  left: -6px;
+  background: var(--ok);
+  color: #fff;
   font-size: 11px;
+  font-weight: 600;
   border-radius: 50%;
-  text-align: center;
+  display: grid;
+  place-items: center;
 }
+
 .adventure .piece-bank button svg {
   vertical-align: middle;
   margin-right: 4px;
 }
+
 .board-pack .piece-bank button,
 .dial-row > div > button {
   flex: auto;
   text-align: center;
 }
+
 .slot-tray,
 .word-tray,
 .board-dial {
-  background: var(--paper-grain), #fff5da;
-  border: 1px solid #d8c5a1;
-  padding: 10px 12px;
-  border-radius: 5px;
-  box-shadow: 0 2px 6px #49341612;
+  background: var(--surface-2);
+  border: 1px solid var(--hairline);
+  padding: 12px 14px;
+  border-radius: var(--r-md);
 }
+
 .slot-tray {
   list-style: none;
   display: grid;
-  gap: 5px;
+  gap: 8px;
   margin: 0;
 }
+
 .slot-tray li {
   display: grid;
   grid-template-columns: minmax(20%, auto) 1fr;
   align-items: center;
-  gap: 8px;
+  gap: 10px;
 }
+
 .board-match .slot-tray li {
   grid-template-columns: 32% 1fr;
 }
+
 .board-order .slot-tray li {
-  grid-template-columns: 22px 1fr;
+  grid-template-columns: 24px 1fr;
 }
+
 .slot-tray li > span {
-  font: 400 16px/1.4 var(--hand);
-  color: var(--note-muted);
+  font: 500 13px/1.4 var(--ui);
+  color: var(--ink-3);
   overflow-wrap: anywhere;
 }
+
 .slot-tray li > div {
-  border-bottom: 1px dashed #ccb48a;
-  min-height: 29px;
+  border-bottom: 1px dashed var(--hairline-strong);
+  min-height: 32px;
   display: flex;
   align-items: center;
-  gap: 7px;
-  font-size: 14px;
-  color: #745745;
+  gap: 6px;
+  font-size: 13px;
+  color: var(--ink-3);
 }
+
 .slot-tray li.slot-next > div {
   min-height: 40px;
-  border-color: var(--note-stamp);
-  color: var(--note-stamp);
+  border-color: var(--accent);
+  color: var(--accent);
 }
+
 .slot-tray li > button {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  gap: 6px;
+  gap: 8px;
 }
+
 .slot-tray li > button svg {
-  color: var(--note-stamp);
+  color: var(--accent);
   flex-shrink: 0;
 }
+
 .mission-board .board-tip {
-  font-size: 13px;
-  color: var(--note-muted);
+  font-size: 12px;
+  color: var(--ink-3);
 }
+
 .word-tray {
   align-items: center;
-  gap: 4px;
-  min-height: 66px;
+  gap: 6px;
+  min-height: 64px;
 }
+
 .adventure .word-tray button {
-  border: none;
-  background: transparent;
+  border: 0;
+  background: var(--surface);
   box-shadow: none;
-  padding: 0 4px;
-  border-bottom: 2px solid #dfaf67;
-  border-radius: 0;
-  min-width: 30px;
-  font-size: 18px;
+  padding: 4px 10px;
+  border-bottom: 2px solid var(--accent);
+  border-radius: var(--r-xs) var(--r-xs) 0 0;
+  min-width: 36px;
+  font-size: 17px;
   text-align: center;
 }
+
 .word-tray .empty-slip {
   display: inline-block;
-  min-width: 42px;
-  height: 34px;
-  border-bottom: 2px dotted #8e7150;
+  min-width: 44px;
+  height: 36px;
+  border-bottom: 2px dashed var(--hairline-strong);
 }
+
 .dial-row {
   display: grid;
-  gap: 5px;
+  gap: 6px;
 }
+
+.dial-row + .dial-row {
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px solid var(--hairline);
+}
+
 .dial-row strong {
-  font-size: 14px;
-  color: #745745;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--ink-2);
 }
-.adventure .board-submit {
+
+.board-submit {
   width: 100%;
-  margin: 4px 0;
-}
-.adventure
-  [lang='ja']:where(
-    .decision,
-    .piece-bank button,
-    .dial-row button,
-    .word-tray button,
-    .slot-tray button span
-  ) {
-  font-family: var(--ja);
-}
-@media (prefers-reduced-motion: reduce) {
-  .adventure .piece-bank button,
-  .adventure .dial-row button {
-    transition: none;
-  }
+  margin-top: 4px;
 }

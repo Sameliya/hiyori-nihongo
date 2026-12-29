@@ -76,7 +76,6 @@
 .final-audit h2,
 .final-tickets b {
   font: 400 19px/1.4 var(--hand);
-  -webkit-text-stroke: 0.35px;
 }
 .finale-tag {
   border: 2px double #a53f29;
@@ -88,7 +87,6 @@
   height: 45px;
   display: grid;
   place-items: center;
-  -webkit-text-stroke: 0.27px;
   flex-shrink: 0;
 }
 .finale-link small {

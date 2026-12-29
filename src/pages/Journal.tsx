@@ -199,7 +199,7 @@ export function Journal({ day, returnTo }: { day: number; returnTo?: string }) {
               </span>
               <ChevronRight />
             </button>
-            <h1>{title.replaceAll('\n', '')}</h1>
+            <h1>{title.replaceAll('\n', '').replace(/！$/, '')}</h1>
             <p className="journal-lead">
               {completedStory ||
                 (day === 1

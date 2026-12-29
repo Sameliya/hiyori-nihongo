@@ -149,7 +149,6 @@
 }
 .visit-memento b {
   font: 400 18px/1.3 var(--hand);
-  -webkit-text-stroke: 0.35px;
 }
 .visit-memento small {
   display: block;

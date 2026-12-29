@@ -59,62 +59,64 @@
   height: 24px;
 }
 .lesson-path button.ok small {
-  color: var(--teal);
+  color: var(--ok);
   border-radius: 50%;
-  background: #e4f4ea;
+  background: var(--ok-soft);
 }
 .lesson-path button:hover {
-  background: #e8edea;
+  background: var(--surface-2);
+  color: var(--ink);
 }
 .lesson-path button.selected {
-  background: var(--paper);
-  box-shadow: inset 3px 0 var(--red);
-  color: var(--red2);
-  font-weight: 600;
+  background: var(--accent-soft);
+  box-shadow: inset 3px 0 var(--accent);
+  color: var(--accent);
+  font-weight: 500;
 }
 .unit {
-  font-size: 16px;
-  line-height: 1.85;
+  font-size: 15px;
+  line-height: 1.8;
   overflow-wrap: anywhere;
 }
 .unit .soft {
-  font-size: 15px;
+  font-size: 14px;
 }
 .unit .paper,
 .practice .paper {
-  border-radius: 12px;
+  border-radius: var(--r-lg);
 }
 .unit h2,
 .practice h2 {
   font-family: var(--serif);
-  font-size: 21px;
-  font-weight: 600;
+  font-size: 20px;
+  font-weight: 500;
 }
 .tight {
-  gap: 5px;
+  gap: 6px;
 }
 .badge.teal {
-  background: #e2f1e9;
-  color: var(--teal);
+  background: var(--ok-soft);
+  color: var(--ok);
 }
 .chip {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 6px;
-  border-radius: 8px;
+  border-radius: var(--r-sm);
   font-size: 13px;
-  border: 1px solid var(--line);
-  background: var(--paper);
+  font-weight: 500;
+  border: 1px solid var(--hairline-strong);
+  background: var(--surface);
   min-height: 36px;
-  padding: 7px 12px;
-  color: #4c5e62;
+  padding: 6px 12px;
+  color: var(--ink-2);
 }
 .chip[aria-pressed='true'],
 .chip:hover {
-  color: var(--red2);
-  border-color: #d8a89c;
-  background: #fff7f5;
+  color: var(--accent);
+  border-color: rgba(166, 52, 35, 0.35);
+  background: var(--accent-soft);
 }
 .chip svg {
   width: 16px;
@@ -164,21 +166,22 @@
 }
 .connection {
   display: flex;
-  gap: 14px;
-  border-left: 3px solid var(--teal);
+  gap: 12px;
+  border-left: 2px solid var(--hairline-strong);
   padding-left: 14px;
-  font-size: 15px;
+  font-size: 14px;
+  color: var(--ink-2);
 }
 .connection b {
-  color: var(--teal);
+  color: var(--ink);
   flex-shrink: 0;
 }
 .grammar-block h2 {
-  font: 600 clamp(22px, 3vw, 28px)/1.45 var(--ja);
-  margin-top: 6px;
+  font: 500 clamp(21px, 3vw, 26px)/1.4 var(--ja);
+  margin-top: 4px;
 }
 .grammar-block .japanese {
-  font-size: 19px;
+  font-size: 18px;
 }
 .grammar-block .badge {
   vertical-align: 2px;
@@ -186,36 +189,38 @@
 .kanji {
   display: flex;
   align-items: center;
-  gap: 18px;
-  border-radius: 11px;
+  gap: 16px;
+  border-radius: var(--r-md);
   padding: 16px;
-  background: var(--wash);
+  background: var(--surface-2);
+  border: 1px solid var(--hairline);
   font-size: 14px;
 }
 .kanji > b {
-  font: 700 36px/1.25 var(--jserif);
-  border: 1px solid #b8c7bf;
+  font: 500 34px/1.2 var(--jserif);
+  border: 1px solid var(--hairline-strong);
+  border-radius: var(--r-sm);
   color: var(--ink);
-  min-width: 62px;
-  height: 62px;
+  min-width: 60px;
+  height: 60px;
   display: grid;
   place-items: center;
-  background: var(--paper);
+  background: var(--surface);
 }
 .word-card {
   display: flex;
   flex-direction: column;
   padding: 16px 0;
   gap: 8px;
-  border-bottom: 1px solid var(--line);
+  border-bottom: 1px solid var(--hairline);
   overflow-wrap: anywhere;
 }
 .word-card strong {
-  font: 700 22px/1.5 var(--jserif);
+  font: 500 20px/1.45 var(--jserif);
 }
 .word-card .example {
-  font-size: 15px;
-  color: #4e6363;
+  font-size: 14px;
+  color: var(--ink-2);
 }
 .word-card .example .japanese {
   font-size: 16px;
@@ -239,18 +244,18 @@
 }
 .word-actions {
   display: flex;
-  gap: 7px;
+  gap: 6px;
 }
 .word-card button.icon,
 .word-card button.icon.sound {
-  width: 40px;
-  height: 40px;
-  min-height: 40px;
+  width: 38px;
+  height: 38px;
+  min-height: 38px;
   padding: 0;
-  background: #f5f7f3;
-  border: 1px solid #d6dfd6;
+  background: var(--surface-2);
+  border: 1px solid var(--hairline);
   border-radius: 50%;
-  color: var(--teal);
+  color: var(--ink-2);
   display: inline-grid;
   place-items: center;
   flex-shrink: 0;
@@ -258,9 +263,9 @@
 .word-card button.icon:hover,
 .word-card button.sound.active,
 .word-actions .icon[aria-label='已加入生词本'] {
-  background: #e2efe6;
-  color: #165f50;
-  border-color: #8db6a8;
+  background: var(--accent-soft);
+  color: var(--accent);
+  border-color: rgba(166, 52, 35, 0.28);
 }
 .word-card .example button.icon.sound {
   height: 36px;
@@ -933,58 +938,59 @@
   background-color: var(--note-paper);
 }
 .lesson-heading h1 {
-  font: 400 clamp(26px, 3vw, 34px)/1.35 var(--hand);
-  -webkit-text-stroke: 0.45px;
+  font: 500 clamp(24px, 3vw, 32px)/1.3 var(--serif);
   text-wrap: balance;
 }
 .lesson-letter {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  font-size: 14px;
+  font-size: 13px;
+  font-weight: 500;
   text-align: left;
-  color: var(--teal);
+  color: var(--ink-2);
   justify-self: start;
   max-width: 100%;
 }
 .lesson-letter span {
-  border-bottom: 1px dashed var(--line);
+  border-bottom: 1px solid var(--hairline-strong);
 }
 .lesson-letter:hover {
-  color: var(--red);
+  color: var(--accent);
 }
 .lesson-path button.selected,
 .lesson-menu .lesson-path button.selected {
-  background: var(--paper-grain), #fae4db;
-  color: #8d3727;
+  background: var(--accent-soft);
+  color: var(--accent);
 }
 .lesson-path button {
   min-height: 44px;
 }
 .lesson .station-no {
-  border-radius: 46% 53% 50% 48%;
-  font-family: var(--hand);
-  font-size: 17px;
+  border-radius: 50%;
+  font-family: var(--ui);
+  font-size: 14px;
+  font-weight: 600;
 }
 .culture-foot h3 svg {
   vertical-align: -3px;
-  color: var(--red);
+  color: var(--accent);
   margin-right: 6px;
 }
 .culture-foot {
   display: block;
-  border-top: 1px dashed var(--line);
-  padding: 18px 0 0;
+  border-top: 1px solid var(--hairline);
+  padding: 16px 0 0;
 }
 .breakdown {
   scroll-margin-top: 80px;
 }
 .lesson .reader-sheet {
-  background: var(--note-paper);
-  padding: 22px clamp(20px, 4vw, 58px) 28px;
-  box-shadow:
-    0 3px 0 #f7eddb,
-    0 4px 0 var(--line);
+  background: var(--surface);
+  border: 1px solid var(--hairline);
+  border-radius: var(--r-xl);
+  padding: 24px clamp(20px, 4vw, 52px) 28px;
+  box-shadow: var(--shadow-sm);
   gap: 12px;
 }
 .reader-sheet > .row,
@@ -1003,9 +1009,8 @@
   position: absolute;
   top: 7px;
   left: 0;
-  font: 400 22px/1.35 var(--hand);
-  -webkit-text-stroke: 0.35px;
-  background: linear-gradient(transparent 65%, #d6e4de 65% 95%, transparent 95%);
+  font: 500 20px/1.35 var(--serif);
+  color: var(--ink);
 }
 .reader-sheet .link {
   min-height: 44px;
