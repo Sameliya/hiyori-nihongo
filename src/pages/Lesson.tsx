@@ -1,7 +1,8 @@
+import { feedbackLabel, activityLabel } from '../lib/feedbackLabels'
 import { readRecord } from '../lib/domains'
 import { quizItem, wasCorrected, selection, selectAnswer, retryAnswer } from '../records/answers'
 import { Breakdown } from './Breakdown'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import {
   ArrowLeft,
   ArrowRight,
@@ -33,11 +34,18 @@ import {
   Volume2,
   Waypoints,
 } from 'lucide-react'
-import { dayLabel, region, type Course, wordId } from '../lib/course'
-import { postState } from '../story/post'
-import { adventurePath, stopFor, currentStop } from '../adventure/route'
-import { resume, sessionKey } from '../adventure/session'
-import { chapterFor, letterPath } from '../story/chapters'
+import { region, type Course, wordId } from '../lib/course'
+import { currentStop } from '../adventure/route'
+import { letterPath } from '../story/chapters'
+import { StationSteps } from '../station/Steps'
+import { stationProgress } from '../station/progress'
+import {
+  chapterLabel,
+  stationLabel,
+  stationTitle,
+  taskLabel,
+  lessonHeadings,
+} from '../station/terminology'
 import { useLesson, directory as lessons } from '../lib/resources'
 import { cx, dayPath, useApp } from '../lib/app'
 import {
@@ -61,9 +69,10 @@ import { CloseReading } from '../ui/CloseReading'
 import { clueKey, submitted } from '../lib/closeReading'
 import { QuestionCard } from '../ui/Question'
 import { AudioSequence } from '../ui/AudioSequence'
-import { AudioButton } from '../ui/AudioButton'
+import { AudioButton, LessonReadings } from '../ui/AudioButton'
 import { Dictation, OutputTask, mark } from '../ui/Output'
 import { Recorder, Speed } from '../ui/VoiceLab'
+import { useServices } from '../services/api'
 import { notify } from '../lib/storage'
 import './lesson.css'
 
@@ -77,16 +86,56 @@ function usePosition(d: Course, sub: string, size: number, fallback = 0) {
     (value: number) => draft(key, String(value)),
   ] as const
 }
-export function GrammarBlock({ d }: { d: Course }) {
+export function GrammarBlock({ d, compact = false }: { d: Course; compact?: boolean }) {
   const { save, p, go } = useApp()
   const g = d.grammar,
     cue = grammarCue(d)
   const seen = !!p.items[cue.id]
+  const [shadow, setShadow] = useState(false)
+  const contrast = (
+    <>
+      <p>
+        {!compact && <span className="badge">易混用法</span>}{' '}
+        <TeachingText text={g.contrast} day={d.day} />
+      </p>
+      <GrammarContrast key={d.day} d={d} />
+      {d.day >= 61 && (
+        <button className="link" onClick={() => go('press/' + d.day)}>
+          去小报校对三句 <ArrowRight />
+        </button>
+      )}
+    </>
+  )
+  const example = (
+    <div className={compact ? 'learn-example' : 'soft'}>
+      <div className="row split">
+        <Japanese text={g.example} day={d.day} />
+        <AudioButton icon text={g.example} label="听例句" speed={p.speed} />
+      </div>
+      <div className="row split wrap">
+        <p className="muted">{g.zh}</p>
+        {compact && (
+          <button
+            className="link"
+            aria-expanded={shadow}
+            onClick={() => {
+              stop()
+              setShadow(!shadow)
+            }}
+          >
+            <Mic />
+            {shadow ? '收起跟读' : '跟读这句'}
+          </button>
+        )}
+      </div>
+      {compact && shadow && <Recorder bundled standard={g.example} />}
+    </div>
+  )
   return (
     <div className="grammar-block stack">
       <div className="row split wrap">
         <div>
-          <span className="eyebrow">{g.tag}</span>
+          <span className="eyebrow">{lessonHeadings[g.tag] ?? g.tag}</span>
           <h2 lang="ja">
             <TeachingText text={g.name} day={d.day} />
           </h2>
@@ -96,6 +145,7 @@ export function GrammarBlock({ d }: { d: Course }) {
           {seen ? '已收藏' : '收藏语法'}
         </button>
       </div>
+      {compact && example}
       <p>
         <TeachingText text={g.meaning} day={d.day} />
       </p>
@@ -105,21 +155,16 @@ export function GrammarBlock({ d }: { d: Course }) {
           <TeachingText text={g.connect} day={d.day} />
         </p>
       </div>
-      <div className="soft">
-        <div className="row split">
-          <Japanese text={g.example} day={d.day} />
-          <AudioButton icon text={g.example} label="听例句" />
-        </div>
-        <p className="muted">{g.zh}</p>
-      </div>
-      <p>
-        <span className="badge">易混辨析</span>　<TeachingText text={g.contrast} day={d.day} />
-      </p>
-      <GrammarContrast key={d.day} d={d} />
-      {d.day >= 61 && (
-        <button className="link" onClick={() => go('press/' + d.day)}>
-          沿途小报 · 再校对三句话 <ArrowRight />
-        </button>
+      {!compact && example}
+      {compact ? (
+        <details className="learn-fold">
+          <summary>
+            易混用法 <ChevronDown />
+          </summary>
+          {contrast}
+        </details>
+      ) : (
+        contrast
       )}
     </div>
   )
@@ -156,7 +201,7 @@ function GrammarContrast({ d }: { d: Course }) {
     <div className="contrast">
       <button className="link" onClick={() => setActive(!active)} aria-expanded={active}>
         <Waypoints />
-        辨析挑战 {active ? <ChevronUp /> : <ChevronDown />}
+        选一句试试 {active ? <ChevronUp /> : <ChevronDown />}
       </button>
       {active && (
         <div className="stack short">
@@ -181,17 +226,17 @@ function GrammarContrast({ d }: { d: Course }) {
           {choice >= 0 && (
             <div className={cx('feedback contrast-feedback', choice === 0 ? 'ok' : 'warn')}>
               <strong>
-                {choice === 0 ? '判断正确' : '再看区别'} · 对应的是 {order.indexOf(0) === 0 ? 'A' : 'B'}
+                {choice === 0 ? '答对了' : '再看两句的区别'}（答案 {order.indexOf(0) === 0 ? 'A' : 'B'}）
               </strong>
               <p>
                 <TeachingText text={why} day={d.day} />
               </p>
               <div className="row wrap">
                 <button className="link" onClick={() => answer(-1)}>
-                  再辨一次
+                  再选一次
                 </button>
                 <button className="link" onClick={() => go(dayPath(d.day, 4) + '/sentence')}>
-                  自己造句 <ArrowRight />
+                  去造句 <ArrowRight />
                 </button>
               </div>
             </div>
@@ -201,85 +246,178 @@ function GrammarContrast({ d }: { d: Course }) {
     </div>
   )
 }
-function Core({ d, next }: PartProps) {
-  const { p, commit } = useApp()
-  const [expanded, setExpanded] = useState(false)
+function Core({ d }: PartProps) {
+  const { p, go, confirm, commit, locked } = useApp()
+  const [examples, setExamples] = useState(false)
   const [all, setAll] = useState(false)
   const [entered, setEntered] = useState(false)
-  function complete() {
-    const ok = commit((s) => {
-      addCourse(s, d)
-      finishStep(s, d, '新知')
-      logEvent(s, 'core:' + d.day, '语法', true, 8, d.day)
-    })
-    if (ok) {
-      notify('本课词汇、汉字和语法已加入智能复习')
-      next()
+  const [saving, setSaving] = useState(false)
+  const pending = useRef(false)
+  const live = useRef(false)
+  useEffect(() => {
+    live.current = true
+    return () => {
+      live.current = false
+    }
+  }, [])
+  const status = stationProgress(p, d.day)
+  const needed = new Set(d.station?.words ?? d.words.slice(0, 6).map((w) => w.term))
+  const core = d.words.filter((w) => needed.has(w.term))
+  const extra = d.words.filter((w) => !needed.has(w.term))
+  const inDeck =
+    !!p.cards['grammar:' + d.day] &&
+    !!p.cards['kanji:' + d.kanji[0] + ':' + d.day] &&
+    d.words.every((w) => p.cards['word:' + wordId(w)])
+  const target =
+    status.needsKana || status.learned ? status.nextLabel : status.practiced ? '开始小测' : '开始委托'
+  async function complete(listening = false) {
+    if (locked || pending.current) return
+    pending.current = true
+    setSaving(true)
+    stop()
+    const origin = location.hash
+    try {
+      let route = ''
+      const ok = await confirm((s) => {
+        if (s.created !== p.created) return
+        const before = stationProgress(s, d.day)
+        if (before.needsKana) {
+          route = before.nextPath
+          return
+        }
+        if (!before.learned) {
+          finishStep(s, d, '新知')
+          logEvent(s, 'core:' + d.day, '语法', true, 8, d.day)
+        }
+        const now = stationProgress(s, d.day)
+        route = listening ? dayPath(d.day, 1) : now.nextPath
+      })
+      // A slow write must not pull the learner out of a different screen.
+      if (!live.current || location.hash !== origin || !ok) return
+      if (!route) notify('进度有更新，请核对本站记录。')
+      else go(route)
+    } finally {
+      pending.current = false
+      if (live.current) setSaving(false)
     }
   }
   return (
     <div className="stack lesson-notes">
-      <article className="lesson-question">
-        <h2>先想一想</h2>
-        <p>
-          <TeachingText text={d.warm} day={d.day} />
-        </p>
-        <button className="link back" aria-expanded={expanded} onClick={() => setExpanded(!expanded)}>
-          {expanded ? '收起参考' : '看参考思路'} {expanded ? <ChevronUp /> : <ChevronDown />}
-        </button>
-        {expanded && (
-          <div className="soft">
-            <TeachingText text={d.recall} day={d.day} />
-          </div>
-        )}
-      </article>
       <section className="paper pad">
-        <GrammarBlock d={d} />
+        <GrammarBlock d={d} compact />
       </section>
-      <section className="paper pad stack">
+      <section className="paper pad stack learn-words">
         <div className="row split wrap">
           <h2>
-            本课单词 <small className="muted">{d.words.length} 个</small>
+            本站词语 <small className="muted">（{core.length} 个）</small>
           </h2>
-          <RubyToggle />
+          <div className="row">
+            <RubyToggle />
+            <button className="chip" aria-pressed={examples} onClick={() => setExamples(!examples)}>
+              {examples ? '收起例句' : '看例句'}
+            </button>
+          </div>
         </div>
-        <div className="kanji">
-          <b lang="ja">
-            <TeachingText text={d.kanji[0]} day={d.day} />
-          </b>
-          <p>
-            <TeachingText text={d.kanji[1]} day={d.day} />
-          </p>
-        </div>
-        <div className="word-list">
-          {d.words.slice(0, all ? d.words.length : 3).map((w) => (
-            <WordCard key={wordId(w)} w={w} />
+        <div className={cx('word-list', 'learn-list', !examples && 'brief-words')}>
+          {core.map((w) => (
+            <WordCard key={wordId(w)} w={w} details={examples} />
           ))}
         </div>
-        <button className="link" onClick={() => setAll(!all)}>
-          {all ? '收起词表' : '展开其余 ' + (d.words.length - 3) + ' 个词'}
+        <button className="link learn-expand" aria-expanded={all} onClick={() => setAll(!all)}>
+          {all ? '收起其余词语和汉字' : '展开其余 ' + extra.length + ' 个词和汉字'}
           {all ? <ChevronUp /> : <ChevronDown />}
         </button>
+        {all && (
+          <div className="learn-extra stack">
+            <div className="kanji">
+              <b lang="ja">
+                <TeachingText text={d.kanji[0]} day={d.day} />
+              </b>
+              <p>
+                <TeachingText text={d.kanji[1]} day={d.day} />
+              </p>
+            </div>
+            <div className="word-list">
+              {extra.map((w) => (
+                <WordCard key={wordId(w)} w={w} />
+              ))}
+            </div>
+            <button
+              className="btn secondary"
+              disabled={inDeck || locked}
+              onClick={() => {
+                if (commit((s) => addCourse(s, d))) notify('本站词语、汉字和语法已加入复习。')
+              }}
+            >
+              {inDeck ? '全部已加入复习' : '全部加入复习'}
+            </button>
+          </div>
+        )}
       </section>
-      {entered ? (
-        <article className="paper pad stack">
-          <Dictation d={d} word={d.words[d.day % d.words.length]} onPass={complete} />
-        </article>
-      ) : (
-        <div className="row split wrap">
-          <button className="btn secondary" onClick={() => setEntered(true)}>
-            先默写一个词 <PenLine />
-          </button>
-          <button className="btn primary" onClick={complete}>
-            {p.steps[d.day]?.includes('新知') ? '继续精听' : '学完新知，加入复习'} <ArrowRight />
-          </button>
+      <div className="learn-forward">
+        <div>
+          <small className="muted">
+            {status.practiced ? (status.passed ? '本站已完成' : '委托已完成') : '接下来'}
+          </small>
+          <strong>
+            {status.needsKana
+              ? '拼一拼常用语'
+              : status.practiced
+                ? status.passed
+                  ? '本站记录'
+                  : '三道情境题'
+                : taskLabel(d.day)}
+          </strong>
         </div>
-      )}
-      {entered && (
-        <button className="link" onClick={complete}>
-          稍后再练，继续精听 <ArrowRight />
+        <button
+          className="btn primary learn-continue"
+          disabled={saving || locked}
+          onClick={() => void complete()}
+        >
+          {saving ? '保存中…' : target}
+          <ArrowRight />
         </button>
-      )}
+      </div>
+      <details className="learn-fold lesson-practice">
+        <summary>
+          <span>
+            加练 <small>听说读写</small>
+          </span>
+          <ChevronDown />
+        </summary>
+        {!status.learned && !status.needsKana && (
+          <button
+            className="btn secondary"
+            disabled={saving || locked}
+            onClick={() => void complete(true)}
+          >
+            学完词句，练听写 <Headphones />
+          </button>
+        )}
+        <PracticeMenu d={d} idx={0} />
+        <div className="lesson-question">
+          <p>
+            <TeachingText text={d.goal} day={d.day} />
+          </p>
+          <p>
+            <TeachingText text={d.warm} day={d.day} />
+          </p>
+          <details className="learn-fold">
+            <summary>
+              看提示 <ChevronDown />
+            </summary>
+            <p>
+              <TeachingText text={d.recall} day={d.day} />
+            </p>
+          </details>
+        </div>
+        <button className="link" aria-expanded={entered} onClick={() => setEntered(!entered)}>
+          <PenLine />
+          {entered ? '收起默写' : '默写一个词'}
+        </button>
+        {entered && <Dictation d={d} word={core[d.day % core.length]} onPass={() => setEntered(false)} />}
+      </details>
+      <LocalNote d={d} />
     </div>
   )
 }
@@ -292,6 +430,9 @@ function Listening({ d, next }: PartProps) {
   const [exercise, setExercise] = usePosition(d, 'listenExercise', 2)
   const line = d.listen[index]
   const audio = useAudio()
+  function playLine(jp: string, repeat = loop) {
+    return play(jp, { speed: p.speed, loop: repeat, speech: {} })
+  }
   function move(i: number) {
     stop()
     setIndex(i)
@@ -303,7 +444,7 @@ function Listening({ d, next }: PartProps) {
     <div className="stack">
       <section className="paper pad stack">
         <div className="row split wrap">
-          <h2>精听会话</h2>
+          <h2>听对话</h2>
           <Speed />
         </div>
         <div className="listening row split wrap">
@@ -319,7 +460,7 @@ function Listening({ d, next }: PartProps) {
             <button
               className="listen-main"
               aria-label={audio === line.jp ? '停止单句' : '播放单句'}
-              onClick={() => (audio === line.jp ? stop() : void play(line.jp, { speed: p.speed, loop }))}
+              onClick={() => (audio === line.jp ? stop() : void playLine(line.jp))}
             >
               <Volume2 />
               {audio === line.jp ? '停止单句' : '播放单句'}
@@ -338,7 +479,7 @@ function Listening({ d, next }: PartProps) {
             aria-pressed={loop}
             onClick={() => {
               setLoop(!loop)
-              if (audio === line.jp) void play(line.jp, { speed: p.speed, loop: !loop })
+              if (audio === line.jp) void playLine(line.jp, !loop)
             }}
           >
             <Repeat1 />
@@ -349,7 +490,7 @@ function Listening({ d, next }: PartProps) {
           <AudioSequence lines={d.listen.map((t) => t.jp)} label="整段播放" rate={p.speed} />
           <button className="chip" aria-pressed={!show} onClick={() => setShow(!show)}>
             {!show ? <EyeOff /> : <Eye />}
-            {show ? '返回盲听' : '盲听 · 显示原文'}
+            {show ? '收起原文' : '显示原文'}
           </button>
           <button className="chip" aria-pressed={zh} onClick={() => setZh(!zh)}>
             <Languages />
@@ -366,7 +507,7 @@ function Listening({ d, next }: PartProps) {
                 onClick={() => {
                   stop()
                   setIndex(i)
-                  void play(jp, { speed: p.speed, loop })
+                  void playLine(jp)
                 }}
               >
                 {i % 2 ? 'B' : 'A'}
@@ -381,7 +522,7 @@ function Listening({ d, next }: PartProps) {
                     aria-label={'盲听第 ' + (i + 1) + ' 句'}
                     onClick={() => {
                       setIndex(i)
-                      void play(jp, { speed: p.speed, loop })
+                      void playLine(jp)
                     }}
                   >
                     {[...jp].slice(0, 32).map((c, n) => (
@@ -396,7 +537,7 @@ function Listening({ d, next }: PartProps) {
         </div>
       </section>
       <article className="paper pad stack">
-        <h2>第 {index + 1} 句 · 听写</h2>
+        <h2>听写（第 {index + 1} 句）</h2>
         <div className="segments">
           <button aria-pressed={!exercise} onClick={() => setExercise(0)}>
             整句听写
@@ -412,7 +553,7 @@ function Listening({ d, next }: PartProps) {
           gap={!!exercise}
           onPass={exercise ? () => setExercise(0) : next}
         />
-        <p className="small muted">写对一句或填对一处就能过关。想多练一遍，可以收起原文再听。</p>
+        <p className="small muted">整句听写或填空，答对一项即可。</p>
       </article>
     </div>
   )
@@ -427,7 +568,7 @@ function Speaking({ d, next }: PartProps) {
     <div className="stack">
       <article className="paper pad stack">
         <div>
-          <h2>开口练习</h2>
+          <h2>跟读</h2>
         </div>
         <div className="segments">
           {['影子跟读', '句型替换', '角色对话'].map((t, i) => (
@@ -446,8 +587,8 @@ function Speaking({ d, next }: PartProps) {
         </div>
         {mode === 0 ? (
           <p>
-            先听一遍整句，再落后半拍跟读。
-            <TeachingText text={d.speak[0]} day={d.day} />
+            先听一句，再慢半拍跟读。
+            <TeachingText text={activityLabel(d.speak[0])} day={d.day} />
           </p>
         ) : mode === 1 ? (
           <p>
@@ -459,20 +600,21 @@ function Speaking({ d, next }: PartProps) {
         ) : (
           <div className="soft">
             <p>
-              <TeachingText text={d.speak[0]} day={d.day} />
+              <TeachingText text={activityLabel(d.speak[0])} day={d.day} />
             </p>
             <button className="link" onClick={() => open('伴学', '对话', d.speak[0], d.day)}>
               <MessageCircle />
-              进入情境对话
+              开始对话
             </button>
           </div>
         )}
         <button className="link back" onClick={() => setModel(!model)}>
-          {model ? '收起范读文字' : '查看范读文字'}
+          {model ? '收起范读原文' : '看范读原文'}
           <ChevronDown />
         </button>
         {model && <Japanese text={sample} />}
         <Recorder
+          bundled
           key={mode}
           standard={sample}
           onListen={() => commit((s) => mark(s, d.day, '录音自查'))}
@@ -480,7 +622,7 @@ function Speaking({ d, next }: PartProps) {
         <ShadowChecklist d={d} mode={mode} />
         {listened && (
           <div className="soft stack">
-            <p>再听听自己的句尾，有没有拖长？促音和长音各占一拍，也要留够时间。</p>
+            <p>听听句尾有没有拖长。促音和长音要各留一拍。</p>
             <button
               className="btn primary back"
               onClick={() => {
@@ -491,14 +633,14 @@ function Speaking({ d, next }: PartProps) {
                 next()
               }}
             >
-              已对照自查，继续 <ArrowRight />
+              已核对，继续 <ArrowRight />
             </button>
           </div>
         )}
       </article>
       <article className="paper pad stack">
-        <h2>脱稿复述</h2>
-        <p className="muted">可以先大声说，再写下刚才的表达。录音回放自查或文字复述完成一项即可。</p>
+        <h2>复述</h2>
+        <p className="muted">用自己的话复述，再写下来。录音自查和文字复述任选一项。</p>
         <OutputTask d={d} type="复述" next={next} />
       </article>
     </div>
@@ -513,10 +655,10 @@ function ShadowChecklist({ d, mode }: { d: Course; mode: number }) {
       ? ['促音、拨音和长音没有漏拍', '意群之间自然停顿', '句末语气与范读一致']
       : mode === 1
         ? ['保留了「' + d.grammar.name + '」', '替换了一处人物、时间或动作', '活用与新主语相符']
-        : d.criteria.speech.map((c) => c.title)
+        : d.criteria.speech.map((c) => feedbackLabel(c.title))
   return (
     <div className="soft self-record">
-      <b>自查清单 · {checks.length} / 3</b>
+      <b>自查（{checks.length}/3）</b>
       {items.map((label, i) => (
         <label key={label}>
           <input
@@ -555,7 +697,7 @@ function LocalNote({ d }: { d: Course }) {
       <div>
         <h3>
           <MapPin size={16} />
-          沿途见闻 · <TeachingText text={d.culture[0]} day={d.day} />
+          <TeachingText text={lessonHeadings[d.culture[0]] ?? d.culture[0]} day={d.day} />
         </h3>
         <p>
           <TeachingText text={d.culture[1]} day={d.day} />
@@ -586,7 +728,7 @@ function Reading({ d, next }: PartProps) {
     <div className="stack">
       <article className="paper pad stack reader-sheet">
         <div className="reader-title">
-          <h2>分级精读</h2>
+          <h2>阅读</h2>
           <details className="reading-guide">
             <summary>
               <Settings2 />
@@ -612,9 +754,9 @@ function Reading({ d, next }: PartProps) {
                 </button>
               ))}
             </div>
-            <p>点词查义，划选一段可摘抄。字号和行距会沿用到其他课文。</p>
+            <p>点词查义，划选摘抄。其他课文也会沿用这里的字号和行距。</p>
             <p>
-              本课目标 · <TeachingText text={d.goal} day={d.day} />
+              <TeachingText text={d.goal} day={d.day} />
             </p>
           </details>
         </div>
@@ -624,7 +766,7 @@ function Reading({ d, next }: PartProps) {
           <AudioButton label="听全文" text={d.japanese} speed={p.speed} />
           <button className="link" onClick={() => find(true)}>
             <Paperclip size={16} />
-            {found ? '看夹句' : begun ? '接着夹句' : '夹一句原文'}
+            {found ? '看原句' : begun ? '继续选句' : '选原句'}
           </button>
         </div>
 
@@ -643,7 +785,7 @@ function Reading({ d, next }: PartProps) {
             className="link"
             onClick={() => document.querySelector('.breakdown')?.scrollIntoView({ block: 'start' })}
           >
-            看长句拆解 <ChevronDown />
+            看长句解析 <ChevronDown />
           </button>
           <button className="link" disabled={!!p.items[excerpt.id]} onClick={() => save(excerpt)}>
             <Bookmark />
@@ -655,14 +797,14 @@ function Reading({ d, next }: PartProps) {
       </article>
       <Breakdown d={d} />
       <article className="paper pad stack clue-entry">
-        <h2>读懂了吗？</h2>
+        <h2>原文依据</h2>
         <p lang={d.day > 35 ? 'ja' : 'zh-CN'}>{d.clue.prompt}</p>
         <button
           className={cx('btn', found || learned ? 'secondary' : 'primary')}
           onClick={() => find(true)}
         >
           <Paperclip />
-          {found ? '重看夹好的原句' : begun ? '回到上次的夹句' : '去原文夹一句'}
+          {found ? '查看所选原句' : begun ? '接着选原句' : '去文中选句'}
         </button>
         {(found || learned) && (
           <button className="btn primary back" onClick={next}>
@@ -687,8 +829,8 @@ function Writing({ d, next, task: request }: PartProps) {
   return (
     <section className="paper pad stack">
       <div className="row split wrap">
-        <h2>写作工坊</h2>
-        <span className="muted small">完成造句、翻译或作文任一项</span>
+        <h2>写作练习</h2>
+        <span className="muted small">自选一项练习</span>
       </div>
       <div className="segments writing-tabs">
         {tasks.map((t, i) => (
@@ -721,14 +863,11 @@ function Writing({ d, next, task: request }: PartProps) {
     </section>
   )
 }
-function Checkpoint({ d, next }: PartProps) {
+function Consolidation({ d, next }: PartProps) {
   const day = d.day
   const area = region(day)
   const { p, commit, open, go } = useApp()
-  const chapter = chapterFor(day)
-  const stop = stopFor(day)
-  const mission = stop && !resume(stop, readRecord(p, sessionKey(stop)), 0).firstRun ? stop : null
-  const endOfChapter = chapter.end === day && !postState(p, chapter).sent
+  const flow = stationProgress(p, day)
   const answers = d.quiz.map((_, i) => selection(p, quizItem(d.day, i)))
   const first = answers.findIndex((n) => n !== 0)
   const [index, setIndex] = usePosition(d, 'quiz', d.quiz.length, first < 0 ? 0 : first)
@@ -764,8 +903,8 @@ function Checkpoint({ d, next }: PartProps) {
     <div className="stack">
       <section className="paper pad stack">
         <div className="row split">
-          <h2>过关小测</h2>
-          <span>{answers.filter((n) => n === 0).length} / 3 已过</span>
+          <h2>加练小测</h2>
+          <span>答对 {answers.filter((n) => n === 0).length}/3 题</span>
         </div>
         <div className="segments">
           {d.quiz.map((t, i) => (
@@ -812,47 +951,36 @@ function Checkpoint({ d, next }: PartProps) {
           <div className="row wrap">
             <span className="seal">{done ? '済' : '合'}</span>
             <div>
-              <h2>{done ? '已获得本课御朱印' : '三题全部答对'}</h2>
+              <h2>{done ? '已收下加练御朱印' : '三题都答对了'}</h2>
               <p>
-                {done ? '这课的词、语法和汉字都在复习卡里了。' : '还有练习没做完。打勾的部分可以跳过。'}
+                {done
+                  ? '词句和五项加练已完成。本站词语、语法和汉字已加入复习。'
+                  : '加练小测已完成。其余练习可以稍后再做。'}
               </p>
             </div>
           </div>
-          {done && (mission || endOfChapter) && (
-            <button
-              className="btn primary"
-              onClick={() => go(mission ? adventurePath(mission) : letterPath(day))}
-            >
-              {mission ? <Flag /> : <Mail />}
-              {mission
-                ? '沿途委托 · ' + mission.task
-                : day === 100
-                  ? '去教室门口迎新'
-                  : '给' + chapter.place + '回信'}
-              <ArrowRight />
-            </button>
-          )}
+          <button className="btn primary" onClick={() => go(flow.nextPath)}>
+            {flow.cleared ? '回到本站' : flow.nextLabel}
+            <ArrowRight />
+          </button>
           <p className="soft">{plan(p).advice}</p>
           <div className="row wrap">
-            <button
-              className={cx('btn', done && (mission || endOfChapter) ? 'secondary' : 'primary')}
-              onClick={next}
-            >
+            <button className="btn secondary" onClick={next}>
               {done
                 ? day === area.end
-                  ? '进入 ' + area.level + ' 模考'
+                  ? '参加模拟考'
                   : day % 7 === 0
                     ? '参加周测'
                     : '下一站'
-                : '接着练'}
+                : '继续加练'}
               <ArrowRight />
             </button>
             <button className="btn secondary" onClick={() => open('伴学', '复盘', '', d.day)}>
               <MessageCircleQuestion />
               AI 复盘
             </button>
-            <button className="link" onClick={() => go('review')}>
-              智能复习
+            <button className="link" onClick={() => go('today')}>
+              今日复习
             </button>
           </div>
         </div>
@@ -860,20 +988,84 @@ function Checkpoint({ d, next }: PartProps) {
     </div>
   )
 }
-const modes = [Core, Listening, Speaking, Reading, Writing, Checkpoint]
+const modes = [Core, Listening, Speaking, Reading, Writing, Consolidation]
 const icons = [BookOpen, Headphones, Mic, ScrollText, PenLine, ListChecks]
-const labels = ['核心新知', '听力听写', '口语跟读', '分级精读', '主动写作', '过关小测']
-const phases = ['学', '练', '练', '练', '练', '测'] as const
+const labels = ['词句', '听写', '跟读', '阅读', '写作', '小测']
+
+function PracticeMenu({ d, idx }: { d: Course; idx: number }) {
+  const { p, go, open } = useApp()
+  const parts = p.steps[d.day] ?? []
+  return (
+    <div className="lesson-menu">
+      <nav className="lesson-path" aria-label="本站练习">
+        {stepNames.map((name, i) => {
+          if (!idx && !i) return null
+          const Icon = icons[i],
+            ok = parts.includes(name)
+          return (
+            <button
+              key={name}
+              data-section={i}
+              aria-current={i === idx ? 'step' : undefined}
+              className={cx(i === idx && 'selected', ok && 'ok')}
+              onClick={() => go(dayPath(d.day, i))}
+            >
+              <Icon />
+              <span>{labels[i]}</span>
+              {ok && (
+                <small>
+                  <Check aria-hidden />
+                  <span className="visually-hidden">已练</span>
+                </small>
+              )}
+            </button>
+          )
+        })}
+      </nav>
+      <div className="lesson-help">
+        <button className="link" onClick={() => open('笔记', '', stationTitle(d.day), d.day)}>
+          <NotebookPen />
+          记笔记
+        </button>
+        <button className="link" onClick={() => open('伴学', '诊断', '', d.day)}>
+          <MessageCircleQuestion />
+          请伴学讲解
+        </button>
+        <button className="link" onClick={() => open('词典', '', '', d.day)}>
+          <BookOpen />
+          日中词典
+        </button>
+      </div>
+    </div>
+  )
+}
+
 export function LessonPage({ day, step, task }: { day: number; step: number; task?: string }) {
-  const { p, commit, go, open } = useApp()
+  const { p, commit, go } = useApp()
   const d = useLesson(day)
-  const chapter = chapterFor(day)
-  const area = region(d.day)
-  const parts = p.steps[d.day] || []
-  const done = dayDone(p, d.day)
+  const area = region(day)
+  const parts = p.steps[day] || []
+  const done = dayDone(p, day)
   const idx = step in modes ? step : 0
   const Unit = modes[idx]
+  const { speech } = useServices()
+  const readings = useMemo(() => {
+    if (!speech) return null
+    return new Set(
+      [
+        d.grammar.example,
+        d.speak[1],
+        d.japanese,
+        d.translation[1],
+        d.essay[2],
+        ...d.listen.map((line) => line.jp),
+        ...d.words.flatMap((w) => [wordId(w), w.example]),
+      ].filter(Boolean),
+    )
+  }, [d, speech])
+  const flow = stationProgress(p, day)
   const first = stepNames.findIndex((n) => !parts.includes(n))
+  const practiced = stepNames.slice(1).filter((name) => parts.includes(name)).length
   useEffect(() => {
     if (p.day !== day || p.drafts[currentStop])
       commit((s) => {
@@ -890,117 +1082,83 @@ export function LessonPage({ day, step, task }: { day: number; step: number; tas
     else go('journal/' + (day + 1))
   }
   return (
-    <div className="lesson stack">
+    <div className="lesson stack" data-day={day}>
       <nav className="lesson-directions" aria-label="课程导航">
-        <button className="link" onClick={() => go('map/' + d.day)}>
+        <button className="link" onClick={() => go('journal/' + day)}>
           <ArrowLeft />
-          返回巡礼地图
+          回到手帐
         </button>
-        <button className="link" onClick={() => go('journal/' + d.day)}>
-          <BookOpen />
-          本课手帐
-        </button>
-        <div className="row wrap tight lesson-turn">
+        <div className="lesson-turn">
           <button
             className="icon"
             disabled={day <= 1}
             onClick={() => go(dayPath(day - 1))}
-            aria-label="上一课"
+            aria-label="切换到上一站"
           >
             <ChevronLeft />
           </button>
-          <select aria-label="跳转课程" value={day} onChange={(e) => go(dayPath(+e.target.value))}>
-            {lessons.map((l) => (
-              <option value={l.day} key={l.day}>
-                {dayLabel(l.day)} · {l.title}
-              </option>
-            ))}
-          </select>
+          <label className="lesson-picker">
+            <span aria-hidden>{stationLabel(day)}</span>
+            <ChevronDown aria-hidden />
+            <select aria-label="跳转课程" value={day} onChange={(e) => go(dayPath(+e.target.value))}>
+              {lessons.map((l) => (
+                <option value={l.day} key={l.day}>
+                  {stationLabel(l.day)}　{stationTitle(l.day)}
+                </option>
+              ))}
+            </select>
+          </label>
           <button
             className="icon"
             disabled={day >= 100}
             onClick={() => go(dayPath(day + 1))}
-            aria-label="下一课"
+            aria-label="切换到下一站"
           >
             <ChevronRight />
           </button>
         </div>
+        <button className="link" onClick={() => go('map/' + day)}>
+          看路线
+        </button>
       </nav>
       <header className="lesson-heading">
-        <div className="row lesson-no">
-          <span className="station-no">
-            <span className="visually-hidden">第 </span>
-            {String(day).padStart(2, '0')}
-            <span className="visually-hidden"> 课</span>
+        <div className="row split wrap">
+          <button className="lesson-letter" onClick={() => go(letterPath(day))}>
+            <Mail size={16} />
+            <span>{chapterLabel(day)}</span>
+            <ChevronRight size={16} />
+          </button>
+          <span className="lesson-level">
+            {area.level}
+            {flow.cleared && <span className="badge teal">{flow.mastered ? '已掌握' : '已通关'}</span>}
           </span>
-          <span>{area.level}</span>
-          {done && <span className="badge teal">已通关</span>}
         </div>
-        <button className="lesson-letter" onClick={() => go(letterPath(day))}>
-          <Mail size={17} />
-          <span>
-            {chapter.place}来信 · {chapter.title}
-          </span>
-          <ChevronRight size={16} />
-        </button>
-        <h1>{d.title}</h1>
-        {idx !== 3 && (
-          <p>
-            <TeachingText text={d.goal} day={d.day} />
-          </p>
-        )}
+        <h1>{stationTitle(day)}</h1>
+        <StationSteps day={day} />
       </header>
-      <div className="lesson-body">
-        <aside className="lesson-menu stack">
-          <nav className="lesson-path" aria-label="本课练习">
-            {stepNames.map((name, i) => {
-              const Icon = icons[i],
-                ok = parts.includes(name)
-              return (
-                <button
-                  key={i}
-                  aria-current={i === idx ? 'step' : undefined}
-                  className={cx(i === idx && 'selected', ok && i !== 4 && i !== 2 && 'ok')}
-                  onClick={() => go(dayPath(day, i))}
-                >
-                  <em className="step-phase" data-phase={phases[i]}>
-                    {phases[i]}
-                  </em>
-                  <Icon />
-                  <span>{labels[i]}</span>
-                  <small>
-                    {ok ? i === 4 || i === 2 ? '已练' : <Check /> : String(i + 1).padStart(2, '0')}
-                  </small>
-                </button>
-              )
-            })}
-          </nav>
-          <section className="lesson-help">
-            <button className="link" onClick={() => open('笔记', '', d.title, day)}>
-              <NotebookPen />
-              随手笔记
-            </button>
-            <button className="link" onClick={() => open('伴学', '诊断', '', day)}>
-              <MessageCircleQuestion />
-              伴学讲解
-            </button>
-            <button className="link" onClick={() => open('词典', '', '', day)}>
-              <BookOpen />
-              日中词典
-            </button>
-          </section>
-        </aside>
-        <main className="stack unit" key={day + '-' + idx}>
+      <main className="stack unit" key={day + '-' + idx}>
+        {idx > 0 && (
+          <details className="lesson-practice learn-fold">
+            <summary>
+              <span>
+                加练（{labels[idx]}）<small>已练 {practiced}/5 项</small>
+              </span>
+              <ChevronDown />
+            </summary>
+            <PracticeMenu d={d} idx={idx} />
+          </details>
+        )}
+        <LessonReadings.Provider value={idx < 5 ? readings : null}>
           <Unit d={d} next={next} task={task} />
-          {idx !== 3 && <LocalNote d={d} />}
-          {done && idx !== 5 && (
-            <button className="btn secondary" onClick={() => go('map/' + day)}>
-              <Flag />
-              回到地图查看御朱印
-            </button>
-          )}
-        </main>
-      </div>
+        </LessonReadings.Provider>
+        {idx !== 0 && idx !== 3 && <LocalNote d={d} />}
+        {done && idx !== 0 && idx !== 5 && (
+          <button className="btn secondary" onClick={() => go('map/' + day)}>
+            <Flag />
+            查看加练御朱印
+          </button>
+        )}
+      </main>
     </div>
   )
 }
@@ -1015,10 +1173,10 @@ export function Practice() {
   const audio = useAudio()
   const now = Math.max(0, audio ? d.listen.findIndex((t) => t.jp === audio) : line)
   const training = [
-    { name: '盲听与听写', text: '听不清的句子可以慢放', icon: Headphones },
-    { name: '影子跟读', text: '录下自己的声音，对照着听', icon: Mic },
-    { name: '精读与拆句', text: '找出主句，点词查意思', icon: BookOpen },
-    { name: '写作工坊', text: '练默写、翻译和作文', icon: PenLine },
+    { name: '听写', text: '逐句听写，可慢放', icon: Headphones },
+    { name: '跟读', text: '录音与范读对照', icon: Mic },
+    { name: '阅读', text: '长句解析与选句', icon: BookOpen },
+    { name: '写作练习', text: '造句、翻译和作文', icon: PenLine },
   ]
   useEffect(() => () => stop(), [])
   function change(n: number) {
@@ -1031,16 +1189,16 @@ export function Practice() {
     <div className="practice stack">
       <div className="page-title">
         <div>
-          <h1>训练道场</h1>
+          <h1>听说读写</h1>
         </div>
         <button className="btn secondary" onClick={() => go('exam')}>
           <ListChecks />
-          模拟考与周测
+          模拟考
         </button>
       </div>
       <div className="paper pad stack">
         <div className="row split wrap">
-          <h2>今天练哪一课？</h2>
+          <h2>选择站点</h2>
           <div className="row wrap">
             <select
               aria-label="选择级别"
@@ -1051,12 +1209,12 @@ export function Practice() {
                 <option key={v}>{v}</option>
               ))}
             </select>
-            <select aria-label="训练课程" value={d.day} onChange={(e) => change(+e.target.value)}>
+            <select aria-label="练习站点" value={d.day} onChange={(e) => change(+e.target.value)}>
               {lessons
                 .filter((l) => region(l.day).level === scope)
                 .map((l) => (
                   <option key={l.day} value={l.day}>
-                    {dayLabel(l.day)} {l.title}
+                    {stationLabel(l.day)} {stationTitle(l.day)}
                   </option>
                 ))}
             </select>
@@ -1077,11 +1235,11 @@ export function Practice() {
         </p>
         <div className="row wrap">
           <button className="link" onClick={() => go(dayPath(day))}>
-            学习整课 <ArrowRight />
+            看本站词句 <ArrowRight />
           </button>
           <button className="link" onClick={() => open('伴学', '对话', d.speak[0], day)}>
             <MessageCircle />
-            与旅伴对话
+            和旅伴对话
           </button>
         </div>
       </div>
@@ -1089,15 +1247,17 @@ export function Practice() {
         <div className="row split wrap">
           <h2 className="row">
             <Globe2 />
-            旅途电台
+            对话连播
           </h2>
           <Speed />
         </div>
         <div className="row split">
           <strong>
-            {dayLabel(day)} · {d.title}
+            {stationLabel(day)}　{stationTitle(day)}
           </strong>
-          <span>第 {now + 1} 句</span>
+          <span>
+            第 {now + 1}/{d.listen.length} 句
+          </span>
         </div>
         <p>{d.listen[now].zh}</p>
         <div className="row wrap">
@@ -1122,7 +1282,7 @@ export function Practice() {
             下一句 <ChevronRight />
           </button>
           <button className="link" onClick={() => change(day === 100 ? 1 : day + 1)}>
-            下一课 <ChevronRight />
+            下一站 <ChevronRight />
           </button>
           {audio && (
             <span className="small muted" lang="ja">
@@ -1132,12 +1292,12 @@ export function Practice() {
         </div>
       </div>
       <div className="paper pad stack">
-        <h2>再练一会儿</h2>
+        <h2>复习建议</h2>
         <p>{insight.advice}</p>
         <div className="row wrap">
           <button
             className="btn primary"
-            onClick={() => (insight.weak.open ? open('错题') : go('review'))}
+            onClick={() => (insight.weak.open ? open('错题') : go('today'))}
           >
             开始复习 <ArrowRight />
           </button>

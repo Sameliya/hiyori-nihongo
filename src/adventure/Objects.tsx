@@ -502,7 +502,7 @@ function Pockets({
             <span>
               <Holder size={18} />
               {title}
-              {day === 8 && ' · ' + inside.length}
+              {day === 8 && '（' + inside.length + '）'}
             </span>
             <div className="object-content">
               {inside.map((i) => {

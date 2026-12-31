@@ -1,0 +1,522 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'none'; form-action 'none'; base-uri 'none'"
+    />
+    <title>首站观察表 · 日和日语</title>
+    <style>
+      :root {
+        font:
+          16px/1.55 system-ui,
+          'PingFang SC',
+          sans-serif;
+        color: #312e28;
+        background: #f7f5ef;
+        --red: #9f3927;
+        --green: #1e6758;
+        --line: #ded9ce;
+        --muted: #676054;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+      }
+      main {
+        max-width: 32rem;
+        margin: auto;
+        padding: calc(16px + env(safe-area-inset-top)) 16px calc(32px + env(safe-area-inset-bottom));
+      }
+      header,
+      .row,
+      li,
+      .pair {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+      }
+      header,
+      li {
+        flex-wrap: wrap;
+      }
+      .eyebrow {
+        font-size: 13px;
+        color: var(--red);
+        font-weight: 650;
+        letter-spacing: 0.08em;
+      }
+      h1 {
+        font:
+          650 26px/1.4 Georgia,
+          'Songti SC',
+          serif;
+        margin: 0;
+      }
+      h2 {
+        font-size: 17px;
+        margin: 0;
+      }
+      small,
+      p,
+      summary {
+        font-size: 14px;
+        color: var(--muted);
+      }
+      p {
+        margin: 6px 0 14px;
+      }
+      button,
+      select,
+      label {
+        font: inherit;
+        min-height: 46px;
+        color: inherit;
+        cursor: pointer;
+        touch-action: manipulation;
+      }
+      button,
+      select {
+        background: white;
+        border: 1px solid #bcb5a8;
+        border-radius: 10px;
+        padding: 9px 12px;
+      }
+      button:disabled,
+      select:disabled {
+        cursor: default;
+        opacity: 0.52;
+      }
+      button:focus-visible,
+      select:focus-visible,
+      summary:focus-visible,
+      input:focus-visible {
+        outline: 3px solid #16655d;
+        outline-offset: 3px;
+      }
+      select {
+        width: 100%;
+        padding-inline: 8px;
+        font-size: 16px;
+        min-width: 0;
+      }
+      label {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+      }
+      input {
+        width: 21px;
+        height: 21px;
+        accent-color: var(--green);
+        margin: 0 3px;
+      }
+      #session,
+      .sheet {
+        background: #fffefa;
+        border: 1px solid var(--line);
+        border-radius: 17px;
+        padding: 15px;
+        margin: 12px 0;
+      }
+      #session {
+        position: sticky;
+        top: env(safe-area-inset-top);
+        z-index: 2;
+        box-shadow: 0 6px 10px #42392108;
+      }
+      #clock {
+        font:
+          550 36px/1.2 ui-rounded,
+          system-ui;
+        font-variant-numeric: tabular-nums;
+        letter-spacing: -0.04em;
+        color: var(--green);
+      }
+      #clock[data-late='true'] {
+        color: var(--red);
+      }
+      #mark,
+      #save,
+      #new {
+        width: 100%;
+        background: var(--red);
+        border-color: var(--red);
+        color: white;
+        font-weight: 650;
+        min-height: 52px;
+      }
+      #mark {
+        margin: 10px 0 0;
+      }
+      .pair > * {
+        flex: 1;
+        font-size: 14px;
+      }
+      #progress {
+        font-size: 13px;
+        font-weight: 500;
+        color: var(--green);
+      }
+      #log {
+        padding: 0;
+        list-style: none;
+        margin: 0;
+      }
+      li {
+        border-bottom: 1px solid var(--line);
+        min-height: 40px;
+        font-size: 14px;
+      }
+      li:last-child {
+        border: 0;
+      }
+      li b {
+        color: var(--green);
+        font-variant-numeric: tabular-nums;
+      }
+      li b.late {
+        color: var(--red);
+      }
+      details {
+        margin-block: 14px;
+      }
+      summary {
+        padding: 12px 0;
+      }
+      #result {
+        font-size: 15px;
+      }
+      #samples {
+        font-size: 14px;
+        padding-left: 0;
+      }
+      #samples:empty::after {
+        content: '还没有结束的观察。';
+        font-size: 14px;
+        color: var(--muted);
+      }
+      [hidden] {
+        display: none !important;
+      }
+      @media (max-height: 570px) {
+        #session {
+          position: static;
+        }
+        #clock {
+          font-size: 32px;
+        }
+        main {
+          padding: 10px 12px;
+        }
+        .sheet,
+        #session {
+          padding: 12px;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <header>
+        <span class="eyebrow">日和日语　／　手机内测</span><small id="number">第 1 人</small>
+      </header>
+      <h1>首站观察表</h1>
+      <p>请在观察者的设备上操作。征得参与者同意后，等对方的手帐可以点击时开始计时。无需填写姓名。</p>
+      <select id="group" aria-label="原有基础">
+        <option value="zero">零基础 · 从第 0 站开始</option>
+        <option value="known">会五十音 · 直接学首站</option>
+        <option value="placed">有基础 · 先定级</option>
+      </select>
+      <section id="session" aria-label="本次计时">
+        <div class="row">
+          <output id="clock" role="timer" aria-live="off">00:00</output
+          ><span id="progress">准备开始</span>
+        </div>
+        <button id="mark">手帐可操作，开始计时</button>
+        <div class="pair" id="actions" hidden style="margin-top: 9px">
+          <button id="undo">撤回上一步</button>
+          <button id="stop">中途结束</button>
+        </div>
+      </section>
+      <section id="panel" class="sheet" hidden>
+        <h2>这次的经过</h2>
+        <ul id="log"></ul>
+        <p id="result" role="status"></p>
+      </section>
+      <section id="outcome" class="sheet" hidden>
+        <h2>结束前核对</h2>
+        <div id="support">
+          <label><input type="checkbox" id="script" />看过文字稿或用文字作答</label>
+          <label><input type="checkbox" id="hint" />用过应用内提示</label>
+          <label><input type="checkbox" id="repair" />小测订正后通过</label>
+        </div>
+        <div id="returning" hidden>
+          <label><input type="checkbox" id="keep" />重开后还在推荐站</label>
+          <label><input type="checkbox" id="hide" />没有再次看到新手卡</label>
+          <label><input type="checkbox" id="skip" />可回看，跳过未算通关</label>
+        </div>
+        <label><input type="checkbox" id="help" />观察者提供过操作帮助</label>
+        <button id="save">收下这份观察</button>
+      </section>
+      <button id="new" hidden>开始下一份观察</button>
+      <details>
+        <summary>什么时候记一步</summary>
+        <p>
+          让参与者自己说出三条路分别适合谁。10
+          秒后仍分不清也可继续，跳过这一步就不记录为看懂。做完三题先记交卷，若一次通过，直接选「首答全对」即可沿用交卷时间。订正后通过要另记通关时间。超过三分钟可以继续。
+        </p>
+        <p>
+          有基础组完成定级后，退出再打开应用，让参与者自行找回推荐站、查看前面的站。全程不代选答案。流程中断请选择「中途结束」，保留已记录的时间。
+        </p>
+      </details>
+      <section class="sheet">
+        <div class="row">
+          <h2>本次观察汇总</h2>
+          <small id="count">0 份</small>
+        </div>
+        <ul id="samples"></ul>
+        <p>
+          按原有基础分组，分母包含中途退出者。10 秒看懂和 180
+          秒通关分别统计。定级组只检查找回起点和跳过状态。
+        </p>
+        <button id="download" disabled style="width: 100%">导出 CSV</button>
+      </section>
+      <small>仅在这个页面里临时保存。请在关闭或刷新前导出。没有联网、录音或自动回传。</small>
+    </main>
+    <script>
+      const byId = (id) => document.getElementById(id)
+      const groups = { zero: '零基础', known: '会五十音', placed: '定级' }
+      const tasks = {
+        paths: '能说清三条路',
+        choice: '已选起点',
+        kana: '完成第 0 站',
+        learn: '学完句式',
+        practice: '拿到委托回执',
+        submit: '已交三题',
+        pass: '订正完毕，已通关',
+        place: '完成定级',
+        back: '已重开并查看起点',
+      }
+      const marks = ['paths', 'choice', 'kana', 'learn', 'practice', 'submit', 'pass', 'place', 'back']
+      const flags = ['script', 'hint', 'repair', 'keep', 'hide', 'skip', 'help']
+      const group = byId('group'),
+        mark = byId('mark'),
+        log = byId('log'),
+        clock = byId('clock')
+      const skipRead = document.createElement('button')
+      skipRead.textContent = '没说清，继续'
+      skipRead.id = 'skipRead'
+      const firstRight = document.createElement('button')
+      firstRight.textContent = '首答全对'
+      firstRight.id = 'firstRight'
+      const extra = document.createElement('div')
+      extra.className = 'pair'
+      extra.style.marginTop = '8px'
+      extra.append(skipRead, firstRight)
+      mark.after(extra)
+      const rows = []
+      let phase = 'blank',
+        begin = 0,
+        ended = null,
+        matched = {},
+        sequence = [],
+        mode = 'zero',
+        saved = false
+      const seconds = () => Math.max(0, (performance.now() - begin) / 1000)
+      const round = (t) => Math.round(t * 100) / 100
+      const format = (t) =>
+        [Math.floor(t / 60), Math.floor(t % 60)].map((n) => String(n).padStart(2, '0')).join(':')
+      const columns = [
+        '组别',
+        '结局',
+        '总秒数',
+        ...marks.map((k) => tasks[k] + '（秒）'),
+        '文字稿',
+        '应用提示',
+        '订正后通过',
+        '回到推荐站',
+        '未再分流',
+        '跳过正确',
+        '人工帮助',
+        '十秒看懂',
+        '一百八十秒通关',
+      ]
+      function tick() {
+        const time = phase === 'blank' ? 0 : (ended ?? seconds())
+        clock.textContent = format(time)
+        clock.dataset.late = mode !== 'placed' && time > 180
+      }
+      function item(list, a, b, late = false) {
+        const li = document.createElement('li'),
+          t = document.createElement('span'),
+          v = document.createElement('b')
+        t.textContent = a
+        v.textContent = b
+        if (late) v.className = 'late'
+        li.append(t, v)
+        list.append(li)
+      }
+      function render() {
+        const done = phase === 'finished' || phase === 'stopped'
+        const count = Object.keys(matched).length,
+          key = sequence[count]
+        group.disabled = phase !== 'blank'
+        byId('panel').hidden = phase === 'blank'
+        byId('support').hidden = mode === 'placed'
+        byId('returning').hidden = mode !== 'placed'
+        byId('outcome').hidden = !done || saved
+        byId('actions').hidden = phase === 'blank' || saved
+        byId('stop').hidden = done
+        byId('undo').disabled = !count && !done
+        byId('undo').textContent = phase === 'stopped' ? '恢复观察' : '撤回上一步'
+        mark.hidden = done
+        mark.textContent = phase === 'blank' ? '手帐可操作，开始计时' : tasks[key] || ''
+        skipRead.hidden = key !== 'paths' || done
+        firstRight.hidden = key !== 'pass' || done
+        extra.hidden = firstRight.hidden && skipRead.hidden
+        byId('progress').textContent =
+          phase === 'blank'
+            ? '准备开始'
+            : saved
+              ? '已收下'
+              : phase === 'stopped'
+                ? '中途结束'
+                : done
+                  ? '流程完成'
+                  : count + 1 + ' / ' + sequence.length
+        byId('result').textContent = done
+          ? phase === 'stopped'
+            ? '已留住中断前的时间。'
+            : mode === 'placed'
+              ? '继续核对回到手帐后的状态。'
+              : matched.pass <= 180
+                ? '180 秒内完成。'
+                : '超过 180 秒完成。'
+          : '仅在对应动作完成时点击。'
+        byId('repair').checked = matched.pass != null && matched.pass !== matched.submit
+        byId('repair').disabled = true
+        log.replaceChildren()
+        for (const k of sequence) {
+          const t = matched[k]
+          item(
+            log,
+            k === 'pass' ? '首站通关' : tasks[k],
+            t === null ? '没说清' : t == null ? '—' : round(t) + ' 秒',
+            (k === 'paths' && (t === null || t > 10)) || (k === 'pass' && t > 180),
+          )
+        }
+        byId('new').hidden = !saved
+        tick()
+      }
+      function step(value) {
+        if (phase !== 'running') return
+        const key = sequence[Object.keys(matched).length]
+        matched[key] = value
+        if (Object.keys(matched).length === sequence.length) {
+          ended = value
+          phase = 'finished'
+        }
+        render()
+      }
+      mark.onclick = () => {
+        if (phase === 'blank') {
+          mode = group.value
+          sequence = [
+            'paths',
+            'choice',
+            ...(mode === 'placed'
+              ? ['place', 'back']
+              : [...(mode === 'zero' ? ['kana'] : []), 'learn', 'practice', 'submit', 'pass']),
+          ]
+          begin = performance.now()
+          phase = 'running'
+          render()
+        } else step(seconds())
+      }
+      skipRead.onclick = () => step(null)
+      firstRight.onclick = () => step(matched.submit)
+      byId('stop').onclick = () => {
+        ended = seconds()
+        phase = 'stopped'
+        render()
+      }
+      byId('undo').onclick = () => {
+        if (phase !== 'stopped') delete matched[Object.keys(matched).at(-1)]
+        ended = null
+        phase = 'running'
+        render()
+      }
+      byId('save').onclick = () => {
+        if (saved || !['finished', 'stopped'].includes(phase)) return
+        const flagsNow = flags.map((k, i) =>
+          i === 6 || (mode === 'placed' ? i >= 3 : i < 3) ? Number(byId(k).checked) : '',
+        )
+        const understood = matched.paths != null && matched.paths <= 10
+        const within = mode === 'placed' ? '' : Number(matched.pass != null && matched.pass <= 180)
+        const good = mode === 'placed' && phase === 'finished' && flagsNow.slice(3, 6).every(Boolean)
+        const row = [
+          groups[mode],
+          phase === 'finished' ? '完成' : '中途结束',
+          round(ended),
+          ...marks.map((k) => (matched[k] == null ? '' : round(matched[k]))),
+          ...flagsNow,
+          Number(understood),
+          within,
+        ]
+        rows.push({ mode, row, understood, within, good })
+        saved = true
+        byId('count').textContent = rows.length + ' 份'
+        const summary = byId('samples')
+        summary.replaceChildren()
+        for (const [key, label] of Object.entries(groups)) {
+          const subset = rows.filter((r) => r.mode === key)
+          if (subset.length) {
+            item(
+              summary,
+              label + ' · 10 秒看懂',
+              subset.filter((r) => r.understood).length + ' / ' + subset.length,
+            )
+            item(
+              summary,
+              label + (key === 'placed' ? ' · 回看通过' : ' · 180 秒通关'),
+              subset.filter((r) => r.good || r.within).length + ' / ' + subset.length,
+            )
+          }
+        }
+        byId('download').disabled = false
+        render()
+      }
+      byId('new').onclick = () => {
+        saved = false
+        ended = null
+        phase = 'blank'
+        matched = {}
+        sequence = []
+        for (const k of flags) byId(k).checked = false
+        byId('number').textContent = '第 ' + (rows.length + 1) + ' 人'
+        render()
+        window.scrollTo({ top: 0, behavior: 'instant' })
+      }
+      byId('download').onclick = () => {
+        const csv = [columns, ...rows.map((v) => v.row)].map((r) => r.join(',')).join('\r\n')
+        const link = document.createElement('a')
+        link.href = URL.createObjectURL(new Blob(['\uFEFF' + csv], { type: 'text/csv;charset=utf-8' }))
+        link.download = 'hiyori-first-session-' + rows.length + '.csv'
+        document.body.append(link)
+        link.click()
+        setTimeout(() => {
+          URL.revokeObjectURL(link.href)
+          link.remove()
+        }, 2000)
+      }
+      setInterval(tick, 250)
+      render()
+    </script>
+  </body>
+</html>

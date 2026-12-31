@@ -53,10 +53,10 @@ test('短屏 · 新词按钮与三张词签均可直接投递，提示不会挤�
   await reachable(choices)
 })
 
-test('短屏 · 课号与实际寄信地分开，直接进入第三十六站', async ({ page }) => {
+test('短屏 · 课程线和实际寄信地分开，首访第三十六站先学新知', async ({ page }) => {
   await page.goto('/#journal/36')
   await expect(page.locator('.journal-place')).toContainText('仓敷')
-  await page.getByRole('button', { name: '地图', exact: true }).tap()
+  await page.getByRole('button', { name: '路线', exact: true }).tap()
   await expect(page.locator('.postal-panel .postal-stop').first()).toHaveAttribute(
     'aria-current',
     'location',
@@ -67,8 +67,15 @@ test('短屏 · 课号与实际寄信地分开，直接进入第三十六站', a
   })
   await reachable(page.locator('.island-pin'))
   await reachable(page.locator('.postal-here'))
+  const title = await page.locator('.postal-here strong').innerText()
+  await expect(page.locator('.postal-here')).toContainText('第 36 站')
   await page.locator('.postal-here').tap()
+  await expect(page).toHaveURL(/#lesson\/36\/0$/)
+  await expect(page.locator('.lesson-heading h1')).toContainText(title.trim())
+  await page.goto('/#postmap/36')
+  await page.locator('.postal-stop[aria-current] .postal-actions button:last-child').tap()
   await expect(page).toHaveURL(/#adventure\/36$/)
+  await expect(page.locator('.scene-sheet h1')).toContainText(title.trim())
 })
 
 test('刷新启动中收到地图链接时，地址和实际页面一致', async ({ page }) => {

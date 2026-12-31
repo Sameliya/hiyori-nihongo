@@ -24,7 +24,7 @@ export const table = {
     pieces: ['下雨', '放晴', '画框里', '海边', '山里', '车站前'],
     capacity: 1,
   },
-  time: { targets: ['明天 · 喝茶', '周六 · 夜景'], pieces: [], capacity: 1 },
+  time: { targets: ['明天喝茶', '周六看夜景'], pieces: [], capacity: 1 },
 } as const
 export const alreadyServed = (seed: number) => seed % 2
 export const coinValues = [500, 100, 50]

@@ -2,6 +2,9 @@ import { quietMedia } from './quiet-media.mjs'
 // Run after building, e.g. tsx scripts/play-trips.ts --from=16 --to=25 --width=320
 // Each viewport owns a fresh profile. Nothing is written into the page or its storage.
 import assert from 'node:assert/strict'
+import { planFor } from '../content/station'
+import { taskLabel } from '../src/station/terminology'
+import { activityLabel } from '../src/lib/feedbackLabels'
 import { spawn } from 'node:child_process'
 import { once } from 'node:events'
 import { readFileSync } from 'node:fs'
@@ -105,10 +108,13 @@ async function submit(page: Page, b: Beat, ink: number[]) {
     for (const [i, v] of ink.entries()) {
       const row = page.locator('.dial-row').nth(i)
       assert.equal(await row.locator('strong').textContent(), b.dials[i][0])
-      await row.getByRole('button', { name: b.dials[i][v + 1], exact: true }).tap()
+      const option = row.getByRole('button', { name: b.dials[i][v + 1], exact: true })
+      // Move the dial clear of the sticky navigation before a real touch.
+      await option.evaluate((el) => el.scrollIntoView({ block: 'center', behavior: 'instant' }))
+      await option.tap()
     }
   } else if (single(b)) {
-    await tap(page, b.items[ink[0]], '.decisions')
+    await tap(page, activityLabel(b.items[ink[0]]), '.decisions')
     return
   } else {
     for (const i of ink) await tap(page, b.items[i], '.piece-bank')
@@ -175,7 +181,7 @@ async function checkRetry(page: Page, day: number, b: Beat) {
   await page.locator('.scene-outcome .feedback.warn').waitFor()
   const before = await saved(page, day)
   const message = firstReminder(day, before)?.[1] ?? b.miss
-  await outcome(page, message, false)
+  await outcome(page, activityLabel(message), false)
   const { current } = before
   assert.equal(before.history.length, 0)
   assert.equal(current.solved, false)
@@ -184,14 +190,14 @@ async function checkRetry(page: Page, day: number, b: Beat) {
   assert.equal(current.misses, 1)
   assert.equal(current.transcript, true)
   await page.reload({ waitUntil: 'domcontentloaded' })
-  await outcome(page, message, false)
+  await outcome(page, activityLabel(message), false)
   assert.deepEqual(await saved(page, day), before)
   await page.locator('.scene-script').waitFor()
   assert.equal(await page.locator('.encounter-proof').count(), 0)
   assert.equal(!!firstReminder(day, before), day <= 11)
   if (b.mode !== 'dial' && single(b)) {
     const tried = page.locator('.decisions button.tried')
-    assert.equal(await tried.textContent(), b.items[wrong[0]])
+    assert.equal(await tried.textContent(), activityLabel(b.items[wrong[0]]))
     assert.equal(await tried.isDisabled(), day > 11)
   } else {
     assert.deepEqual(current.ink, wrong)
@@ -217,9 +223,12 @@ async function checkRetry(page: Page, day: number, b: Beat) {
 async function receipt(page: Page, t: Trip, branch: string) {
   await page.getByRole('heading', { name: '委托完成', exact: true }).waitFor()
   const ticket = page.locator('.ticket-stub')
-  assert.equal(await ticket.locator('small').textContent(), '第 ' + t.day + ' 站 · ' + branch)
+  assert.equal(
+    await ticket.locator('small').textContent(),
+    '第 ' + String(t.day).padStart(2, '0') + ' 站 ' + branch,
+  )
   assert.equal(await ticket.locator('p').textContent(), t.ending)
-  assert(await page.getByText(/看过日文 · 改了 1 次/).isVisible())
+  assert(await page.getByText(/看过日文，改了 1 次/).isVisible())
   assert(
     await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth),
     'Receipt overflow',
@@ -228,7 +237,7 @@ async function receipt(page: Page, t: Trip, branch: string) {
 async function play(page: Page, t: Trip, path: number, count: number) {
   const { day, fork } = t
   const branch = fork.paths[path]
-  await page.getByRole('heading', { name: t.title, exact: true }).waitFor()
+  await page.getByRole('heading', { name: planFor(t.day).topic, exact: true }).waitFor()
   assert.equal(await page.locator('.trip-intro p').textContent(), t.intro)
   const history: string[] = []
   let firstMistake = ''
@@ -251,7 +260,7 @@ async function play(page: Page, t: Trip, path: number, count: number) {
     }
     if (i === 0) firstMistake = await checkRetry(page, day, b)
     await submit(page, b, b.answer)
-    await outcome(page, b.win, true)
+    await outcome(page, activityLabel(b.win), true)
     assert.equal(await page.locator('.submission span').textContent(), renderBoard(b, b.answer))
     history.push(storedValue(b, b.answer))
     await tap(page, i === 2 ? '完成委托' : '继续', '.scene-outcome')
@@ -301,8 +310,11 @@ async function travel(browser: Browser, { width, height, path }: (typeof routes)
     for (const [i, t] of itinerary.entries()) {
       const consecutive = day === t.day - 1
       day = t.day
-      if (consecutive) await tap(page, '下一站 · ' + t.action, '.route-onward')
-      else await page.goto('/#adventure/' + day, { waitUntil: 'domcontentloaded' })
+      if (consecutive) {
+        // Node has no browser catalog for unrenamed task titles.
+        const label = taskLabel(t.day)
+        await tap(page, '下一站 ' + (label === '开始委托' ? t.action : label), '.route-onward')
+      } else await page.goto('/#adventure/' + day, { waitUntil: 'domcontentloaded' })
       await play(page, t, path, i + 1)
       assert.deepEqual(errors, [])
       if (i === 0 || (i + 1) % 10 === 0 || i === itinerary.length - 1)

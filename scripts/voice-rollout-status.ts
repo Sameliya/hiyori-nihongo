@@ -5,7 +5,8 @@ import { createHash } from 'node:crypto'
 import { existsSync, readFileSync, statSync } from 'node:fs'
 import { join } from 'node:path'
 import type { Role, Tape } from './vertex-plan'
-import type { ChapterPlan } from './voice-rollout'
+import type { ChapterPlan } from './voice-rollout-order'
+import { chapterChecks } from './aivis/chapter-status.mjs'
 
 const voices: Record<Role, string> = {
   rin: 'Puck',
@@ -130,18 +131,17 @@ export function assessChapters(
 ) {
   const verified =
     pack && source.bytes === pack.length && hash(pack) === source.manifest.sha256 ? pack : undefined
-  return summarize(plans, () => ({ source, signed, verified }), details)
+  return summarize(plans, (_, tape) => state(tape, source, signed, verified), details)
 }
 
 type Reviewed = { source: Inventory; signed: ReadonlySet<string>; verified?: Uint8Array }
-function summarize(plans: ChapterPlan[], volume: (owner: string) => Reviewed, details: boolean) {
+function summarize(plans: ChapterPlan[], check: (owner: string, tape: Tape) => State, details: boolean) {
   const missing = new Map<string, Tape>()
   const states = new Map<string, State>()
   const chapters = plans.map(({ tapes, required, ...chapter }) => {
     const counts = { missing: 0, outdated: 0, unreviewed: 0, unverified: 0, approved: 0 }
     const entries = required.map(({ owner, tape, uses }) => {
-      const { source, signed, verified } = volume(owner)
-      const status = state(tape, source, signed, verified)
+      const status = check(owner, tape)
       states.set(tape.key, status)
       counts[status]++
       if (status === 'missing' || status === 'outdated') missing.set(tape.key, tape)
@@ -205,6 +205,16 @@ function lookup(options: RolloutSettings) {
 // Only unrecorded or stale scripts belong in a retake request. A missing
 // review requires a human decision, never another synthesis request.
 export function missingLines(plans: ChapterPlan[], input: Inventory | RolloutSettings = {}) {
+  if (!('manifest' in input) && !input.source && !input.root && existsSync('public/aivis-voice')) {
+    const check = chapterChecks(plans)
+    const gap = new Map<string, Tape>()
+    for (const p of plans)
+      for (const { tape } of p.required) {
+        const result = check(tape)
+        if (result === 'outdated' || result === 'missing') gap.set(tape.key, tape)
+      }
+    return [...gap.values()]
+  }
   const volume = lookup(input as RolloutSettings)
   const batches = new Map<string, Tape>()
   for (const chapter of plans)
@@ -222,6 +232,10 @@ function evidenceFor(bundle: unknown, owner: string) {
 }
 
 export async function coverage(plans: ChapterPlan[], opts: RolloutSettings = {}) {
+  if (!opts.source && !opts.root && existsSync('public/aivis-voice')) {
+    const check = chapterChecks(plans, opts.evidence)
+    return summarize(plans, (_, tape) => check(tape), !!opts.details)
+  }
   const volume = lookup(opts)
   const { approvedRecordingKeys } = await import('./' + 'native-review-evidence.mjs')
   const cache = new Map<string, Reviewed>()
@@ -241,5 +255,12 @@ export async function coverage(plans: ChapterPlan[], opts: RolloutSettings = {})
     cache.set(owner, review)
     return review
   }
-  return summarize(plans, inspect, !!opts.details)
+  return summarize(
+    plans,
+    (owner, tape) => {
+      const { source, signed, verified } = inspect(owner)
+      return state(tape, source, signed, verified)
+    },
+    !!opts.details,
+  )
 }

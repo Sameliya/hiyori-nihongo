@@ -2,15 +2,15 @@ import { test, expect } from '../observe'
 
 test.use({ isMobile: true, hasTouch: true, viewport: { width: 320, height: 568 }, screenshot: 'off' })
 for (const [route, title] of [
-  ['exam/N1B', '开始限时考试'],
-  ['trial/museum', '开始第一次作答'],
+  ['exam/N1B', '开始限时作答'],
+  ['trial/museum', '开始笔试'],
 ]) {
   test('答题时收起站内查词，保存之后手帐有计时书签 · ' + route, async ({ page }) => {
     await page.goto('/#' + route)
     await page.getByRole('button', { name: title, exact: true }).tap()
     await expect(page.locator('.focused-header')).toContainText('交卷后可查词')
     await expect(page.getByRole('button', { name: '查词', exact: true })).toHaveCount(0)
-    await expect(page.getByRole('button', { name: '工具', exact: true })).toHaveCount(0)
+    await expect(page.getByRole('button', { name: '更多', exact: true })).toHaveCount(0)
     await page.keyboard.press('/')
     await expect(page.getByRole('dialog')).toHaveCount(0)
     await page.evaluate(() => {
@@ -24,7 +24,7 @@ for (const [route, title] of [
     await expect(page.getByRole('dialog')).toHaveCount(0)
     await page.getByRole('button', { name: /保存并(离开|返回)/ }).tap()
     await page.locator('.brand').tap()
-    await expect(page.locator('.journal-resume')).toContainText('仍在计时')
+    await expect(page.locator('.journal-resume')).toContainText('（计时中）')
     await page.reload()
     await page.locator('.journal-resume').tap()
     await expect(page).toHaveURL('/#' + route)
@@ -43,8 +43,8 @@ test('自由练习仍可查词，回到题目后保留作答', async ({ page }) 
 })
 
 for (const [route, title] of [
-  ['exam/N1C', '开始限时考试'],
-  ['trial/museum', '开始第一次作答'],
+  ['exam/N1C', '开始限时作答'],
+  ['trial/museum', '开始笔试'],
 ]) {
   test('暂离试卷仍收起词典和伴学，另一标签已打开的词典也应关闭 · ' + route, async ({ page, context }) => {
     await page.goto('/#' + route)
@@ -63,7 +63,7 @@ for (const [route, title] of [
     await expect(page.getByRole('button', { name: '查词', exact: true })).toHaveCount(0)
     await page.keyboard.press('/')
     await expect(page.getByRole('dialog')).toHaveCount(0)
-    await page.getByRole('button', { name: '工具', exact: true }).tap()
+    await page.getByRole('button', { name: '更多', exact: true }).tap()
     const menu = page.getByRole('dialog')
     await expect(menu).toContainText('交卷后可查词')
     await menu.locator('button[aria-controls="tools-study"]').tap()

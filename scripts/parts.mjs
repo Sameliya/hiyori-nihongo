@@ -1,5 +1,7 @@
-import { vertexVoices, vertexClocks } from './vertex-library.mjs'
-import { reservePaper, readAudio, verifyEdition } from './reserve.ts'
+import { aivisLibrary, aivisClocks } from './aivis/library.mjs'
+import { clip as dispatchClip } from '../src/edition/engine.ts'
+import { errands } from '../src/data/errands.ts'
+import { reservePaper } from './reserve.ts'
 import { reserves, fullPapers, recordingKeys } from '../src/lib/editions.ts'
 import { coaching } from '../content/repair/index.ts'
 import { appIcons } from './app-icons.mjs'
@@ -18,6 +20,7 @@ import { packets } from '../content/trial/index.ts'
 import { tapeKey as dutyTape } from '../src/duty/record.ts'
 import { trialCheck, tapeKey as trialTape } from '../src/trial/engine.ts'
 import { byDay, routeFor } from '../content/journey/index.ts'
+import { planFor } from '../content/station/index.ts'
 import { chapters, pageArt } from '../src/story/chapters.ts'
 import { stationCards } from '../src/departure/cards.ts'
 import { papers as issues } from '../content/press/index.ts'
@@ -87,6 +90,7 @@ export function createParts(target) {
   const directory = courses.map((d) => {
     const { day, title, goal, grammar } = d
     const trip = byDay.get(day)
+    const station = planFor(day)
     const notes = { ...(starters[day - 1] || {}), ...annotations(stringsIn(d)) }
     const found = new Set()
     for (const tokens of Object.values(notes))
@@ -97,11 +101,12 @@ export function createParts(target) {
       day,
       title,
       goal,
+      topic: station.topic,
       wordCount: d.words.length,
       stop: trip ? { title: trip.title, task: trip.action } : undefined,
       grammar: { name: grammar.name },
       path: data('lesson-' + day, {
-        lesson: { ...d, ...routeFor(day), syntax: plans.get(day), paragraphs: paragraphs[day] },
+        lesson: { ...d, station, ...routeFor(day), syntax: plans.get(day), paragraphs: paragraphs[day] },
         ruby: notes,
         terms: [...found].map((w) => (w.example.length > 160 ? { ...w, example: '' } : w)),
       }),
@@ -196,16 +201,7 @@ export function createParts(target) {
     entries.map((article) => {
       const { id, title, mode } = article
       const path = data('edition-' + id, article)
-      const bytes = files.get(path)
-      return {
-        desk,
-        id,
-        title,
-        mode,
-        path,
-        recorded: false,
-        download: { path: data('offline-edition-' + id, [[path, bytes]]), bytes },
-      }
+      return { desk, id, title, mode, path }
     }),
   )
   const bags = buildMailbags()
@@ -223,6 +219,7 @@ export function createParts(target) {
   )
   contexts.push(data('type-words', newWords))
   const voice = buildVoice({
+    edition,
     regional,
     weekly,
     shifts,
@@ -318,6 +315,7 @@ export function createParts(target) {
   return catalog
 }
 function buildVoice({
+  edition,
   regional,
   weekly,
   shifts,
@@ -398,51 +396,9 @@ function buildVoice({
       if (messages[key]?.join('\n') !== q.material) throw Error('Weekly audio is outdated: ' + key)
       useBy.set(key, new Set([Number(id.slice(4))]))
     }
-  const sources = readdirSync('src/data')
-    .filter((n) => /^voice-.+\.json$/.test(n))
-    .sort()
-  const supplements = ['travel', 'trial', 'departure', 'press', 'typecase', 'duty', 'weekly']
-  for (const source of [...sources, ...supplements]) {
-    const extra = supplements.includes(source)
-    const pack = extra ? source : source.slice(6, -5)
-    const buffer = readFileSync(
-      extra ? 'public/' + source + '-voice/data.pack' : 'public/voice/' + pack + '.pack',
-    )
-    for (const [term, [offset, size]] of Object.entries(
-      readJSON(extra ? 'public/' + source + '-voice/index.json' : 'src/data/' + source),
-    )) {
-      if (size < 1 || size + offset > buffer.length) throw Error('Invalid audio offsets in ' + source)
-      const day = useBy.get(term)?.values().next().value
-      if (extra && (!day || clips.has(term))) throw Error('Missing or duplicate supplement: ' + term)
-      const group =
-        source === 'trial' || source === 'departure' || source === 'duty' || source === 'weekly'
-          ? term
-          : day
-            ? (extra ? 't' : 'd') + day
-            : pack
-      const small = term.includes('・') || size <= 9500
-      clips.set(term, {
-        group: group + ':' + (small ? 'word' : 'line'),
-        limit: small ? 56000 : 132000,
-        pack,
-        buf: buffer.subarray(offset, offset + size),
-      })
-    }
-  }
-  const neural = vertexVoices()
-  const clocks = vertexClocks(neural)
+  const { recordings, entries, aliases, sources } = aivisLibrary()
+  const clocks = aivisClocks(recordings)
   const editions = {}
-  // Extra full-length tracks stay outside the local area downloads. Each exam
-  // has a separate pack manifest covering the timer and all practice clips.
-  for (const id of reserves) {
-    const audio = readAudio(id)
-    verifyEdition(id, papers[id], audio)
-    for (const [key, [at, bytes]] of Object.entries(audio.index)) {
-      if (clips.has(key)) throw Error('Duplicate audio ' + key)
-      if (key.startsWith(id + '-101:line:')) continue
-      clips.set(key, { group: id, pack: id, limit: 132000, buf: audio.pack.subarray(at, at + bytes) })
-    }
-  }
   for (const id of fullPapers) {
     const { track, timeline } = clocks[id]
     editions[id] = {
@@ -450,16 +406,47 @@ function buildVoice({
       path: hashed('voice/' + id.toLowerCase() + '-listening.mp3', track),
     }
   }
-  for (const [key, bytes] of neural) {
+
+  // The light regional download includes the standard cast. Alternate
+  // voices live in their own packets in the full regional download.
+  for (const [i, trip] of errands.entries()) {
+    for (const key of [trip.text, trip.reply]) {
+      const day = routes[i].start
+      if (!useBy.has(key)) useBy.set(key, new Set())
+      useBy.get(key).add(day)
+      routeKeys[i].add(key)
+    }
+  }
+  const recorderTakes = new Set(aliases.values())
+  for (const [key, tape] of entries) {
+    if (!tape.base) continue
+    const days = useBy.get(tape.base)
+    if (!days?.size) throw Error('Unassigned shadow model')
+    useBy.set(key, days)
+    if (tape.kind === 'slow' && recorderTakes.has(key))
+      for (const keys of routeKeys) if (keys.has(tape.base)) keys.add(key)
+  }
+  for (const [key, tape] of entries) {
     if (key.startsWith('n1-reserve-cue:')) continue
+    const buf = recordings.get(key)
     if (reserves.some((id) => key.startsWith(id + '-101:line:'))) {
-      if (!bytes.equals(neural.get(key.replace('-101:line:', '-100:line:'))))
-        throw Error('Shared dialogue differs: ' + key)
+      if (!buf.equals(recordings.get(key.replace('-101:line:', '-100:line:'))))
+        throw Error('Shared dialogue differs')
       continue
     }
-    const prior = clips.get(key)
-    if (!prior) throw Error('Cast line without course recording: ' + key)
-    clips.set(key, { ...prior, buf: bytes })
+    const pack = sources.get(key)?.group ?? tape.volume
+    const day = useBy.get(key)?.values().next().value
+    const isolated = ['trial', 'departure', 'duty', 'weekly', 'edition'].includes(pack)
+    if (isolated && pack !== 'edition' && !day) throw Error('Unassigned listening task')
+    const set = tape.base ? (tape.kind === 'slow' ? 'slow' : 'alternate') : 'day'
+    const group = isolated ? key : day ? set + day : pack
+    const small = key.includes('・') || buf.length <= 9500
+    clips.set(key, {
+      group: group + ':' + (small ? 'word' : 'line'),
+      limit: small ? 56000 : 132000,
+      pack,
+      buf,
+    })
   }
   const groups = new Map()
   for (const [k, clip] of clips) {
@@ -525,6 +512,14 @@ function buildVoice({
       shards[bucket(key)][key] = entry
     }
   }
+  // Selecting the character's own voice is an alias, never a second range.
+  for (const [key, target] of aliases) {
+    const item = shards[bucket(target)][target]
+    if (!item) throw Error('Missing voice alias')
+    const index = bucket(key)
+    shards[index][key] = item
+    for (const day of useBy.get(target) ?? []) lessonFiles[day - 1].add(index)
+  }
   // Every regional download needs all buckets. Compress the exact lookup
   // keys, without truncation or replacing Japanese terms with guesses.
   const paths = shards.map((shard, i) => {
@@ -532,6 +527,22 @@ function buildVoice({
     if (original.length > 65536) throw Error('Voice index too large: ' + i)
     return hashed('data/v' + i + '.pack', zlibSync(original, { level: 9 }))
   })
+  for (const entry of edition) {
+    const required = [entry.path]
+    entry.recorded = entry.mode === 'listen'
+    if (entry.recorded) {
+      const key = dispatchClip(entry.id)
+      const index = bucket(key)
+      const item = shards[index][key]
+      if (!item) throw Error('Missing editorial recording: ' + entry.id)
+      required.push(paths[index], 'voice/a-' + item[0] + '.pack')
+    }
+    const list = required.map((path) => [path, files.get(path)])
+    entry.download = {
+      path: data('offline-edition-' + entry.id, list),
+      bytes: list.reduce((n, [, size]) => n + size, 0),
+    }
+  }
   // Keep the per-station games separate from lesson data. Their extended
   // examples share the original audio packs, and can be taken offline by bag.
   const officeArt = ['office-counter', 'office-parcel', 'office-carriage', 'office-departure']
@@ -739,7 +750,7 @@ function buildVoice({
     const rows = Array.from(entries, (file) => [file, files.get(file)])
     return { path: data('offline-paper-' + id, rows), bytes: rows.reduce((sum, [, n]) => sum + n, 0) }
   })
-  return { paths, regions, timed, mailbags, duties, full, editions }
+  return { paths, regions, timed, mailbags, duties, full, editions, takes: true }
 }
 if (process.argv.includes('--dev')) {
   const target = '.scratch/provided'

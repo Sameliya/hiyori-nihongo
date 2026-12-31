@@ -49,7 +49,7 @@ npm --prefix mobile run sync -- ios
 | --- | --- | --- |
 | 次日回电 | 完成值班交接后 24 小时，已回电则撤销 | 对应章节的替林值班 |
 | 七天后的小纸条 | 有纸条的车站首次通关后 168 小时，已交首答则撤销 | 该站的七日纸条 |
-| 今日回想 | 共享 FSRS 知识节点与未映射卡片的实际到期时间 | 今日回想 |
+| 今日复习 | 隔日和七日检验、共享知识点与未映射卡片的到期时间 | 今日复习 |
 
 只安排一次性提醒，每类按本地日期合并，每天最多一次。21 时至次日 9 时到期的任务顺延到 9 时。系统中最多提前排 32 条，保存学习进度、回到前台及变更开关时重新核对。仅撤销本应用标记的提醒。正在受限考试或存档锁定时，点通知不会强行切换页面。
 
@@ -100,7 +100,7 @@ python3 -B mobile/scripts/verify-package.py \
 
 ## 试发一条账号提醒
 
-本机复习提醒由系统在设备上安排。可选的远程通道只支持向指定账号下已主动订阅、会话仍然有效的设备发一条「今日回想」。消息不含姓名、答题结果、正文或语音。它不会检查云端密文中的到期时间，也不会定时扫描学员。服务器不提供网页群发接口。
+本机复习提醒由系统在设备上安排。可选的远程通道只支持向指定账号下已主动订阅、会话仍然有效的设备发一条「今日复习」。消息不含姓名、答题结果、正文或语音。它不会检查云端密文中的到期时间，也不会定时扫描学员。服务器不提供网页群发接口。
 
 [投递适配器](../server/push.mjs)使用 [Apple 的 APNs HTTP/2 接口](https://developer.apple.com/documentation/usernotifications/sending-notification-requests-to-apns)与 [FCM HTTP v1](https://firebase.google.com/docs/cloud-messaging/send/v1-api)。设备令牌和服务端授权凭据各有用途，不要互相替换。APNs 令牌按十六进制字节处理，遵循 [Apple 关于可变长度设备令牌的说明](https://developer.apple.com/library/archive/documentation/NetworkingInternet/Conceptual/RemoteNotificationsPG/HandlingRemoteNotifications.html)。
 

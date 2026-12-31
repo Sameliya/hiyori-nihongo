@@ -1,15 +1,15 @@
 import { createServer } from 'node:http'
-import { apiHandler, openServiceFile, createServices } from './services.mjs'
+import { apiHandler } from './services.mjs'
+import { openRuntime, schedulePurge } from './runtime.mjs'
 const mode = process.argv[2] ?? 'serve'
 if (!['report', 'purge', 'serve'].includes(mode)) throw Error('参数仅支持 serve、report、purge。')
-const db = openServiceFile()
-const service = createServices(db)
-service.purge()
+const { db, services: service } = await openRuntime(process.env.HIYORI_DB, { speech: mode === 'serve' })
+await service.purge()
 if (mode === 'report') {
-  console.log(JSON.stringify(service.summary(), null, 2))
-  db.close()
+  console.log(JSON.stringify(await service.summary(), null, 2))
+  await db.close()
 } else if (mode === 'purge') {
-  db.close()
+  await db.close()
 } else {
   const port = Number(process.env.HIYORI_SERVICE_PORT || 5191)
   const origin = process.env.HIYORI_ORIGIN
@@ -17,12 +17,11 @@ if (mode === 'report') {
     throw Error('请用 HIYORI_ORIGIN 指定反向代理前端的 HTTPS 源站，不含路径。')
   const serve = apiHandler(service, { origin, proxy: true, native: process.env.HIYORI_NATIVE === '1' })
   const server = createServer({ requestTimeout: 60_000, headersTimeout: 10_000 }, serve)
-  const interval = setInterval(() => service.purge(), 3600000)
-  interval.unref()
+  const interval = schedulePurge(service)
   const close = () =>
-    server.close(() => {
+    server.close(async () => {
       clearInterval(interval)
-      db.close()
+      await db.close()
     })
   process.once('SIGINT', close)
   process.once('SIGTERM', close)

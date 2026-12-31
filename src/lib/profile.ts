@@ -1,4 +1,6 @@
 import { domainSchema, eventSchema } from './domains'
+import { starterSchema } from '../starter/schema'
+import { checkpointsSchema } from '../checkpoint/schema'
 import { quizItem, repairAnswer, selection } from '../records/answers'
 import { finaleSchema } from '../finale/schema'
 import { soundSchema } from '../sound/schema'
@@ -140,6 +142,15 @@ const result = z.strictObject({
 })
 export const stepNames = ['新知', '听力', '口语', '精读', '写作', '小测'] as const
 export const profileSchema = z.strictObject({
+  onboarding: z.enum(['undecided', 'zero', 'placed', 'skipped']).optional(),
+  placement: z.int().min(1).max(100).optional(),
+  legacyStations: z
+    .array(z.int().min(1).max(100))
+    .max(100)
+    .refine((rows) => new Set(rows).size === rows.length)
+    .optional(),
+  starter: starterSchema.optional(),
+  checkpoints: checkpointsSchema.optional(),
   sound: soundSchema.optional(),
   domains: domainSchema.optional(),
   regional: regionalSchema.optional(),
@@ -195,6 +206,7 @@ export type Commit = (change: Change, guardDraft?: string) => boolean
 export function fresh(): Profile {
   return {
     schema: 1,
+    onboarding: 'undecided',
     revision: 0,
     created: Date.now(),
     name: '旅行者',
@@ -360,7 +372,15 @@ export function finishStep(s: Profile, d: Course, name: (typeof stepNames)[numbe
   if (parts.includes(name)) return
   parts.push(name)
   s.drafts['progress:last-step'] = dateKey()
-  if (name === '新知') addCourse(s, d)
+  if (name === '新知') {
+    if (!d.station) addCourse(s, d)
+    else {
+      // Opening the core lesson cannot put unseen extension cards into today's deck.
+      const terms = new Set(d.station.words)
+      for (const w of d.words) if (terms.has(w.term)) enqueue(s, wordCue(w, d.day))
+      enqueue(s, grammarCue(d))
+    }
+  }
   if (dayDone(s, d.day)) {
     addCourse(s, d)
     logEvent(s, 'day:' + d.day, '语法', true, 60, d.day, '过关')

@@ -13,6 +13,8 @@ const ledgers = [
   'features',
   'bonds',
   'domains',
+  'checkpoints',
+  'starter',
 ] as const
 
 // Immer normally freezes these trees. A caller can also supply a shallowly

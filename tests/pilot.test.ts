@@ -50,7 +50,7 @@ function clear(p: Profile, d: number, at: number, change?: (v: Session) => void)
 }
 test('说话练习在首答后自选，重看纸条不会重置复习间隔，也不把练习记成新题首答', () => {
   const p = fresh()
-  const audio = JSON.parse(readFileSync('public/vertex-voice/index.json', 'utf8'))
+  const audio = JSON.parse(readFileSync('public/aivis-voice/course1/index.json', 'utf8'))
   for (const { day: d, key } of slips) {
     const at = now + week
     clear(p, d, now)
@@ -244,6 +244,10 @@ test('匿名导出仅含固定代号和相对天数，封闭 30 天后冻结资�
   observe(run, p, 'exam/secret-name', true, now + day)
   observe(run, p, 'secret-name/11', true, now + week)
   assert.equal(areaOf('secret-name/11'), null)
+  assert.equal(areaOf('#starter/0'), 'kana')
+  assert.equal(areaOf('check/1'), 'lesson')
+  assert.equal(areaOf('check/61/tomorrow'), 'lesson')
+  assert.equal(areaOf('check/86/week'), 'lesson')
   clear(p, 2, now + 25 * day)
   observe(run, p, 'adventure/2', true, now + 25 * day)
   const report = exportReport(run, now + 32 * day)

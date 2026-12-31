@@ -78,7 +78,7 @@ try {
   await page.goto('/#edition')
   await page.locator('.status-dot.ready').waitFor()
   assert.equal(await page.evaluate(() => Reflect.get(window, '__hiyoriTestMedia')), 'simulated')
-  await press('工具')
+  await press('更多')
   await press(/离线课件/)
   await page.getByLabel('下载范围').selectOption('-2')
   await press('下载文字课件')
@@ -89,19 +89,20 @@ try {
   await page.locator('.ed-mast').waitFor()
   assert.equal(await page.evaluate(() => navigator.onLine), false)
   console.log(version, browser.browserType().name(), viewport, 'offline')
-  await press('领取下一稿')
+  await press('领取下一篇')
   for (const [index, row] of articles.entries()) {
     const n = (index % 20) + 1,
       issue = Math.floor(index / 20)
     await expect(page.locator('.ed-heading h1')).toHaveText(row.title)
     if (row.mode === 'listen') {
-      await expect(page.locator('.ed-listen')).toContainText('不计听力成绩')
+      await expect(page.locator('.ed-listen')).toContainText('重听或看稿都记为使用辅助')
+      await expect(button('听来稿')).toBeVisible()
       await expect(page.locator('.ed-options')).toHaveCount(0)
       await press('看原稿')
     }
     await size()
     await choose(row.options[row.key])
-    await press('交出判断')
+    await press('提交答案')
     if (n === 9) {
       // The button starts a transaction. Only the evidence screen confirms the write.
       await expect(page.locator('.ed-quotes')).toBeVisible()
@@ -112,8 +113,8 @@ try {
     await size()
     const proof = fragments(row).flatMap((line, i) => (line.proof ? [i] : []))
     for (const i of useWebkit ? [...proof].reverse() : proof) await tap(list.nth(i))
-    await press('夹住原话')
-    await expect(page.locator('.ed-stamp')).toContainText('引文一次找对')
+    await press('确认引文')
+    await expect(page.locator('.ed-stamp')).toContainText('引文首次选对')
     const marks = await page.locator('.ed-text mark').allTextContents()
     assert.deepEqual(marks.sort(), [row.proof, ...(row.corroboration ?? [])].sort(), row.id)
     citations += marks.length
@@ -123,13 +124,13 @@ try {
       console.log('printed', issue + 1, 'articles', index + 1, 'citations', citations)
     }
     await size()
-    if (index < articles.length - 1) await press(/^下一稿/)
+    if (index < articles.length - 1) await press(/^下一篇《/)
   }
   await expect(button('查看 N1 备考记录')).toBeVisible()
   await press('回到编辑部')
   await page.reload()
-  await expect(page.locator('.ed-mast')).toContainText('签发 160 / 160 篇')
-  await press(/两份稿件放在一起读/)
+  await expect(page.locator('.ed-mast')).toContainText('已签发 160/160 篇')
+  await press(/^跨文对读/)
   for (const pair of pairs) {
     await tap(page.locator('[data-feature="' + pair.id + '"]'))
     const source = page.locator('.pair-switch button')
@@ -142,8 +143,8 @@ try {
       )
       if (i < 2) await press('去第 ' + (i + 2) + ' 题')
     }
-    await press('提交这三题')
-    await expect(page.locator('.ed-stamp')).toContainText('答对 3 / 3')
+    await press('提交本组答案')
+    await expect(page.locator('.ed-stamp')).toContainText('首次交卷答对 3/3 题')
     for (const [i, question] of pair.questions.entries()) {
       await tap(page.locator('.pair-numbers button').nth(i))
       await expect(page.locator('.pair-notes')).toContainText(question.why)

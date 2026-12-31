@@ -1,5 +1,6 @@
 import { choiceCounts, spokenOptions, type Question } from './course'
 import type { Profile, Sitting } from './profile'
+import { takeKey } from './speechKeys'
 
 export const reserves = ['N1B', 'N1C'] as const
 export type Reserve = (typeof reserves)[number]
@@ -59,8 +60,16 @@ export function recordingKeys(q: Question, order = q.answers.map((_, i) => i)): 
   const specific = /^N1[BC]-\d+$/.test(q.id)
   const script = q.material.split('\n').map((text, i) => (specific ? q.id + ':line:' + i : text))
   if (q.type !== '即时应答') script.push(specific ? q.id + ':prompt' : q.prompt)
-  if (spokenOptions(q))
-    script.push(...order.map((i) => (specific ? q.id + ':choice:' + i : q.answers[i])))
+  if (spokenOptions(q)) {
+    // A reply also occurs in the third lesson. All responses to this
+    // prompt use mao, including the shared line, in any shuffled order.
+    const response = (i: number) => {
+      if (specific) return q.id + ':choice:' + i
+      if (q.id === 'N5-67') return takeKey(q.answers[i], 1, 'mao')
+      return q.answers[i]
+    }
+    script.push(...order.map(response))
+  }
   return script
 }
 

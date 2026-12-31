@@ -1,5 +1,6 @@
 import { createHash, randomBytes } from 'node:crypto'
 import { z } from 'zod'
+import { queryPlan } from './sql.mjs'
 
 const day = 86_400_000
 const sessionLife = day * 30
@@ -71,16 +72,42 @@ const dbInit = `
  ) STRICT;
 `
 export function createAccounts(db) {
-  db.exec('PRAGMA foreign_keys=ON;PRAGMA busy_timeout=5000;')
-  db.exec(dbInit)
+  const postgres = db.dialect === 'postgres'
+  if (!postgres) {
+    db.exec('PRAGMA foreign_keys=ON;PRAGMA busy_timeout=5000;')
+    db.exec(dbInit)
+  }
   const statement = (sql) => db.prepare(sql)
   const find = statement('SELECT id,version FROM accounts WHERE proof=?')
+  const create = statement('INSERT INTO accounts(id,proof,changed) VALUES(?,?,?)')
+  const issue = statement('INSERT INTO sessions(secret,owner,expires) VALUES(?,?,?)')
+  const receipt = statement('INSERT INTO revocations(credential,session) VALUES(?,?)')
+  // For sessions with the same expiry, retain the ten most recent logins.
+  const trim = statement(
+    `DELETE FROM sessions WHERE secret IN (
+      SELECT secret FROM sessions WHERE owner=? ORDER BY expires DESC,
+      ${postgres ? 'login_order DESC' : 'rowid DESC LIMIT -1'} OFFSET 10
+    )`,
+  )
   const login = statement('SELECT owner FROM sessions WHERE secret=? AND expires>?')
+  const revokeSession = statement(
+    'DELETE FROM sessions WHERE secret=(SELECT session FROM revocations WHERE credential=?)',
+  )
+  const logout = statement('DELETE FROM sessions WHERE secret=?')
+  const erase = statement('DELETE FROM accounts WHERE id=?')
+  const eraseUsage = statement('DELETE FROM usage WHERE owner=?')
+  const unregister = statement(
+    'DELETE FROM devices WHERE installation=? AND session IN (SELECT secret FROM sessions WHERE owner=?)',
+  )
+  const unbind = statement('DELETE FROM devices WHERE installation<>? AND (token=? OR session=?)')
+  const register = statement(
+    'INSERT INTO devices(session,platform,installation,token,updated) VALUES(?,?,?,?,?) ON CONFLICT(installation) DO UPDATE SET token=excluded.token,session=excluded.session,platform=excluded.platform,updated=excluded.updated',
+  )
   const snapshot = statement('SELECT version,changed,op,checksum FROM accounts WHERE id=?')
   const files = statement('SELECT slot,cipher FROM parts WHERE owner=? AND version>? ORDER BY slot')
   const sizes = statement('SELECT slot,length(cipher) AS size FROM parts WHERE owner=?')
   const write = statement(
-    'INSERT INTO parts VALUES(?,?,?,?) ON CONFLICT(owner,slot) DO UPDATE SET version=excluded.version,cipher=excluded.cipher',
+    'INSERT INTO parts(owner,slot,version,cipher) VALUES(?,?,?,?) ON CONFLICT(owner,slot) DO UPDATE SET version=excluded.version,cipher=excluded.cipher',
   )
   const bump = statement(
     'UPDATE accounts SET version=version+1, changed=?,op=?,checksum=? WHERE id=? AND version=?',
@@ -88,124 +115,114 @@ export function createAccounts(db) {
   const expire = statement('DELETE FROM sessions WHERE expires<=?')
   const cleanUsage = statement('DELETE FROM usage WHERE stamp<?')
   function purge(now = Date.now()) {
-    expire.run(now)
-    cleanUsage.run(Math.floor(now / day) - 1)
+    return queryPlan(db, function* () {
+      yield expire.run(now)
+      yield cleanUsage.run(Math.floor(now / day) - 1)
+    })
   }
-  function transact(fn) {
-    db.exec('BEGIN IMMEDIATE')
-    try {
-      const result = fn()
-      db.exec('COMMIT')
-      return result
-    } catch (e) {
-      db.exec('ROLLBACK')
-      throw e
-    }
-  }
-  function identify(authorization, now = Date.now()) {
+  function* identifySession(authorization, now) {
     const value = typeof authorization === 'string' && /^Bearer ([A-Za-z0-9_-]{43})$/.exec(authorization)
     if (!value) return
-    const secret = digest(value[1]),
-      owner = login.get(secret, now)?.owner
+    const secret = digest(value[1])
+    const owner = (yield login.get(secret, now))?.owner
     if (owner) return { owner, secret }
+  }
+  function identify(authorization, now = Date.now()) {
+    return queryPlan(
+      db,
+      function* () {
+        return yield* identifySession(authorization, now)
+      },
+      { readOnly: true },
+    )
   }
   const count = statement('SELECT used FROM usage WHERE owner=? AND kind=? AND stamp=?')
   const add = statement(
-    'INSERT INTO usage VALUES(?,?,?,1) ON CONFLICT(owner,kind,stamp) DO UPDATE SET used=used+1',
+    'INSERT INTO usage(owner,kind,stamp,used) VALUES(?,?,?,1) ON CONFLICT(owner,kind,stamp) DO UPDATE SET used=usage.used+1',
   )
   // A global cap also bounds spend across new accounts. Invalid or interrupted
   // calls consume one attempt, so an upstream timeout cannot bypass the cap.
   function reserve(owner, kind, now, personal, global) {
     const stamp = Math.floor(now / day)
-    return transact(() => {
+    return queryPlan(db, function* () {
       if (
-        (count.get(owner, kind, stamp)?.used ?? 0) >= personal ||
-        (count.get('*', kind, stamp)?.used ?? 0) >= global
+        ((yield count.get(owner, kind, stamp))?.used ?? 0) >= personal ||
+        ((yield count.get('*', kind, stamp))?.used ?? 0) >= global
       )
         return false
-      add.run(owner, kind, stamp)
-      add.run('*', kind, stamp)
+      yield add.run(owner, kind, stamp)
+      yield add.run('*', kind, stamp)
       return true
     })
   }
-  function run({ method, path, body, authorization, now = Date.now() }) {
+  function* run({ method, path, body, authorization, now = Date.now() }) {
     if (path === 'account/new' || path === 'account/login') {
       if (method !== 'POST') return invalidMethod()
       if (!signIn.safeParse(body).success || authorization) return bad()
       const hash = digest(body.proof)
-      let row = find.get(hash)
+      let row = yield find.get(hash)
       if (path === 'account/new') {
         if (row) return conflict()
         const id = randomBytes(16).toString('base64url')
-        statement('INSERT INTO accounts(id,proof,changed) VALUES(?,?,?)').run(id, hash, now)
+        yield create.run(id, hash, now)
         row = { id, version: 0 }
       }
       if (!row) return denied()
       const value = token(),
         revoke = token(),
+        secret = digest(value),
         expires = now + sessionLife
-      statement('INSERT INTO sessions VALUES(?,?,?)').run(digest(value), row.id, expires)
-      statement('INSERT INTO revocations VALUES(?,?)').run(digest(revoke), digest(value))
-      statement(
-        'DELETE FROM sessions WHERE secret IN (SELECT secret FROM sessions WHERE owner=? ORDER BY expires DESC,rowid DESC LIMIT -1 OFFSET 10)',
-      ).run(row.id)
+      yield issue.run(secret, row.id, expires)
+      yield receipt.run(digest(revoke), secret)
+      yield trim.run(row.id)
       return ok({ account: row.id, token: value, revoke, version: row.version, expires })
     }
     if (path === 'account/revoke') {
       if (method !== 'DELETE') return invalidMethod()
       if (authorization || !z.strictObject({ receipt: proof }).safeParse(body).success) return bad()
-      statement(
-        'DELETE FROM sessions WHERE secret=(SELECT session FROM revocations WHERE credential=?)',
-      ).run(digest(body.receipt))
+      yield revokeSession.run(digest(body.receipt))
       return ok({ ok: true })
     }
-    const access = identify(authorization, now)
+    const access = yield* identifySession(authorization, now)
     if (!access) return denied()
     const { owner, secret } = access
     if (path === 'account/logout') {
       if (method !== 'DELETE') return invalidMethod()
-      statement('DELETE FROM sessions WHERE secret=?').run(secret)
+      yield logout.run(secret)
       return ok({ ok: true })
     }
     if (path === 'account/delete') {
       if (method !== 'DELETE') return invalidMethod()
-      if (!signIn.safeParse(body).success || find.get(digest(body.proof))?.id !== owner)
+      if (!signIn.safeParse(body).success || (yield find.get(digest(body.proof)))?.id !== owner)
         return fail(403, 'proof')
-      statement('DELETE FROM accounts WHERE id=?').run(owner)
-      statement('DELETE FROM usage WHERE owner=?').run(owner)
+      yield erase.run(owner)
+      yield eraseUsage.run(owner)
       return ok({ ok: true })
     }
     if (path === 'push/device') {
       if (method === 'DELETE') {
         if (!device.safeParse(body).success) return bad()
-        statement(
-          'DELETE FROM devices WHERE installation=? AND session IN (SELECT secret FROM sessions WHERE owner=?)',
-        ).run(body.installation, owner)
+        yield unregister.run(body.installation, owner)
         return ok({ ok: true })
       }
       if (method !== 'PUT') return invalidMethod()
       if (!registration.safeParse(body).success) return bad()
       const { installation, platform, token: value } = body
       if (platform === 'ios' && !/^(?:[0-9a-fA-F]{2})+$/.test(value)) return bad()
-      statement('DELETE FROM devices WHERE installation<>? AND (token=? OR session=?)').run(
-        installation,
-        value,
-        secret,
-      )
-      statement(
-        'INSERT INTO devices VALUES(?,?,?,?,?) ON CONFLICT(installation) DO UPDATE SET token=excluded.token,session=excluded.session,platform=excluded.platform,updated=excluded.updated',
-      ).run(secret, platform, installation, value, now)
+      yield unbind.run(installation, value, secret)
+      yield register.run(secret, platform, installation, value, now)
       return ok({ ok: true })
     }
     if (path !== 'save' && path !== 'save/read') return fail(404, 'route')
-    const info = snapshot.get(owner)
+    const info = yield snapshot.get(owner)
     const version = info.version
     if (path === 'save/read' || method === 'GET') {
       if (path === 'save/read' && method !== 'POST') return invalidMethod()
       if (path === 'save/read' && !read.safeParse(body).success) return bad()
       const since = path === 'save/read' ? body.since : 0
       if (since > version) return conflict()
-      return ok({ version, at: info.changed, parts: files.all(owner, since).map((row) => ({ ...row })) })
+      const rows = yield files.all(owner, since)
+      return ok({ version, at: info.changed, parts: rows.map((row) => ({ ...row })) })
     }
     if (method !== 'PUT') return invalidMethod()
     if (!changes.safeParse(body).success) return bad()
@@ -214,12 +231,23 @@ export function createAccounts(db) {
     if (info.op === change) return info.checksum === hash ? ok({ version, at: info.changed }) : conflict()
     if (body.version !== version) return conflict()
     if (new Set(parts.map((p) => p.slot)).size !== parts.length) return bad()
-    const totals = new Map(sizes.all(owner).map((v) => [v.slot, v.size]))
+    const stored = yield sizes.all(owner)
+    const totals = new Map(stored.map((v) => [v.slot, v.size]))
     for (const part of parts) totals.set(part.slot, part.cipher.length)
     if ([...totals.values()].reduce((a, b) => a + b, 0) > limit) return fail(413, 'quota')
-    if (!bump.run(now, change, hash, owner, version).changes) return conflict()
-    for (const part of parts) write.run(owner, part.slot, version + 1, part.cipher)
+    if (!(yield bump.run(now, change, hash, owner, version)).changes) return conflict()
+    for (const part of parts) yield write.run(owner, part.slot, version + 1, part.cipher)
     return ok({ version: version + 1, at: now })
   }
-  return { purge, identify, reserve, handle: (req) => transact(() => run(req)) }
+  function handle(req) {
+    const readOnly = req.path === 'save/read' || (req.path === 'save' && req.method === 'GET')
+    return queryPlan(
+      db,
+      function* () {
+        return yield* run(req)
+      },
+      { readOnly },
+    )
+  }
+  return { purge, identify, reserve, handle }
 }

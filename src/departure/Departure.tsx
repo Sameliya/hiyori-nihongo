@@ -2,11 +2,13 @@ import { readRecord } from '../lib/domains'
 import { useEffect, useState } from 'react'
 import { ArrowLeft, ArrowRight, Check, ChevronRight, RotateCcw, Ticket } from 'lucide-react'
 import { cx, useApp } from '../lib/app'
-import { dayLabel, routes } from '../lib/course'
+import { routes } from '../lib/course'
+import { setPlacement } from '../station/progress'
+import { stationTitle, stationLabel, stationPlace, chapterLabel } from '../station/terminology'
 import { shuffle } from '../lib/exam'
 import { stop } from '../lib/voice'
 import { chapterFor, pageArt } from '../story/chapters'
-import { currentStop, journalDay, stopFor } from '../adventure/route'
+import { journalDay } from '../adventure/route'
 import { newSeed } from '../adventure/session'
 import { Picture } from '../ui/Loading'
 import { AudioSequence } from '../ui/AudioSequence'
@@ -16,9 +18,9 @@ import { changeGuide, guideKey, locate, messageKey, readGuide, type GuideAction 
 import './departure.css'
 
 const beginnings = [
-  [0, '刚学会读假名', '在车站买午饭'],
-  [2, '能听懂日常对话', '去港口帮忙演纸芝居'],
-  [4, '能读新闻和评论', '参与旧车站的布展'],
+  [0, '刚学会假名', '车站的午餐'],
+  [2, '能听懂日常对话', '港口的纸芝居'],
+  [4, '能读新闻和评论', '旧车站布展'],
 ] as const
 export function Departure() {
   const { p, go, confirm, locked } = useApp()
@@ -47,23 +49,30 @@ export function Departure() {
     setBusy(true)
     let updated = false
     const saved = await confirm((draft) => {
+      if (draft.created !== p.created) return
       updated = changeGuide(draft, raw, action)
+      if (!updated) return
+      if (action.type === 'start' && draft.onboarding === 'undecided') draft.onboarding = 'skipped'
+      if (action.type === 'next') {
+        const revised = readGuide(readRecord(draft, guideKey))
+        const destination = revised && locate(revised)
+        if (destination?.complete) setPlacement(draft, destination.route.start)
+      }
     })
     setBusy(false)
-    warn(saved && !updated ? '这份路书刚在别处更新，请按当前页继续。' : '')
+    warn(saved && !updated ? '另一页已更新进度，请从当前题目继续。' : '')
   }
   async function depart(n: number) {
-    if (busy) return
-    if (!locked) {
-      setBusy(true)
-      const saved = await confirm((draft) => {
-        draft.day = n
-        delete draft.drafts[currentStop]
-      })
-      setBusy(false)
-      if (!saved) return
-    }
-    go('journal/' + n)
+    if (disabled) return
+    setBusy(true)
+    let selected = false
+    const saved = await confirm((draft) => {
+      if (draft.created === p.created && readRecord(draft, guideKey) === raw)
+        selected = setPlacement(draft, n)
+    })
+    setBusy(false)
+    if (saved && selected) go('journal/' + n)
+    else warn('起点未保存，请核对进度后重试。')
   }
   return (
     <main className="departure narrow">
@@ -73,11 +82,11 @@ export function Departure() {
           回到手帐
         </button>
         <button onClick={() => go('postmap/' + day)}>
-          来信地图
+          旅途地图
           <ChevronRight />
         </button>
       </nav>
-      <h1>{status?.complete ? '你的起点' : '找个起点'}</h1>
+      <h1>{status?.complete ? '推荐起点' : '测一下当前水平'}</h1>
       {issue && (
         <p role="alert" className="feedback warn">
           {issue}
@@ -88,9 +97,9 @@ export function Departure() {
           <section className="route-slip stack">
             <div className="departure-letter">
               <Picture image="letter-haru" alt="柴犬小晴" />
-              <p>田中老师留了几张便条。先挑一件办得到的事，再看看从哪一站上车。</p>
+              <p>选出最接近你当前水平的一项。</p>
             </div>
-            <p>每组读一张便条、听一段留言，再替人传句话。最多三组，只用来帮你选课。</p>
+            <p>每组 3 题，读便条、听留言、传句话。最多 3 组，答完推荐起点。</p>
             <div className="ticket-list">
               {beginnings.map(([first, title, subtitle]) => (
                 <button
@@ -107,24 +116,24 @@ export function Departure() {
                 </button>
               ))}
             </div>
-            <button className="link" onClick={() => go('kana')}>
-              还不熟悉假名？先去五十音 <ArrowRight />
+            <button className="link" onClick={() => go('starter/0')}>
+              从五十音开始 <ArrowRight />
             </button>
           </section>
           <section className="departure-skip">
-            <h2 className="wash-title">我想自己选</h2>
+            <h2 className="wash-title">自己选起点</h2>
             {routes.map((r) => (
               <button key={r.level} onClick={() => void depart(r.start)}>
                 <strong>{r.level}</strong>
                 <span>
-                  {chapterFor(r.start).place} · {r.study}
+                  {r.study}（{stationPlace(r.start)}）
                 </span>
                 <ChevronRight />
               </button>
             ))}
             <button onClick={() => go('readiness')}>
               <strong>N1</strong>
-              <span>直接去备考</span>
+              <span>去备考</span>
               <ChevronRight />
             </button>
           </section>
@@ -134,29 +143,34 @@ export function Departure() {
           <Picture className="guide-photo" image={pageArt(target)} alt={chapterFor(target).place} />
           <div>
             <small>
-              {status.route.level} 课段 · {status.route.study}
+              {chapterLabel(target)}（{status.route.level}）
             </small>
             <h2>
-              {chapterFor(target).place} · {dayLabel(target)}
+              {stationLabel(target)} {stationTitle(target)}
             </h2>
           </div>
-          <p>从「{stopFor(target)?.title}」开始试试看。选好后，首页会翻到这里，之前学过的内容都保留。</p>
+          <p>
+            {p.onboarding === 'placed' && p.placement === target
+              ? '手帐已翻到这一站。'
+              : '建议从这一站开始。'}
+            {target > 1 ? '前面未学的站会标为“已跳过”，可随时补学。' : '从自我介绍开始，已有进度会保留。'}
+          </p>
           <button className="btn primary" disabled={busy} onClick={() => void depart(target)}>
-            从第 {target} 站出发
+            从{stationLabel(target)}出发
             <ArrowRight />
           </button>
           {target === 86 && (
             <button className="link" onClick={() => go('trial')}>
-              想多做些新题？试试 N1 短卷
+              做一份 N1 短卷
               <ArrowRight />
             </button>
           )}
-          <h3>刚才的差事</h3>
+          <h3>答题记录</h3>
           <p>
-            共试了 {s.answers.length} 件，独立听懂 {status.audible} 条留言
+            共 {s.answers.length} 题，未看原文听对 {status.audible} 题
             {status.helped ? '，看原文 ' + status.helped + ' 次' : ''}
-            {status.skip ? '，跳过 ' + status.skip + ' 件' : ''}
-            。这几道题只能帮你选起点，不能认定考试等级。
+            {status.skip ? '，跳过 ' + status.skip + ' 题' : ''}
+            。结果只用于推荐起点，不代表考试等级。
           </p>
           {status.indices.map((i, n) => {
             const old = s.answers[n],
@@ -170,9 +184,9 @@ export function Departure() {
                       ? '跳过'
                       : old.value === item.correct
                         ? old.shown
-                          ? '看过原文'
-                          : '已完成'
-                        : '再看看'}
+                          ? '看原文后答对'
+                          : '答对'
+                        : '答错'}
                   </small>
                 </summary>
                 <p lang="ja">{item.text}</p>
@@ -189,9 +203,9 @@ export function Departure() {
         <section className="route-slip stack" key={status.index}>
           <div className="row split">
             <small>
-              第 {1 + Math.floor(s.answers.length / 3)} 组 · {q.kind}
+              第 {1 + Math.floor(s.answers.length / 3)} 组（{q.kind}）
             </small>
-            <span>{(status.index % 3) + 1} / 3</span>
+            <span>第 {(status.index % 3) + 1}/3 题</span>
           </div>
           <h2>{q.title}</h2>
           <p>{q.prompt}</p>
@@ -206,7 +220,7 @@ export function Departure() {
               />
               {!s.current.shown && !review && (
                 <button disabled={disabled} className="link" onClick={() => void send({ type: 'show' })}>
-                  不方便听，看原文
+                  看原文（辅助）
                 </button>
               )}
             </div>
@@ -238,12 +252,12 @@ export function Departure() {
             <div className="guide-feedback stack" ref={feedback} role="status">
               <b>
                 {choice === -1
-                  ? '这件事先放一放'
+                  ? '已跳过'
                   : choice === q.correct
-                    ? '办好了'
+                    ? '答对了'
                     : audio
-                      ? '这里容易听岔'
-                      : '再读一遍这句'}
+                      ? '对照原文再听'
+                      : '再读一遍'}
               </b>
               <p>{q.why}</p>
               <button
@@ -251,7 +265,7 @@ export function Departure() {
                 disabled={disabled}
                 onClick={() => void send({ type: 'next' })}
               >
-                {status.index % 3 === 2 ? '看看下一站' : '下一件'}
+                {status.index % 3 === 2 ? '继续' : '下一题'}
                 <ArrowRight />
               </button>
             </div>
@@ -261,7 +275,7 @@ export function Departure() {
               disabled={disabled}
               onClick={() => void send({ type: 'answer', value: -1 })}
             >
-              不太确定，跳过
+              跳过这题
             </button>
           )}
         </section>

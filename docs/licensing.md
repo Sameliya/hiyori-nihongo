@@ -7,7 +7,7 @@
 | KanjiVG 假名 SVG 路径 | `licenses/kanjivg/strokes.json` 按字形索引，和 [源码数据](../src/data/strokes.json)逐字节一致。[说明文件](../public/licenses/kanjivg/NOTICE.txt)列作者、来源、修改及 CC BY-SA 3.0 Unported 链接。运行代码仍用只包含该数据的独立 `strokes-*.js` 模块 |
 | 词典及分词资料 | 词典数据以单独的分片发布。保留 [credits.txt](../public/credits.txt) 中 CC BY-SA 4.0、相关词典及例句来源。更新词典或替换例句时应再次核实来源与授权 |
 | 字体 | `fonts/OFL.txt` 和 `fonts/Journal-OFL.txt` 跟随静态包和原生资源。检查子集的命名及对应版权信息 |
-| 既有范读 | 保留现用 Open JTalk、HTS Voice「Mei」与授权说明。仅前两章及部分其他材料已有角色配音。暂停扩产，不能删除仍在使用的旧声库署名 |
+| 日语范读 | 当前发布包使用 AivisSpeech 三种音色。版本见 [素材说明](../public/credits.txt)，公开发行前分别核查音色和模型的使用条件。旧版范读保留在仓库中，原署名随素材保留 |
 | 原生依赖 | Capacitor 工程在 `www/credits.txt` 追加随锁文件核对的运行时许可。静态版不含这些原生组件 |
 | 美术与教学内容 | 场景、图标和道具保留 Blender 来源，原创稿件与练习按文件保留。上架前单独存放模型、声音供应商授权与项目素材的取得记录 |
 

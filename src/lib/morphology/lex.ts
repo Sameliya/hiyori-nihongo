@@ -395,7 +395,7 @@ export function describe(t: Morph) {
     aux: '助动成分',
     punct: '标点',
     unknown: '未确定',
-    copula: '判断',
+    copula: '系词',
   }
   const form: Record<Form, string> = {
     plain: '原形',
@@ -424,5 +424,5 @@ export function describe(t: Morph) {
     ambiguous: '可能或被动',
   }
   const inflect = isVerb(t) || t.pos === 'i' || t.pos === 'copula'
-  return [label[t.pos], voice[t.voice], inflect ? form[t.form] : ''].filter(Boolean).join(' · ')
+  return [label[t.pos], voice[t.voice], inflect ? form[t.form] : ''].filter(Boolean).join('、')
 }

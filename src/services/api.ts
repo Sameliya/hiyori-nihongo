@@ -2,7 +2,14 @@ import { useSyncExternalStore } from 'react'
 import { openDB } from 'idb'
 import { hasBundledCourse } from '../native/runtime'
 
-const offline = { cloud: false, pilot: false, push: false, coach: false, pronunciation: false }
+const offline = {
+  cloud: false,
+  pilot: false,
+  push: false,
+  coach: false,
+  pronunciation: false,
+  speech: false,
+}
 type Flags = typeof offline
 const flags = Object.keys(offline) as (keyof Flags)[]
 type State = { signedIn: boolean; account?: string; ready: boolean }
@@ -134,6 +141,8 @@ export async function forget(value: Access, clearCopy = false, queue = false) {
 // advertises its capabilities on the catalog response. Native bundles can pin
 // one HTTPS endpoint at packaging time. Never accept an endpoint from a URL.
 export function initServices(header: string | null) {
+  root = undefined
+  features = offline
   const preset = Reflect.get(window, '__HIYORI_SERVICES__') as
     (Partial<Flags> & { base?: string }) | undefined
   const names = (header || import.meta.env?.VITE_HIYORI_SERVICES || '')
@@ -141,6 +150,14 @@ export function initServices(header: string | null) {
     .map((s: string) => s.trim())
   const requested = { ...offline }
   for (const flag of flags) requested[flag] = preset ? preset[flag] === true : names.includes(flag)
+  // Only a live catalog from this site can opt in. A native API preset or
+  // a build-time feature list alone must never enable speech requests.
+  requested.speech =
+    !!header &&
+    names.includes('speech') &&
+    preset?.speech !== false &&
+    !hasBundledCourse() &&
+    !!globalThis.crypto?.subtle
   if (!flags.some((key) => requested[key])) {
     activate()
     return
@@ -181,6 +198,42 @@ export function initServices(header: string | null) {
   void restore()
 }
 
+export type SpeechVoice = import('../lib/speechKeys').CastVoice
+export type SpeechSpeed = import('../lib/speechKeys').TakeSpeed
+export const speechAvailable = () => features.speech && navigator.onLine !== false
+
+// This anonymous binary endpoint has no account session, text or recording.
+// Do not route it through the authenticated JSON API below.
+export async function speechClip(
+  id: string,
+  speed: SpeechSpeed,
+  voice: SpeechVoice | undefined,
+  signal: AbortSignal,
+) {
+  if (!root || !speechAvailable() || signal.aborted || !/^[a-f0-9]{64}$/.test(id)) return null
+  if (speed !== 1 && speed !== 0.8) return null
+  if (voice !== undefined && !['nise', 'kohaku', 'mao'].includes(voice)) return null
+  const res = await fetch(new URL('speech/clip', root), {
+    method: 'POST',
+    headers: { Accept: 'audio/wav', 'Content-Type': 'application/json' },
+    body: JSON.stringify({ id, speed, voice }),
+    credentials: 'omit',
+    mode: 'same-origin',
+    cache: 'no-store',
+    redirect: 'error',
+    // With no-referrer, WebKit sends Origin: null on same-origin POST.
+    // Keep the origin check intact without sending any lesson path.
+    referrerPolicy: 'strict-origin',
+    signal,
+  })
+  if (res.status !== 200 || !/^audio\/wav(?:;|$)/i.test(res.headers.get('Content-Type') || ''))
+    return null
+  const blob = await res.blob()
+  if (blob.size <= 44 || signal.aborted) return null
+  const header = await blob.slice(0, 12).text()
+  return header.startsWith('RIFF') && header.endsWith('WAVE') ? blob : null
+}
+
 type Options = {
   method?: 'POST' | 'GET' | 'DELETE' | 'PUT'
   body?: unknown
@@ -198,7 +251,7 @@ export class ServiceError extends Error {
 export async function api<T>(path: string, options: Options = {}): Promise<T> {
   const flag = path.split('/')[0]
   const enabled = flag === 'account' || flag === 'save' ? features.cloud : features[flag as keyof Flags]
-  if (!root || enabled !== true || !/^[a-z]+(?:\/[a-z]+)?$/.test(path))
+  if (!root || flag === 'speech' || enabled !== true || !/^[a-z]+(?:\/[a-z]+)?$/.test(path))
     throw new ServiceError(503, '这项服务暂未开放。')
   const user = current
   const anonymous = path === 'account/new' || path === 'account/login' || path === 'account/revoke'

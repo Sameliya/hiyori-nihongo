@@ -1,3 +1,4 @@
+import { dayLabel } from '../lib/course'
 import { readRecord } from '../lib/domains'
 import { examName } from '../lib/exam'
 import type { Profile } from '../lib/profile'
@@ -18,12 +19,12 @@ export function assessments(
     tasks.push({
       restricted: ticking,
       n1: isFull(a.id),
-      name: examName(a.id).replace(' · 完整模拟考', ''),
+      name: examName(a.id),
       route: 'exam/' + a.id,
       deadline: ticking ? a.deadline : undefined,
       detail: a.break
         ? '上一场已交，休息后再继续'
-        : '第 ' + (a.index + 1) + ' 题' + (ticking ? ' · 仍在计时' : ' · 已保存'),
+        : '第 ' + (a.index + 1) + ' 题' + (ticking ? '（计时中）' : '（已保存）'),
     })
   }
   for (const t of shorts) {
@@ -32,13 +33,13 @@ export function assessments(
     tasks.push({
       restricted: a.phase !== 'pause',
       n1: true,
-      name: '短卷 · ' + t.name,
+      name: '短卷《' + t.name + '》',
       route: 'trial/' + t.id,
       deadline: a.phase === 'writing' ? a.begin + duration : undefined,
       detail:
         a.phase === 'pause'
           ? '笔试已交，接着听留言'
-          : '第 ' + (a.index + 1) + ' 题' + (a.phase === 'writing' ? ' · 仍在计时' : ' · 听力'),
+          : '第 ' + (a.index + 1) + ' 题' + (a.phase === 'writing' ? '（计时中）' : '（听力）'),
     })
   }
   return tasks.sort(
@@ -57,7 +58,7 @@ export function currentWork(
     const r = readOffice(readRecord(p, officeKey(n)))?.round
     if (r && !finished(r))
       return {
-        name: '第 ' + n + ' 站 · 小邮局',
+        name: dayLabel(n) + '小邮局',
         route: 'office/' + n,
         detail: '接着投递第 ' + (r.results.length + 1) + ' 封',
       }

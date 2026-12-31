@@ -2,7 +2,7 @@ import type { Packet } from './types'
 
 export const packet: Packet = {
   id: 'design',
-  name: '工坊里的第二件样品',
+  name: '第二件样品',
   language: [
     {
       kind: '読み',

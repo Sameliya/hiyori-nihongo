@@ -128,7 +128,7 @@ export function run(args, author = buildCatalog) {
     const state = reviewState(rows, ledger)
     const summary = summarize(rows, state, ledger)
     const allEvidence = evidenceOf(state)
-    const evidence = allEvidence.baseline
+    const evidence = allEvidence[volumes[0].name]
     summary.volumes = Object.fromEntries(
       volumes.map((v) => [
         v.name,
@@ -142,7 +142,7 @@ export function run(args, author = buildCatalog) {
     summary.catalogVersion = digest(rows.map((r) => [r.id, r.version]))
     if (command === 'import' || !existsSync(file)) {
       const blank = evidenceOf(new Map())
-      writeAtomic(dir, 'evidence.json', blank.baseline)
+      writeAtomic(dir, 'evidence.json', blank[volumes[0].name])
       writeAtomic(dir, 'evidence-all.json', blank)
       writeAtomic(dir, 'ledger.json', ledger)
     }

@@ -1,8 +1,10 @@
 import { readRecord } from '../lib/domains'
 import { useEffect, useMemo, useState } from 'react'
 import { EditionLink } from '../edition'
-import { handoffStatus, SeasonFork } from '../regional'
-import { chapterFor, chapterNumber, letterPath, pageArt } from '../story/chapters'
+import { ChooseRoute, JournalFlow } from '../station/JournalFlow'
+import { stationLabel, stationPlace, stationTitle, chapterLabel, taskLabel } from '../station/terminology'
+import { stationProgress, stationTotals, needsOnboarding } from '../station/progress'
+import { chapterFor, letterPath, pageArt } from '../story/chapters'
 import { CastFace } from '../cast/CastFace'
 import { greeting, firstMark } from '../cast/replies'
 import { TodayLink } from '../today'
@@ -32,13 +34,12 @@ import {
 } from 'lucide-react'
 import { DutyLink } from '../duty/Book'
 import { currentWork } from '../study/resume'
-import { guideKey, locate, readGuide } from '../departure/guide'
 import { afterword } from '../adventure/afterword'
 import { adventurePath, stopFor } from '../adventure/route'
 import { recalls, recallPath } from '../adventure/memory'
 import { resume, sessionKey } from '../adventure/session'
-import { cx, dayPath, useApp } from '../lib/app'
-import { dayLabel, region, wordId } from '../lib/course'
+import { dayPath, useApp } from '../lib/app'
+import { region, wordId } from '../lib/course'
 import { completed, dayDone, stepNames } from '../lib/profile'
 import { officeKey, readOffice, finished } from '../postoffice/game'
 import { catalog, useLesson } from '../lib/resources'
@@ -63,42 +64,17 @@ export function Journal({ day, returnTo }: { day: number; returnTo?: string }) {
   const letter = postState(p, chapter)
   const beat = chapter.beats[day - chapter.start]
   const done = dayDone(p, day)
-  const step = stepNames.findIndex((s) => !p.steps[day]?.includes(s))
   const mission = stopFor(day)
   const record = mission ? resume(mission, readRecord(p, sessionKey(mission)), 0) : null
   const playing =
     !!mission && !!record && !!readRecord(p, sessionKey(mission)) && record.history.length < mission.steps
   const activeMission = mission && (playing || !record?.firstRun) ? mission : null
   const completedStory = afterword(lesson, record)
-  const atEnd = day === chapter.end
-  const readLetter = !letter.sent && atEnd
-  const handoff = handoffStatus(p, chapter.end)
-  const chooseShift = atEnd && !activeMission && !!completedStory && !handoff.completed
-  const resumeShift = handoff.underway && !chooseShift
-  const keepOnward = chooseShift && letter.sent
-  const nearEdition = day === 61 || day === 100 || (day === 60 && !!completedStory)
-  const nextMission =
-    !activeMission && completedStory && !readLetter && day < 100 ? stopFor(day + 1) : null
-  const finale = !!completedStory && day === 100 && letter.sent
+  const nearEdition = day === 61 || day === 100
+  const placeName = stationPlace(day)
+  const isFirst = day === 1 && needsOnboarding(p)
   const guest = greeting(day, !!completedStory)
   const imprint = record ? firstMark(p, day, record) : null
-  const next = activeMission
-    ? {
-        route: adventurePath(activeMission),
-        title: playing ? '继续委托 ' + ((record?.history.length ?? 0) + 1) + '/4' : activeMission.task,
-      }
-    : chooseShift
-      ? {
-          route: handoff.route,
-          title: handoff.underway ? '接着办 · ' + (handoff.stage + 1) + '/3' : handoff.title,
-        }
-      : readLetter
-        ? { route: letterPath(day), title: day === 100 ? '去迎新' : '回一封信' }
-        : nextMission
-          ? { route: adventurePath(nextMission), title: '下一站 · ' + nextMission.task }
-          : finale
-            ? { route: 'keepsakes/100', title: '翻看整本手帐' }
-            : null
   const saved = Object.values(p.items)
     .filter((t) => t.day === day)
     .sort((a, b) => b.at - a.at)
@@ -107,14 +83,14 @@ export function Journal({ day, returnTo }: { day: number; returnTo?: string }) {
   const progress = mail?.round
   const posted = Object.keys(mail?.ledger ?? {}).length
   const completedDays = completed(p)
-  const { count, pending, all } = useMemo(() => recalls(p), [p.drafts, p.domains])
+  const { pending, all } = useMemo(() => recalls(p), [p.drafts, p.domains])
   const group = visitPlan(pending, all, day)
   const excerpt = lesson.listen[0]
   const terms = (highlights[day] ?? [0, 1, 2]).map((i) => lesson.words[i]).filter(Boolean)
   const goDay = (n: number) => {
     go('journal/' + n)
   }
-  const notes = () => open('笔记', '', lesson.title, day)
+  const notes = () => open('笔记', '', stationTitle(day), day)
   useEffect(() => () => stop(), [day])
   useEffect(() => {
     if (returnTo === 'advanced' && opened)
@@ -137,16 +113,42 @@ export function Journal({ day, returnTo }: { day: number; returnTo?: string }) {
       clearInterval(timer)
     }
   }, [bookmark?.deadline])
-  const guide = readGuide(readRecord(p, guideKey))
-  const picking = guide && !locate(guide)?.complete
-  const learnedCore = !!p.steps[day]?.includes('新知')
-  const passedQuiz = !!p.steps[day]?.includes('小测')
-  const practicedSteps = ['听力', '口语', '精读', '写作'].filter((s) => p.steps[day]?.includes(s)).length
-  const isFreshStarter = day === 1 && !count && !completedDays.length && !p.log.length
-  const placeName = chapter.place.split('·').at(-1) ?? chapter.place
+  const flow = stationProgress(p, day, now)
+  const nextReview = flow.result.nextAt
+  useEffect(() => {
+    if (!nextReview || nextReview <= now) return
+    function tick() {
+      setNow(Date.now())
+    }
+    const timer = window.setTimeout(
+      tick,
+      Math.min(2147483647, Math.max(30, nextReview - Date.now() + 10)),
+    )
+    window.addEventListener('focus', tick)
+    document.addEventListener('visibilitychange', tick)
+    return () => {
+      clearTimeout(timer)
+      window.removeEventListener('focus', tick)
+      document.removeEventListener('visibilitychange', tick)
+    }
+  }, [nextReview, now])
+  const totals = useMemo(
+    () => stationTotals(p),
+    [
+      p.steps,
+      p.domains?.adventure,
+      p.drafts,
+      p.checkpoints,
+      p.starter,
+      p.placement,
+      p.onboarding,
+      p.legacyStations,
+    ],
+  )
+  const initial = flow.needsKana ? 'starter/0' : flow.nextPath
 
   return (
-    <main className="journal daily-leaf" aria-label="旅行手帐">
+    <main className="journal daily-leaf" data-first={isFirst} aria-label="旅行手帐">
       <div className="journal-paper">
         <section className="journal-intro">
           <div className="leaf-toolbar">
@@ -159,7 +161,7 @@ export function Journal({ day, returnTo }: { day: number; returnTo?: string }) {
                 <ChevronLeft />
               </button>
               <button className="journal-day" onClick={() => pick(true)}>
-                {dayLabel(day)}
+                {stationLabel(day)}
               </button>
               <button disabled={day === 100} onClick={() => goDay(day + 1)} aria-label="下一页">
                 <ChevronRight />
@@ -171,14 +173,12 @@ export function Journal({ day, returnTo }: { day: number; returnTo?: string }) {
               className="journal-photo"
               aria-label={
                 completedStory
-                  ? '翻看第 ' + day + ' 站的照片'
-                  : mission
-                    ? '进入委托：' + mission.task
-                    : '查看明信片和来信'
+                  ? '已收下，翻看' + stationLabel(day) + '的照片'
+                  : isFirst
+                    ? '从五十音开始'
+                    : flow.nextLabel
               }
-              onClick={() =>
-                go(completedStory ? 'photos/' + day : mission ? adventurePath(mission) : letterPath(day))
-              }
+              onClick={() => go(completedStory ? 'photos/' + day : isFirst ? 'starter/0' : initial)}
             >
               <Picture key={day} image={pageArt(day)} alt="" />
               {completedStory && <span className="photo-mark">已收下</span>}
@@ -192,139 +192,35 @@ export function Journal({ day, returnTo }: { day: number; returnTo?: string }) {
             )}
             <button className="journal-place" onClick={() => go('map/' + day)}>
               <MapPin />
-              {placeName} · {area.level}
+              {placeName}
             </button>
           </div>
           <div className="journal-story">
             <button className="journal-chapter" onClick={() => go(letterPath(day))}>
               {letter.sent ? <MailOpen /> : <Mail />}
-              <span>
-                第 {chapterNumber(chapter)} 章 · {chapter.title}
-              </span>
+              <span>{chapterLabel(day)}</span>
               <ChevronRight />
             </button>
-            <h1>{lesson.title}</h1>
-            <p className="journal-target">
-              <span>本课核心</span>
-              <strong lang="ja">{lesson.grammar.name}</strong>
-              <small>
-                {lesson.words.length} 个新词 · {lesson.grammar.tag}
-              </small>
-            </p>
-            <p className="journal-lead">
-              {completedStory ||
-                (day === 1
-                  ? '田中老师递来一本接力手帐。先学完今天的自我介绍，再去帮小晴把捡到的车票交还失主。'
-                  : day === 100 && !letter.sent && p.drafts[understoodKey] !== 'phone'
-                    ? '开门前，林把昨晚那张地图推到你面前。“他只说了半句。换了你，会怎么接？”'
-                    : beat)}
-            </p>
-          </div>
-          {(isFreshStarter || picking) && (
-            <div className="starter-strip" aria-label="新手入门分流">
-              <button className="starter-card" onClick={() => go('kana')}>
-                <b>零基础？先学五十音</b>
-                <small>认假名、听发音与描红</small>
-              </button>
-              <button className="starter-card" onClick={() => go('departure')}>
-                <b>{picking ? '接着找起点' : '学过日语？找个起点'}</b>
-                <small>三组小任务跳过已会内容</small>
-              </button>
-            </div>
-          )}
-          <div className="station-flow journal-action journal-routes" aria-label="本站学练测路线">
-            <div className={cx('flow-step', !learnedCore && 'flow-next', learnedCore && 'flow-done')}>
-              <span className="flow-badge">01 学</span>
-              <div className="flow-copy">
-                <strong>新词与语法</strong>
-                <small>
-                  {learnedCore
-                    ? practicedSteps
-                      ? '已学新知，已练 ' + practicedSteps + '/4 项技能'
-                      : '已学完本课新知'
-                    : '先花 3 分钟掌握「' + lesson.grammar.name + '」'}
-                </small>
-              </div>
-              <button
-                className={cx('journal-lesson', !learnedCore ? 'btn primary' : 'btn secondary')}
-                onClick={() => go(dayPath(day, Math.max(0, step)))}
-              >
-                {done ? '重温本课' : step > 0 ? '继续学习' : '开始学习'}
-              </button>
-            </div>
-            {next && (
-              <div
-                className={cx(
-                  'flow-step',
-                  learnedCore && !completedStory && 'flow-next',
-                  completedStory && !chooseShift && !readLetter && 'flow-done',
-                )}
-              >
-                <span className="flow-badge">02 练</span>
-                <div className="flow-copy">
-                  <strong>情境闯关</strong>
-                  <small>
-                    {playing
-                      ? '进行中 · 第 ' + ((record?.history.length ?? 0) + 1) + ' / 4 步'
-                      : completedStory
-                        ? '已完成本站委托，可继续推进'
-                        : '在' + placeName + '场景里实战运用本课日语'}
-                  </small>
-                </div>
-                <button
-                  className={cx(
-                    'journal-start',
-                    learnedCore ? 'btn primary' : 'btn secondary',
-                    !!nextMission && !chooseShift && 'journal-onward',
-                  )}
-                  onClick={() => go(next.route)}
-                >
-                  {next.title}
-                  <ArrowRight />
-                </button>
-              </div>
+            <h1>{stationTitle(day)}</h1>
+            {!isFirst && (
+              <p className="journal-target">
+                <span>句式</span>
+                <strong lang="ja">{lesson.grammar.name}</strong>
+                <small>{area.level}</small>
+              </p>
             )}
-            <div
-              className={cx(
-                'flow-step',
-                learnedCore && completedStory && !passedQuiz && 'flow-next',
-                passedQuiz && 'flow-done',
-              )}
-            >
-              <span className="flow-badge">03 测</span>
-              <div className="flow-copy">
-                <strong>过关小测</strong>
-                <small>{passedQuiz ? '已通过本课检验' : '3 道情境题检测是否真正掌握'}</small>
-              </div>
-              <button
-                className={cx(
-                  'btn',
-                  learnedCore && completedStory && !passedQuiz ? 'primary' : 'secondary',
-                )}
-                onClick={() => go(dayPath(day, 5))}
-              >
-                {passedQuiz ? '再测一次' : '去做小测'}
-              </button>
-            </div>
-            {resumeShift && (
-              <button className="link journal-handoff" onClick={() => go(handoff.route)}>
-                继续本章交接单 · 已办 {handoff.stage}/3 <ChevronRight />
-              </button>
+            {!isFirst && (
+              <p className="journal-lead">
+                {completedStory ||
+                  (day === 1
+                    ? '小晴捡到一张车票。先听听两位旅客怎么介绍自己。'
+                    : day === 100 && !letter.sent && p.drafts[understoodKey] !== 'phone'
+                      ? '开门前，林把昨晚那张地图推到你面前。“他只说了半句。换了你，会怎么接？”'
+                      : beat)}
+              </p>
             )}
-            {keepOnward ? (
-              <SeasonFork day={day}>
-                <button
-                  className="link journal-onward"
-                  onClick={() => go(nextMission ? adventurePath(nextMission) : 'keepsakes/100')}
-                >
-                  {nextMission ? '下一站 · ' + nextMission.task : '翻看整本手帐'}
-                  <ArrowRight />
-                </button>
-              </SeasonFork>
-            ) : nearEdition ? (
-              <EditionLink />
-            ) : null}
           </div>
+          {isFirst ? <ChooseRoute /> : <JournalFlow d={lesson} now={now} />}
           {bookmark ? (
             <button className="journal-recall journal-resume" onClick={() => go(bookmark.route)}>
               <Bookmark />
@@ -337,7 +233,7 @@ export function Journal({ day, returnTo }: { day: number; returnTo?: string }) {
               <ChevronRight />
             </button>
           ) : (
-            <TodayLink />
+            !isFirst && <TodayLink />
           )}
           <div className="leaf-footer">
             <button onClick={() => go('kana')}>
@@ -347,15 +243,18 @@ export function Journal({ day, returnTo }: { day: number; returnTo?: string }) {
               <Mail /> 信箱
             </button>
             <button onClick={() => go('keepsakes/' + day)}>
-              <Stamp /> 旅途收藏
+              <Stamp /> 旅途纪念
             </button>
           </div>
         </section>
       </div>
       <div className="travel-progress journal-progress">
-        <span>走过 {count} 站</span>
-        <progress aria-label="百日进度" value={completedDays.length} max={100} />
-        <span>已学完 {completedDays.length} / 100 课</span>
+        <span>通关 {totals.cleared}/100 站</span>
+        <progress aria-label="百站进度" value={totals.cleared} max={100} />
+        <span>掌握印 {totals.mastered}</span>
+        <span className="visually-hidden course-count" data-count={completedDays.length}>
+          全套加练 {completedDays.length} 课
+        </span>
       </div>
       <button
         className="leaf-more"
@@ -366,7 +265,7 @@ export function Journal({ day, returnTo }: { day: number; returnTo?: string }) {
           folding(!opened)
         }}
       >
-        <span>这一页的练习与笔记</span>
+        <span>本页笔记与词汇</span>
         <ChevronDown />
       </button>
       {day >= 61 && !nearEdition && <EditionLink />}
@@ -388,18 +287,13 @@ export function Journal({ day, returnTo }: { day: number; returnTo?: string }) {
                 笔记
               </button>
             </div>
-            {imprint && day <= 11 && <p className="ink-receipt">初到这站 · {imprint}</p>}
-            {(picking || (day === 1 && !count && !guide)) && (
-              <button className="journal-depart" onClick={() => go('departure')}>
-                {picking ? '接着找起点' : '学过日语？找个起点'} <ChevronRight size={15} />
-              </button>
-            )}
+            {imprint && day <= 11 && <p className="ink-receipt">初次到访，{imprint}</p>}
             <DutyLink source={day} />
             {pending.length > 0 && (
               <button className="journal-recall" onClick={() => go(recallPath(day))}>
                 <History />{' '}
                 {pending.length > 3
-                  ? '回访三站 · 从' + chapterFor(group[0].day).place.split('·').at(-1) + '开始'
+                  ? '从' + stationPlace(group[0].day) + '起回访三站'
                   : pending.length + ' 站等你回访'}{' '}
                 <ChevronRight />
               </button>
@@ -409,7 +303,7 @@ export function Journal({ day, returnTo }: { day: number; returnTo?: string }) {
           <section className="journal-entries">
             <div className="journal-practice">
               <div className="journal-words">
-                <h2 className="wash-title">旅途中的日语</h2>
+                <h2 className="wash-title">本站词汇</h2>
                 {terms.map((w) => (
                   <div key={wordId(w)} className="journal-term">
                     <button onClick={() => open('词典', w.term, w.example, day)}>
@@ -421,11 +315,11 @@ export function Journal({ day, returnTo }: { day: number; returnTo?: string }) {
                 ))}
               </div>
               <aside className="journal-memo">
-                <h2>这一站</h2>
+                <h2>本站练习</h2>
                 {[0, 1, 3].map((i) => (
                   <button key={i} onClick={() => go(dayPath(day, i))}>
                     <span aria-hidden="true">{p.steps[day]?.includes(stepNames[i]) && <Check />}</span>
-                    {['学新词', '听会话', '', '读课文'][i]}
+                    {['词句', '听写', '', '阅读'][i]}
                     {p.steps[day]?.includes(stepNames[i]) && (
                       <span className="visually-hidden">已完成</span>
                     )}
@@ -437,7 +331,7 @@ export function Journal({ day, returnTo }: { day: number; returnTo?: string }) {
                 >
                   {(mission && !activeMission ? record?.firstRun : letter.sent) ? <Stamp /> : <Flag />}
                   {mission && !activeMission
-                    ? mission.task
+                    ? taskLabel(mission.day)
                     : letter.sent
                       ? '重读来信'
                       : day > 91 && day < 100
@@ -452,10 +346,10 @@ export function Journal({ day, returnTo }: { day: number; returnTo?: string }) {
                 <strong>车站小邮局</strong>
                 <small>
                   {progress && !finished(progress)
-                    ? '继续投递 · ' + progress.results.length + ' / ' + progress.ids.length * 2
+                    ? '已投递 ' + progress.results.length + '/' + progress.ids.length * 2
                     : posted
-                      ? '本袋已寄 ' + posted + ' / ' + catalog.voice.mailbags[day - 1].count + ' 词'
-                      : '听词投递，再写假名'}
+                      ? '已寄 ' + posted + '/' + catalog.voice.mailbags[day - 1].count + ' 词'
+                      : '听词写假名'}
                 </small>
               </span>
               <ChevronRight />
@@ -463,7 +357,7 @@ export function Journal({ day, returnTo }: { day: number; returnTo?: string }) {
             {day >= 61 && (
               <button className="journal-recall" onClick={() => go('press/' + day)}>
                 <Newspaper size={18} />
-                沿途小报 · 校对三句话
+                校对沿途小报
                 <ChevronRight size={18} />
               </button>
             )}
@@ -471,7 +365,7 @@ export function Journal({ day, returnTo }: { day: number; returnTo?: string }) {
               <h2 className="wash-title">今日一句</h2>
               <div className="row">
                 <Japanese text={excerpt.jp} day={day} show={p.furigana} />
-                <AudioButton text={excerpt.jp} label="听本课第一句" icon speed={p.speed} />
+                <AudioButton text={excerpt.jp} label="听第一句" icon speed={p.speed} />
               </div>
               <p>{excerpt.zh}</p>
             </div>
@@ -481,16 +375,14 @@ export function Journal({ day, returnTo }: { day: number; returnTo?: string }) {
             >
               <Picture className="journal-dog" image="letter-haru" alt="" />
               <span>
-                <strong>
-                  {activeNote ? '我的笔记' : saved.length ? '这一页的收藏' : '给自己留句话'}
-                </strong>
+                <strong>{activeNote ? '我的笔记' : saved.length ? '本页收藏' : '写笔记'}</strong>
                 <span>
                   {activeNote ||
                     saved
                       .slice(0, 3)
                       .map((t) => t.front)
                       .join('、') ||
-                    '点这里写下今天想记住的事。'}
+                    '记下今天的一句话'}
                 </span>
               </span>
               <PencilLine />

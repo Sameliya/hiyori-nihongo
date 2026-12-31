@@ -12,6 +12,8 @@ sourcemaps/** linguist-generated=true
 src/data/voice-*.json linguist-generated=true
 public/*.json linguist-generated=true
 public/voice/** linguist-generated=true
+public/aivis-voice/** linguist-generated=true
+public/aivis-clock/** linguist-generated=true
 
 # Recognize the existing Windows endings of the lexicon manuscripts without converting them.
 content/glossary/*.txt whitespace=cr-at-eol,blank-at-eol,blank-at-eof,space-before-tab

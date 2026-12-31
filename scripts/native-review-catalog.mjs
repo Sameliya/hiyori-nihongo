@@ -16,6 +16,8 @@ import { middle } from '../src/story/middle.ts'
 import { north } from '../src/story/north.ts'
 import { examLines, examSchedule } from './vertex-exams.ts'
 import { trackPlacements } from './native-review-clock.mjs'
+import { inventory as aivisInventory } from './aivis/plan.mjs'
+import { verifyVolume } from './aivis/library.mjs'
 import { clipSignature, digest, sha256 } from './native-review-evidence.mjs'
 
 const read = (f) => readFileSync(f, 'utf8').replace(/^\uFEFF/, '')
@@ -207,6 +209,7 @@ function lessonIndex(keys) {
     scene(c.speak[1], 'P', '口语')
     scene(c.grammar.example, 'G', '语法')
     scene(c.translation[1], 'T', '翻译')
+    scene(c.essay[2], 'E', '写作范例')
   }
   return { scenes, lexicon }
 }
@@ -371,6 +374,29 @@ function shortPaper(tape, printed) {
   return parts
 }
 
+// Source labels for the additional Aivis-only review positions. A line's
+// spoken text is distinct from both the public lookup key and the worksheet ID.
+const supplements = {
+  slow: '慢速范读',
+  shadow: '跟读范读',
+  edition: '听力来稿',
+  contrast: '中日同形词',
+  examples: '词典例句',
+  gloss: '补充词汇',
+  kana: '假名与例句',
+  kanji: '汉字',
+  onyomi: '汉字音读',
+  talk: '对话',
+  teaching: '词头',
+  travel: '支线与来信',
+  departure: '定级留言',
+  press: '小报',
+  typecase: '汉字与例句',
+  examN2: 'N2 听力',
+  examN3: 'N3 听力',
+  examN4: 'N4 听力',
+  examN5: 'N5 听力',
+}
 function context(tape, scenes, lexicon, exam) {
   const { key, group } = tape
   if (group === 'trial') {
@@ -393,6 +419,23 @@ function context(tape, scenes, lexicon, exam) {
     assert(item?.lexicon === group, key)
     assert.equal(tape.parts[0].text, group === 'word' ? item.term : item.example)
     return () => [{ source: item.source, component: group === 'word' ? '词头' : '例句' }]
+  }
+  if (Object.hasOwn(supplements, group)) {
+    const source =
+      tape.base && scenes.has(tape.base)
+        ? scenes.get(tape.base)[0].source
+        : group === 'edition'
+          ? 'content/edition/' + key.split(':')[1].split('-')[0] + '.ts#' + key
+          : group === 'typecase'
+            ? 'content/typecase/'
+            : group === 'press'
+              ? 'content/press/'
+              : group === 'departure'
+                ? 'src/departure/cards.ts'
+                : group === 'travel' || tape.base
+                  ? 'src/data/errands.ts'
+                  : 'content/voice-' + group + '.json'
+    return () => [{ source, component: supplements[group] }]
   }
   const contexts = sourceForScene(tape, scenes)
   return () => contexts.map(({ slot, ...rest }) => ({ ...rest, component: slot }))
@@ -475,7 +518,14 @@ function tapeRows(tape, volume, authors) {
     const fields = {
       scope,
       volume: volume.name,
-      level: ['trial', 'exam'].includes(scope) ? 'N1' : region(day).level,
+      level:
+        ['trial', 'exam'].includes(scope) || group === 'edition'
+          ? 'N1'
+          : day
+            ? region(day).level
+            : group.startsWith('examN')
+              ? group.slice(4)
+              : '',
       day: ['trial', 'exam'].includes(scope) ? '' : day,
       group,
       mode: 'audio',
@@ -491,7 +541,7 @@ function tapeRows(tape, volume, authors) {
       ...(clip.accent
         ? {
             pitch: clip.accent.pattern,
-            accentSource: vertex + 'manifest.json#' + key + '.accent',
+            accentSource: pack.replace(/data\.pack$/, 'manifest.json#') + key + '.accent',
             pitchHz: clip.accent.medianHz,
           }
         : {}),
@@ -501,8 +551,8 @@ function tapeRows(tape, volume, authors) {
       text: part.text,
       spoken: intended,
       role: part.role,
-      voice: manifest.voices[part.role],
-      take: cut.take,
+      voice: cut.voice ?? manifest.voices[part.role],
+      take: cut.speed ? String(cut.speed) + '×' : cut.take,
       uses,
       tracks,
       sampleRate: rate,
@@ -521,6 +571,7 @@ function tapeRows(tape, volume, authors) {
     // Trial questions can start and end with the same prompt, but their
     // positions are independently reviewable. Use the tape ID for all parts.
     if (group === 'trial') fields.id = key + ':' + i
+    if (Object.hasOwn(supplements, group)) fields.id = group + ':' + code(key) + ':' + i
     return annotate(fields, item)
   })
   const pad = ((group === 'trial' ? 25 : 65) * rate) / 1000
@@ -567,6 +618,20 @@ function legacyRow(key, item, hashRange) {
 // particular a future script order is neither a recording nor an approval.
 function volumesForReview() {
   const result = []
+  if (existsSync('public/aivis-voice')) {
+    const { entries } = aivisInventory()
+    const volumes = Map.groupBy([...entries.values()], (t) => t.volume)
+    for (const [name, scripts] of volumes) {
+      const root = 'public/aivis-voice/' + name + '/'
+      const manifest = json(root + 'manifest.json'),
+        index = json(root + 'index.json')
+      const pack = root + 'data.pack'
+      verifyVolume(scripts, manifest, index, readFileSync(pack))
+      const tapes = scripts.map((t) => ({ ...t, group: t.kind }))
+      result.push({ name, manifest, index, pack, tapes })
+    }
+    return result
+  }
   function include(name, root, tapes) {
     const manifest = json(root + 'manifest.json')
     const index = json(root + 'index.json')
@@ -593,7 +658,7 @@ function volumesForReview() {
  * Both course and scene uses of a shared example point to the same row. */
 export function buildCatalog(hashRange = readDigest) {
   const volumes = volumesForReview()
-  const manifest = volumes[0].manifest
+  const manifest = (volumes.find((v) => v.name === 'exam') ?? volumes[0]).manifest
   const all = volumes.flatMap((v) => Object.keys(v.index))
   const selected = new Set(all)
   assert.equal(selected.size, all.length, '多个卷引用了同一录音键')

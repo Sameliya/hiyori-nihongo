@@ -1,4 +1,8 @@
-import { vertexVoices, vertexClocks } from './vertex-library.mjs'
+import { aivisLibrary, aivisClocks } from './aivis/library.mjs'
+import { voices } from './aivis/plan.mjs'
+import { takeKey } from '../src/lib/speechKeys.ts'
+import { clip as dispatchClip } from '../src/edition/engine.ts'
+import { errands } from '../src/data/errands.ts'
 // Verify the bytes shipped, not just the unbuilt authoring inputs.
 import { reservePaper, readAudio, verifyEdition } from './reserve.ts'
 import { reserves, fullPapers, recordingKeys } from '../src/lib/editions.ts'
@@ -22,6 +26,7 @@ import { packets } from '../content/trial/index.ts'
 import { trialCheck } from '../src/trial/engine.ts'
 import { tapeKey as dutyTape } from '../src/duty/record.ts'
 import { byDay, routeFor } from '../content/journey/index.ts'
+import { planFor } from '../content/station/index.ts'
 import { chapters, pageArt } from '../src/story/chapters.ts'
 import { stationCards } from '../src/departure/cards.ts'
 import { papers as issues } from '../content/press/index.ts'
@@ -102,10 +107,12 @@ for (const [entries, source] of [
     assert.deepEqual(row, decode(entry.path))
     assert.equal(row.title, entry.title)
     assert.equal(entry.desk, typeof row.id === 'string' ? row.id.split('-')[0] : row.desk)
-    if (typeof row.id === 'string') assert.equal(entry.recorded, false)
+    if (typeof row.id === 'string') assert.equal(entry.recorded, row.mode === 'listen')
     const bytes = delivery(entry.path).length
-    assert.equal(entry.download.bytes, bytes)
-    assert.deepEqual(decode(entry.download.path), [[entry.path, bytes]])
+    if (!entry.recorded) {
+      assert.equal(entry.download.bytes, bytes)
+      assert.deepEqual(decode(entry.download.path), [[entry.path, bytes]])
+    }
     assert.equal(lengths[entry.path], bytes)
     assert(lengths[entry.download.path])
     assert(!JSON.stringify(entry).includes('passage'))
@@ -228,15 +235,32 @@ for (const [key, [offset, size]] of Object.entries(read('public/travel-voice/ind
   assert(!rawClips.has(key))
   rawClips.set(key, sha(travel.subarray(offset, offset + size)))
 }
-const replacements = vertexVoices()
-const newTracks = vertexClocks(replacements)
+const {
+  recordings: replacements,
+  entries: takes,
+  aliases,
+  original,
+  core: courseCount,
+  shadow,
+  side,
+} = aivisLibrary()
+const newTracks = aivisClocks(replacements)
+assert.equal(app.voice.takes, true)
+assert.equal(rawClips.size, original)
+for (const [key, old] of rawClips) {
+  assert(replacements.has(key), 'Missing Aivis recording')
+  assert.notEqual(sha(replacements.get(key)), old, 'Legacy audio still selected')
+}
 for (const id of fullPapers) {
   assert.deepEqual(app.voice.editions[id].timeline, newTracks[id].timeline)
   assert(delivery(app.voice.editions[id].path).equals(newTracks[id].track))
 }
 for (const [key, buf] of replacements) {
   if (key.startsWith('n1-reserve-cue:')) continue
-  assert(rawClips.has(key), 'Cast recording has no source: ' + key)
+  assert(
+    rawClips.has(key) || key.startsWith('edition:') || key.startsWith('take:'),
+    'Unplanned recording',
+  )
   rawClips.set(key, sha(buf))
 }
 assert.equal(
@@ -257,11 +281,26 @@ for (const [key, hash] of rawClips) {
   if (!packs.has(path)) packs.set(path, delivery(path))
   const bytes = packs.get(path)
   assert.equal(sha(bytes.subarray(start, start + len)), hash, key.slice(0, 70))
-  if (/^[^・\n]+・[ぁ-ゖー]+$/.test(key)) {
+  if (/^[^\n]+・[ぁ-ゖー]+$/.test(key)) {
     highest = Math.max(highest, bytes.length)
     words++
     assert(bytes.length <= 56000, 'Oversize word pack: ' + path)
   }
+}
+for (const [alias, key] of aliases) {
+  assert.deepEqual(tables[bucket(alias)][alias], tables[bucket(key)][key])
+}
+for (const entry of app.edition.filter((r) => r.recorded)) {
+  const key = dispatchClip(entry.id)
+  const required = [entry.path, app.voice.paths[bucket(key)], pathFor(key)]
+  assert.deepEqual(
+    decode(entry.download.path),
+    required.map((path) => [path, lengths[path]]),
+  )
+  assert.equal(
+    entry.download.bytes,
+    required.reduce((total, path) => total + lengths[path], 0),
+  )
 }
 assert.equal(packs.size, files.filter((f) => /^voice\/.*\.pack$/.test(f)).length)
 assert.equal(packs.size + tables.length, files.filter((f) => f.endsWith('.pack')).length)
@@ -534,7 +573,9 @@ for (const [ix, zone] of routes.entries()) {
   for (const [path, bytes] of manifest) assert.equal(bytes, lengths[path])
   for (const row of app.directory.filter((d) => d.day >= zone.start && d.day <= zone.end)) {
     const data = decode(row.path),
-      { syntax, paragraphs, ...course } = data.lesson
+      { syntax, paragraphs, station, ...course } = data.lesson
+    assert.deepEqual(station, planFor(row.day))
+    assert.equal(row.topic, station.topic)
     assert.deepEqual(course, { ...lib.courses[row.day - 1], ...routeFor(row.day) })
     assert.equal(row.stop?.task, byDay.get(row.day)?.action)
     assert.equal(row.stop?.title, byDay.get(row.day)?.title)
@@ -554,6 +595,24 @@ for (const [ix, zone] of routes.entries()) {
       assert(main.has(pathFor(key)), 'Missing region clip for ' + zone.zone + ' ' + key.slice(0, 36))
       assert(main.has(app.voice.paths[bucket(key)]))
     }
+  }
+  const standards = lib.courses
+    .filter((c) => c.day >= zone.start && c.day <= zone.end)
+    .flatMap((c) => [c.speak[1], c.grammar.example, c.listen[0].jp])
+  standards.push(errands[ix].reply)
+  for (const text of standards) {
+    const fingerprints = new Set()
+    for (const voice of [undefined, ...voices])
+      for (const rate of [1, 0.8]) {
+        const key = takeKey(text, rate, voice)
+        if (voice) fingerprints.add(rawClips.get(key))
+        const requested = voice ? stored : main
+        assert(
+          requested.has(pathFor(key)) && requested.has(app.voice.paths[bucket(key)]),
+          'Incomplete offline shadowing',
+        )
+      }
+    assert.equal(fingerprints.size, voices.length * 2, 'Every named model needs six distinct recordings')
   }
   regions.push({
     zone: zone.zone,
@@ -604,9 +663,13 @@ const summary = {
   audio: {
     shards: tables.length,
     byteIdenticalClips: rawClips.size,
-    vertexKeys: replacements.size,
-    vertexClips: [...replacements.keys()].filter((k) => rawClips.has(k)).length,
-    vertexTracks: Object.keys(newTracks).length,
+    originalKeys: original,
+    aivisClips: takes.size,
+    aivisTracks: Object.keys(newTracks).length,
+    alternateVoiceAliases: aliases.size,
+    courseKeys: courseCount,
+    shadowModels: shadow + side,
+    newDispatches: app.edition.filter((e) => e.recorded).length,
     voiceIndexBytes: app.voice.paths.reduce((n, path) => n + size(path), 0),
     duplicateSourceKeys: duplicateKeys,
     packedFiles: packs.size,

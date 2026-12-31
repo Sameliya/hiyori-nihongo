@@ -1,5 +1,6 @@
 import { quiet } from '../../scripts/quiet-media.mjs'
 import { test, expect, record } from '../observe'
+import { planFor } from '../../content/station'
 import { readSources } from '../../scripts/parse'
 const { courses } = readSources()
 test.use({
@@ -9,13 +10,15 @@ test('完整第 01 课 · 录音回放、音频、听写、译文、主动输出
   const click = (name: string) => page.getByRole('button', { name, exact: true }).first().click()
   const d = courses[0]
   await page.goto('/')
-  await click('开始学习')
-  await click('看参考思路')
-  await click('学完新知，加入复习')
+  await click('从第 1 站出发 已经认识假名')
+  await page.locator('.lesson-practice > summary').click()
+  await page.locator('.lesson-question summary').click()
+  await expect(page.locator('.lesson-question details')).toHaveAttribute('open', '')
+  await click('学完词句，练听写')
   await page.getByLabel('语速', { exact: true }).selectOption('0.75')
   await click('单句循环')
   await click('播放单句')
-  await click('盲听 · 显示原文')
+  await click('显示原文')
   await click('显示译文')
   await expect(page.locator('.dialogue')).toContainText(d.listen[1].zh)
   await page.locator('textarea').fill('わたしわりんです')
@@ -25,15 +28,15 @@ test('完整第 01 课 · 录音回放、音频、听写、译文、主动输出
   await page.locator('textarea').fill('わたしはりんです')
   await click('提交听写')
   await click('完成，继续')
-  await click('标准范读')
+  await click('听范读')
   await expect(page.getByRole('button', { name: '停止范读' })).toBeVisible()
   if (!quiet) {
     await click('开始录音')
-    await page.getByText(/录音中 · [12] /).waitFor()
+    await page.getByText(/录音中（[12]\/90 秒）/).waitFor()
     await click('停止录音')
     await click('回放录音')
     await expect(page.locator('audio')).toHaveJSProperty('paused', false)
-    await expect(page.getByText('已对照自查，继续')).toBeVisible()
+    await expect(page.getByText('已核对，继续')).toBeVisible()
     await record(page, 'core-recording', {
       fakeAudio: true,
       clip: await page.locator('audio').evaluate((el: HTMLAudioElement) => ({
@@ -62,7 +65,7 @@ test('完整第 01 课 · 录音回放、音频、听写、译文、主动输出
   await page.locator('.parse-switch').click()
   await expect(page.locator('.parsed .fragment')).toHaveCount(3)
   await click('下一段')
-  await click('去原文夹一句')
+  await click('去文中选句')
   await page.locator('.clue-fragment').nth(d.clue.correct).click()
   await click('核对依据')
   await expect(page.locator('.clue-report')).toContainText(d.clue.why)
@@ -90,14 +93,15 @@ test('完整第 01 课 · 录音回放、音频、听写、译文、主动输出
     await page.locator('.answer').filter({ hasText: q.answers[0] }).first().click()
     if (q !== d.quiz.at(-1)) await click('下一项')
   }
-  await expect(page.getByText('已获得本课御朱印')).toBeVisible()
+  await expect(page.getByText('已收下加练御朱印')).toBeVisible()
   await record(page, 'core-day1-complete', { fakeMedia: true })
   await page.reload()
-  await expect(page.getByText('已获得本课御朱印')).toBeVisible()
-  await click('返回巡礼地图')
-  await expect(page.locator('.travel-progress progress')).toHaveAttribute('value', '1')
+  await expect(page.getByText('已收下加练御朱印')).toBeVisible()
+  await click('看路线')
+  await expect(page.locator('.journey-notes .course-count')).toHaveAttribute('data-count', '1')
+  await expect(page.locator('.travel-progress progress')).toHaveAttribute('value', '0')
   if (isMobile) {
-    await click('工具')
+    await click('更多')
     await page.locator('[aria-controls="tools-notebook"]').click()
     await page
       .getByRole('dialog')
@@ -130,7 +134,7 @@ test('划选日文摘抄，收藏标签、导出、转入复习', async ({ page 
   await page.locator('.source-excerpt summary').click()
   await click('仅摘抄选段')
   await click('关闭')
-  await click('工具')
+  await click('更多')
   await page.locator('[aria-controls="tools-notebook"]').click()
   await page.getByRole('button', { name: /生词本与摘抄/ }).click()
   await click('摘抄')
@@ -150,7 +154,7 @@ test('划选日文摘抄，收藏标签、导出、转入复习', async ({ page 
   await page.getByRole('button', { name: /开始复习/ }).click()
   await click('显示答案')
   await page.locator('.rating button').nth(1).click()
-  await expect(page.getByText('本组练完了')).toBeVisible()
+  await expect(page.getByText('本组已完成')).toBeVisible()
   await record(page, 'core-collection', { entry: data[0].front, tags: data[0].tags })
 })
 
@@ -183,7 +187,7 @@ test('长篇精读 · 字号与行距跨课保留，切换注音后全文仍能�
   }
   await checkLayout(2.7)
   await page.goto('/#lesson/91/3')
-  await expect(page.getByRole('heading', { name: courses[90].title, exact: true })).toBeVisible()
+  await expect(page.getByRole('heading', { name: planFor(91).topic, exact: true })).toBeVisible()
   await page.reload()
   await checkLayout(2.7)
   await expect(passage.locator('rt').first()).toBeAttached()

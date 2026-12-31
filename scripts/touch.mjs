@@ -150,10 +150,11 @@ for (const [width, height, dpr] of cases) {
         await document.fonts.ready
         el.scrollIntoView({ block: 'center', behavior: 'instant' })
       })
-      const pin = map.getByRole('button', { name: area + '，已回信 0 / ' + days.length })
+      const pinName = area === '近畿与濑户内海' ? '西日本（近畿与濑户内海）' : area
+      const pin = map.getByRole('button', { name: pinName + '，已回信 0/' + days.length, exact: true })
       await pin.tap()
       await panel
-        .getByRole('heading', { name: area + ' · ' + days.length + ' 封信', exact: true })
+        .getByRole('heading', { name: area + '（' + days.length + ' 封信）', exact: true })
         .waitFor()
       assert.equal(await pin.getAttribute('aria-pressed'), 'true')
       assert.equal(await map.locator('button[aria-pressed=true]').count(), 1)
@@ -188,20 +189,24 @@ for (const [width, height, dpr] of cases) {
       if (area === '近畿与濑户内海') await shot('postmap')
       const opened = []
       for (const day of days.toReversed()) {
-        await routes.filter({ hasText: new RegExp('第\\s*' + day + '\\s*站') }).tap()
+        const station = '第 ' + String(day).padStart(2, '0') + ' 站'
+        const target = panel.locator('.postal-stop[data-day="' + day + '"]')
+        const title = (await target.locator('.postal-course b').innerText()).replace(
+          /^第\s*\d+\s*站\s+/,
+          '',
+        )
+        await routes.filter({ hasText: station }).tap()
         await page.waitForURL('**/#adventure/' + day)
         const heading = page.locator('.scene-sheet h1')
         await heading.waitFor()
-        assert.match(
-          await page.locator('.scene-sheet > .row').first().innerText(),
-          new RegExp('第 0?' + day + ' 课'),
-        )
+        assert.equal((await heading.innerText()).trim(), title.trim())
+        assert.ok((await page.locator('.scene-sheet > .row').first().innerText()).includes(station))
         assert.equal((await check()).overflow, 0)
         opened.push({ day, mission: await heading.innerText() })
-        await tap('地图')
+        await tap('路线')
         await pin.waitFor()
         await routes.first().waitFor()
-        assert.match(await routes.first().innerText(), new RegExp('第\\s*' + day + '\\s*站'))
+        assert.ok((await routes.first().innerText()).includes(station))
         assert.equal(await pin.getAttribute('aria-pressed'), 'true')
       }
       item.regions.push({ area, stations, opened, collisions })
@@ -212,11 +217,11 @@ for (const [width, height, dpr] of cases) {
     await page.locator('.status-dot.ready').waitFor({ timeout: 35000 })
     await page.locator('main.journal').waitFor()
     if (quick) {
-      await tap('地图')
+      await tap('路线')
       await tap('课程线')
       await decoded('.canvas-world img.landscape')
     } else {
-      await tap('工具')
+      await tap('更多')
       await page.getByRole('button', { name: /离线课件/ }).tap()
       await page.getByLabel('下载范围').selectOption('-2')
       await tap('下载文字课件')
@@ -245,7 +250,7 @@ for (const [width, height, dpr] of cases) {
     assert.equal(item.initial.online, false)
     assert.equal(item.initial.overflow, 0)
     if (!quick) {
-      await tap('地图')
+      await tap('路线')
       await checkRegions()
       await tap('课程线')
     }
@@ -315,13 +320,13 @@ for (const [width, height, dpr] of cases) {
       (w) => document.querySelector('.canvas-world').getBoundingClientRect().width === w,
       item.start.width,
     )
-    await tap('工具')
+    await tap('更多')
     await page.locator('[aria-controls="tools-study"]').tap()
     await page
       .locator('#tools-study')
       .getByRole('button', { name: /五十音/ })
       .tap()
-    await tap('动手写')
+    await tap('练习手写')
     const canvas = page.getByLabel('あ 手写描红板')
     await canvas.waitFor()
     await canvas.evaluate((el) => el.scrollIntoView({ block: 'center' }))
@@ -404,14 +409,15 @@ for (const [width, height, dpr] of cases) {
     await options.filter({ hasNotText: 'からではない' }).first().tap()
     await page.locator('.clause-test .feedback.warn').waitFor()
     await tap('复习')
-    await page
-      .getByRole('button', { name: /^错题本/ })
-      .first()
-      .tap()
+    const back = page.locator('.today-nav').getByRole('button', { name: '今日清单', exact: true })
+    const errors = page.locator('.today-tools').getByRole('button', { name: /^错题本/ })
+    await back.or(errors).first().waitFor()
+    if (await back.isVisible()) await back.tap()
+    await errors.first().tap()
     const dialog = page.getByRole('dialog')
     await dialog.locator('.error-item').filter({ hasText: '哪一段收束了主句的判断' }).tap()
     await dialog.locator('button.answer').filter({ hasText: 'からではない' }).tap()
-    await dialog.getByText(/已订正，约一分钟后再复习/).waitFor()
+    await dialog.getByText(/已订正，约 1 分钟后复习。/).waitFor()
     await shot('corrected')
     await page.reload()
     await page.locator('.status-dot.ready').waitFor()

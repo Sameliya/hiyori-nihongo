@@ -1,5 +1,7 @@
 # 沿途小报的离线范读
 
+> 本页保留小报的旧版底稿和核对方法。当前发布包使用 AivisSpeech，制作和校验见[全站配音](voice.md)。
+
 [合成脚本](../scripts/voice-press.py)读取[第 61～100 站的 40 期小报](../content/press/index.ts)。每期有三条语法练习，每条分别朗读填好正确答案的校样和另一则短讯。全套 240 段，约 37 分 22 秒。
 
 [索引](../public/press-voice/index.json)直接用完整日文作键，保留原有标点、引号与空格。校样取 `proof[0].replace('＿＿', proof[1])`，短讯取 `news[0]`。值为 `[字节起点, 字节长度]`，从 [data.pack](../public/press-voice/data.pack) 截出对应范围即可得到一段独立的 24 kHz 单声道 MP3。

@@ -115,7 +115,7 @@ async function hakata(page: Page, listen: boolean, dragging = false) {
   }
   await lengthCheck(page)
   await serve(page)
-  await expect(page.locator('.final-count')).toContainText(listen ? '首听答对 3 / 3' : '首听答对 0 / 3')
+  await expect(page.locator('.final-count')).toContainText(listen ? '首听答对 3/3' : '首听答对 0/3')
   await expect(page.locator('.final-tickets article')).toHaveCount(3)
 }
 
@@ -132,9 +132,9 @@ test('屋台补菜、收银和分餐，查错后要改原单，取消拖动与�
   await original.locator('summary').tap()
   await expect(original).toContainText('饭团两只')
   await expect(original.locator('[lang=ja]')).toContainText('いいえ、一つです')
-  await expect(original).toContainText('改好后')
+  await expect(original).toContainText('订正后')
   await page.reload()
-  await expect(page.locator('.final-count')).toContainText('首听答对 0 / 3')
+  await expect(page.locator('.final-count')).toContainText('首听答对 0/3')
   expect((await profile(page)).finale?.['7']).toEqual(ledger)
   await tap(page, '翻开本章来信')
   await expect(page).toHaveURL(/#letters\/7$/)
@@ -161,7 +161,7 @@ test('云仙给纸品标地点、盖章、拨两面钟，断网重开保留刚�
   await readOrder(page, 11)
   const advance = (await page.locator('.final-lead b').innerText()).includes('60') ? 2 : 1
   const clocks = page.locator('.final-clock')
-  for (let i = 0; i < 6 - advance; i++) await tap(page, '明天 · 喝茶推迟半小时')
+  for (let i = 0; i < 6 - advance; i++) await tap(page, '明天喝茶推迟半小时')
   const first = advance === 2 ? '14:00' : '14:30'
   await expect(clocks.nth(0).locator('strong')).toHaveText(first)
   await context.setOffline(true)
@@ -185,7 +185,7 @@ test('云仙给纸品标地点、盖章、拨两面钟，断网重开保留刚�
     expect(saved.steps).toEqual({})
     expect(saved.scores).toEqual([])
     await page.reload()
-    await expect(page.locator('.final-count')).toContainText('0 / 3')
+    await expect(page.locator('.final-count')).toContainText('首听答对 0/3')
     await lengthCheck(page)
   } finally {
     await context.setOffline(false)

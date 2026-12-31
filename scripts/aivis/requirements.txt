@@ -1,0 +1,11 @@
+# Isolated production tools only. The web app needs none of these packages.
+numpy==2.6.0
+scipy==1.18.1
+soundfile==0.14.0
+praat-parselmouth==0.4.7
+psycopg[binary]==3.3.11
+
+# Optional local transcription checks
+fugashi==1.5.2
+unidic-lite==1.0.8
+rapidfuzz==4.0.1

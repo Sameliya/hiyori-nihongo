@@ -49,7 +49,8 @@ const failure = (e: unknown) =>
 const date = (at: number) =>
   new Date(at).toLocaleString('zh-CN', {
     hour12: false,
-    month: 'numeric',
+    year: 'numeric',
+    month: 'long',
     day: 'numeric',
     hour: '2-digit',
     minute: '2-digit',
@@ -163,7 +164,7 @@ export function CloudProvider({ children }: { children: ReactNode }) {
               ? '已合并进度。'
               : result.uploaded
                 ? '已加密保存到云端。'
-                : '两台设备上的进度已一致。',
+                : '本机与云端进度一致。',
           )
           await refresh()
         }
@@ -192,7 +193,7 @@ export function CloudProvider({ children }: { children: ReactNode }) {
       await automatic(user, enabled)
       if (enabled) wake()
       await refresh()
-      say(enabled ? '联网时将在进度变化后同步。' : '已关闭自动同步。')
+      say(enabled ? '已开启自动同步。联网时，进度有变化就会同步。' : '已关闭自动同步。')
     } catch (e) {
       say(failure(e))
     } finally {
@@ -276,20 +277,24 @@ export function CloudProvider({ children }: { children: ReactNode }) {
 
 const areas: Record<string, string> = {
   cards: '复习卡',
-  scores: '同一场考试的交卷记录',
+  scores: '同一场模拟考的交卷记录',
   knowledge: '知识点复习',
   mistakes: '错题',
   steps: '课内进度',
+  starter: '五十音',
+  onboarding: '出发路线',
+  placement: '定级起点',
+  checkpoints: '本站小测与跨日复习',
   drafts: '练习草稿',
   quiz: '日课小测与支线',
   supplement: 'N1 词汇加练',
-  attempts: '模考进度',
+  attempts: '模拟考进度',
   items: '收藏和笔记',
   regional: '章末委托',
   bonds: '旅伴回信',
   features: '跨文阅读',
   edition: '编辑部稿件',
-  today: '今日回想',
+  today: '今日复习',
   speed: '播放速度',
   adventure: '主线委托',
   duty: '值班',
@@ -303,7 +308,7 @@ const areas: Record<string, string> = {
 function differences(pending: Pending) {
   if (pending.conflicts.includes('first')) return '这台设备还没有与该账号同步过。'
   const names = new Set(pending.conflicts.map((key) => areas[key] ?? '学习进度'))
-  return '两台设备同时改过' + [...names].join('、') + '，需要你选择想保留的版本。'
+  return '本机和云端都改过' + [...names].join('、') + '，请选择要保留的版本。'
 }
 export function CloudPanel() {
   const { cloud } = useServices()
@@ -342,7 +347,7 @@ export function CloudPanel() {
         const result = await login(secret, step === 'register')
         tell(
           result.hasSave
-            ? '已登录。点「核对并同步」查看两边的进度。'
+            ? '已登录。点「核对并同步」查看本机和云端的进度。'
             : '已登录。启用同步前，学习进度仅保存在本机。',
         )
       } else if (step === 'erase') {
@@ -371,11 +376,11 @@ export function CloudPanel() {
   const confirmLabel = {
     idle: '',
     register: '创建并登录',
-    login: '登录此设备',
+    login: '在本机登录',
     erase: '确认删除云端账号',
     logout: '确认退出',
-    pull: '确认替换本机',
-    push: '确认替换云端',
+    pull: '确认替换本机进度',
+    push: '确认替换云端进度',
     undo: '确认找回副本',
   }[step]
   return (
@@ -388,7 +393,7 @@ export function CloudPanel() {
       </div>
       {signedIn && prefs.at ? (
         <small>
-          上次同步的版本 v{prefs.version} · {date(prefs.at)}
+          上次同步 {date(prefs.at)}（v{prefs.version}）
         </small>
       ) : null}
       {assessment || locked ? (
@@ -406,7 +411,7 @@ export function CloudPanel() {
                 创建云存档
               </button>
               <button className="link" disabled={running} onClick={() => start('login')}>
-                已有恢复码
+                用恢复码登录
               </button>
             </div>
           )}
@@ -414,13 +419,13 @@ export function CloudPanel() {
             <>
               {pending && !stale ? (
                 <div className="feedback warn stack short">
-                  <b>先选一份进度</b>
+                  <b>选择保留的进度</b>
                   <p>{differences(pending)}</p>
                   <span>
-                    本机 · {dayLabel(p.day)} · {Object.keys(p.cards).length} 张卡片
+                    本机　{dayLabel(p.day)}，{Object.keys(p.cards).length} 张卡片
                   </span>
                   <span>
-                    云端 · {dayLabel(pending.day)} · {pending.cards} 张卡片 · {date(pending.at)}
+                    云端　{dayLabel(pending.day)}，{pending.cards} 张卡片（{date(pending.at)}）
                   </span>
                   <button className="btn secondary" disabled={running} onClick={() => start('pull')}>
                     保留云端版本
@@ -454,12 +459,12 @@ export function CloudPanel() {
                   }}
                 />
                 <span>
-                  在这台设备自动同步<small>学习后或重新联网时同步，冲突会暂停等待确认。</small>
+                  本机自动同步<small>学习后或重新联网时同步。版本冲突时会暂停，等你确认。</small>
                 </span>
               </label>
               {prefs.backup && (
                 <button className="link" disabled={running} onClick={() => start('undo')}>
-                  找回替换前的副本 · {date(prefs.backup)}
+                  找回替换前的副本（{date(prefs.backup)}）
                 </button>
               )}
               <div className="row split wrap">
@@ -476,7 +481,7 @@ export function CloudPanel() {
             <>
               {registration && (
                 <>
-                  <b>先收好这份恢复码</b>
+                  <b>请先保存恢复码</b>
                   <p>
                     它只显示一次。换设备或登录到期时需要它。持有者可以读取和删除云存档，遗失后无法找回。
                   </p>

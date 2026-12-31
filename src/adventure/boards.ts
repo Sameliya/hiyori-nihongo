@@ -63,7 +63,7 @@ export function entryValue(b: Beat, ink: number[]) {
 export function renderBoard(b: Beat, ink: number[]) {
   if (!legalBoard(b, ink, true)) return ''
   if (b.mode === 'dial')
-    return b.dials.map(([name, ...choices], i) => name + ' ' + choices[ink[i]]).join(' · ')
+    return b.dials.map(([name, ...choices], i) => name + ' ' + choices[ink[i]]).join('、')
   if (b.mode === 'match') return ink.map((n, i) => b.slots![i] + ' → ' + b.items[n]).join('，')
   return ink.map((i) => b.items[i]).join(b.mode === 'say' ? '' : b.mode === 'pack' ? '、' : ' → ')
 }

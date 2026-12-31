@@ -29,7 +29,14 @@ export const validTime = (s) => {
 export function clipSignature(manifest, key) {
   const { model, provider, rate, voices, clips } = manifest
   const clip = clips[key]
-  return digest({ key, model, provider, rate, clip, cast: clip.parts.map((p) => voices[p.speaker]) })
+  return digest({
+    key,
+    model,
+    provider,
+    rate,
+    clip,
+    cast: clip.parts.map((p) => voices[p.voice ?? p.speaker]),
+  })
 }
 
 function validSignoff(entry, index) {

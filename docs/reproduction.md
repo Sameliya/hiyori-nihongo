@@ -39,6 +39,9 @@ macOS 和 Linux 可在同一个终端执行 `export HIYORI_MOBILE=1 HIYORI_QUIET
 
 | 命令 | 检查内容 |
 | --- | --- |
+| `npm run test:first-station -- --audit` | 空白手帐选零基础，完成第 0 站、首站三步、断网重开、隔日测和七日测。加 `--webkit` 可在另一浏览器复核。可设 `SCREEN_DIR` 保存压缩截图。只记录脚本操作耗时 |
+| `npm run test:stations` 和 `npm run test:stations -- --webkit` | 用五种状态轮换覆盖 100 站，逐站核对手帐、课程、委托与路线的名称、步骤和印章。另有 `--fixture-only` 只验状态 |
+| `npm run test:route` | 手机从第一站新知到第 100 站小测，练习过程中不直接改存档。完成全部章节，检验收藏与重开。加 `-- --opening` 可只跑前 11 站 |
 | `npm run test:story` 和 `npm run test:story -- --width=320` | 390 和 320 像素宽度分别走互补分支。初始空存档，100 站、17 封信、到访章、封底和全部照片。沿途可看日文，不能据此认定听力能力 |
 | `npm run test:journey` | 独立存档下载后断网，练完假名和百课。按词、字、语法和假名逐张核对备份，用到期时间与知识点去重核对复习页，最后在另一浏览器环境里离线恢复 |
 | `npm run test:editorial` 与 `npm run test:editorial -- --webkit` | 在 320 像素 Chromium 和 390 像素 WebKit 上从空档下载文字课件，断网完成 8 期 160 份稿件与 10 组对读，核对过半回信、终刊、引文、辅助记录和 150 个阅读复习项 |
@@ -48,6 +51,7 @@ macOS 和 Linux 可在同一个终端执行 `export HIYORI_MOBILE=1 HIYORI_QUIET
 | `node --import tsx scripts/measure-profile.ts --complete` | 合成大存档、四倍 CPU 降速、离线操作和换设备恢复。与 `--boundary` 分开运行 |
 | `npm run test:a11y` 和 `npm run test:screens` | 320 与 390 像素宽度的无障碍扫描、内容与布局检查。截图使用压缩 JPEG |
 | `npm run test:contrast` | 在两个手机尺寸分别对浅灰字和黑字做对照，再取样实际纸纹背景。只在测试截图期间暂时隐藏文字填色，不改应用样式。结果在 `docs/rework/contrast/contrast.json` |
+| `node scripts/check-pages.mjs http://127.0.0.1:5188/` | 从手帐进入首站，再查词、做专项、核对设置，最后断网重开。明确传入本地回环地址，避免访问已发布的网站 |
 | `npm run test:pages -- http://127.0.0.1:5188/` | 本地站点的冷启动传输量，使用独立浏览器环境 |
 | `npm run make:mobile` | 打包已完成构建的静态站点。压缩包以 `index.html` 为入口，保留相对资源。重新解压后核对每个文件 |
 | `npm run test:mobile-package` | 读回 ZIP 并核对摘要。仅用解出的站点文件在本机随机端口的 `/study/letters/` 启动，安装服务线程，下载第一周，断网答题并重开地图和纪念章，连点交卷后检查只有一份成绩。结束后服务自动退出 |

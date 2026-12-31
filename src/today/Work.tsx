@@ -1,4 +1,5 @@
 import { readRecord } from '../lib/domains'
+import { hasBundledCourse } from '../native/runtime'
 import { useEffect, useState } from 'react'
 import { AppContext, useApp } from '../lib/app'
 import { catalog, cached, resource, retryFailed, useMailbag } from '../lib/resources'
@@ -24,6 +25,7 @@ function resourceOf({ task, card, item }: TodayRow, p: ReturnType<typeof useApp>
       return item ? knowledgeResource(p.knowledge?.nodes[item.id]) : ''
     case 'press':
       return catalog.press.find((issue) => issue.day === task.day)?.path
+    case 'checkpoint':
     case 'recall':
       return catalog.directory[task.day - 1]?.path
     case 'office':
@@ -39,7 +41,8 @@ function resourceOf({ task, card, item }: TodayRow, p: ReturnType<typeof useApp>
   }
 }
 
-// Probe at most three data files. Never fetch unopened papers to count tasks.
+// Query local availability only. Transfer checks use the same cached lesson
+// as the station they came from. Never fetch an unopened paper to count tasks.
 export function useLocalRows(rows: TodayRow[], resume?: TodayRow) {
   const { p } = useApp()
   const [network, update] = useState<'online' | 'offline' | 'reconnecting' | 'retry'>(
@@ -47,8 +50,8 @@ export function useLocalRows(rows: TodayRow[], resume?: TodayRow) {
   )
   const online = network === 'online'
   const [lookup, save] = useState<{ key: string; paths: string[] }>()
-  const files = rows.map((r) => resourceOf(r, p))
-  const key = JSON.stringify(files.filter(Boolean))
+  const files = rows.map((r) => (r.status !== 'ready' || hasBundledCourse() ? '' : resourceOf(r, p)))
+  const key = JSON.stringify([...new Set(files.filter(Boolean))])
   useEffect(() => {
     const check = () => update(navigator.onLine ? 'reconnecting' : 'offline')
     window.addEventListener('online', check)
@@ -145,7 +148,7 @@ function Parcel({ task }: { task: Extract<Ticket, { kind: 'office' }> }) {
   if (open) return <PostOffice source={task.day} />
   return (
     <p role="status" className="today-note">
-      {failed || locked ? '这袋词暂时没能打开，进度已保留。' : '正在取出寄过的词…'}
+      {failed || locked ? '暂时无法打开词袋，进度已保留。' : '正在打开词袋…'}
     </p>
   )
 }

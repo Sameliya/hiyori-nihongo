@@ -15,6 +15,7 @@ import {
 import { useApp, cx } from '../lib/app'
 import { catalog } from '../lib/resources'
 import { region } from '../lib/course'
+import { stationPlace } from '../station/terminology'
 import { Picture } from '../ui/Loading'
 import { chapterNumber, pageArt } from '../story/chapters'
 import { journalDay } from '../adventure/route'
@@ -28,9 +29,10 @@ const label: Record<Status, string> = {
   desk: '核对来信',
   waiting: '已交班',
   later: '接回电',
-  done: '已回电',
+  done: '已接到回电',
 }
 export const dateLabel = new Intl.DateTimeFormat('zh-CN', {
+  year: 'numeric',
   month: 'long',
   day: 'numeric',
   hour: '2-digit',
@@ -77,27 +79,26 @@ export function DutyLink({
   const book = useShifts(source)
   const active = chapter ? book.rows.find((row) => row.ch.id === chapter) : book.next
   if (!active && !showAll) return null
-  let title = book.finished === book.rows.length ? '翻看值班簿' : '替林值班'
-  let detail = book.finished + ' / 17 班已回电'
+  let title = book.finished === book.rows.length ? '查看值班簿' : '替林值班'
+  let detail = '已接到回电 ' + book.finished + '/17 次'
   if (active) {
-    const { status, ch, v } = active
-    title =
-      status === 'new' ? '替林值班 · ' + ch.place.split('·').at(-1) : label[status] + ' · ' + v.title
+    const { status, v } = active
+    title = status === 'new' ? '替林值班（' + stationPlace(v.day) + '）' : label[status] + '　' + v.title
     switch (status) {
       case 'new':
         detail = v.title
         break
       case 'waiting':
-        detail = dateLabel.format(active.due) + ' 后再听一条新留言'
+        detail = dateLabel.format(active.due) + ' 后接回电'
         break
       case 'done':
-        detail = '重看当时的便签和第一次作答'
+        detail = '回看便签和首答'
         break
       case 'later':
-        detail = '一条新留言，自己填一行'
+        detail = '听留言填空'
         break
       default:
-        detail = '你的便签还夹在这页'
+        detail = '继续上次的交接'
     }
   }
   return (
@@ -117,17 +118,17 @@ export function DutyTally({ book }: { book: Book }) {
     <section className="duty-tally">
       <h2 className="wash-title">值班簿</h2>
       <p>
-        已交班 {book.handoffs} / 17 次　已回电 {book.finished} 次
+        已交班 {book.handoffs}/17 次，已接到回电 {book.finished} 次
       </p>
       <dl>
         {book.scores.map((s, i) => (
           <div key={i}>
-            <dt>{['留言', '查证', '隔天回电'][i]}</dt>
-            <dd>{s.first ? s.right + ' / ' + s.first : '未试'}</dd>
+            <dt>{['听留言', '核对依据', '隔天回电'][i]}</dt>
+            <dd>{s.first ? s.right + '/' + s.first : '未答'}</dd>
           </div>
         ))}
       </dl>
-      <small>只看首答。两次接听要一遍听完、没看稿就答对。查证要同时选对做法和两处依据。</small>
+      <small>只统计首答。留言和回电需一遍听完、不看稿就答对。核对时须选对做法和两处依据。</small>
     </section>
   )
 }
@@ -149,21 +150,19 @@ export function Roster({ unavailable = false }: { unavailable?: boolean }) {
           回到手帐
         </button>
         <button onClick={() => go('readiness')}>
-          备考记录
+          N1 备考记录
           <ChevronRight />
         </button>
       </nav>
       <h1>替林值班</h1>
-      <p className="duty-preface">
-        听一条留言，夹下两处依据，替林把事情交代清楚。隔 24 小时，接一通新电话，自己写下答案。
-      </p>
+      <p className="duty-preface">听留言，选出两处依据，替林交班。24 小时后再接回电，补全交接簿。</p>
       {!online && (
         <div className="duty-offline" role="status">
           {!local
-            ? '正在查看已存的信…'
+            ? '正在查找本机来信…'
             : unavailable
-              ? '这一班还没下载，先挑本机存好的信。'
-              : '离线中，只能打开存好的信。'}
+              ? '本班来信尚未下载，请先选已保存的来信。'
+              : '离线时只能打开已保存的来信。'}
           <button className="link" onClick={() => open('离线')}>
             离线课件 <ChevronRight />
           </button>
@@ -174,7 +173,7 @@ export function Roster({ unavailable = false }: { unavailable?: boolean }) {
           <Picture image={pageArt(lead.v.day)} alt="" />
           <span>
             <small>
-              {lead.ch.place} · {region(lead.v.day).level}
+              {stationPlace(lead.v.day)}（{region(lead.v.day).level}）
             </small>
             <strong>{lead.v.title}</strong>
             <b>
@@ -185,7 +184,7 @@ export function Roster({ unavailable = false }: { unavailable?: boolean }) {
         </button>
       )}
       <section className="duty-roster-page">
-        <h2 className="wash-title">十七处接班地</h2>
+        <h2 className="wash-title">值班地点</h2>
         {book.rows.map(({ v, record, ch, status, due }) => {
           const missing = !online && !local?.has(v.day)
           return (
@@ -199,18 +198,18 @@ export function Roster({ unavailable = false }: { unavailable?: boolean }) {
               <span>
                 <b>{v.title}</b>
                 <small>
-                  {ch.place}　·　{region(v.day).level}
+                  {stationPlace(v.day)}（{region(v.day).level}）
                 </small>
                 {status === 'waiting' && (
                   <small>
                     <Clock3 />
-                    {dateLabel.format(due)} 可回电
+                    {dateLabel.format(due)} 可接回电
                   </small>
                 )}
               </span>
               <span>
                 {missing
-                  ? '未存'
+                  ? '未保存'
                   : record?.cards.at(-1)?.last && !record.cards.at(-1)?.closed
                     ? '看回执'
                     : label[status]}
@@ -235,7 +234,7 @@ export function Steps({ stage, waiting = false }: { stage: number; waiting?: boo
           className={cx(stage > i && 'checked')}
         >
           {stage > i ? <Stamp /> : <Icon />}
-          {['听留言', '夹证据', waiting ? '等回电' : '接回电'][i]}
+          {['听留言', '选依据', waiting ? '等回电' : '接回电'][i]}
         </li>
       ))}
     </ol>

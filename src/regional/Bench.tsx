@@ -27,10 +27,10 @@ const clamp = (v: number, a: number, b: number) => Math.max(a, Math.min(b, v))
 const corner = (i: number) => ['左上', '右上', '', '左下', '右下'][i]
 const names = { walk: '画路线', frame: '移取景框', trim: '剪纸带', beads: '拨算盘' }
 const tips = {
-  walk: '画线或逐格点。只走上下左右，点走过的格退回。',
-  frame: '把方框拖到需要的角，或点一下那个角。',
-  trim: '左边定开头，右边定结尾。两端都保留。',
-  beads: '上珠值 5，下珠每颗值 1。点下珠可一次拨几颗。零也要选。',
+  walk: '画线或逐格点选，只能上下左右移动。点走过的格子可退回。',
+  frame: '把取景框拖到一角，或直接点选那个角。',
+  trim: '左边选起点，右边选终点。两端都保留。',
+  beads: '上珠代表 5，下珠每颗代表 1。点下珠可一次拨几颗，零也要选。',
 }
 const trim = (v: number[], side: 'head' | 'tail', i: number) =>
   side === 'head' ? [i, Math.max(i, v[1])] : [Math.min(i, v[0]), i]
@@ -125,7 +125,7 @@ export function Bench({ q, slots, send, disabled, version, backdrop }: Props) {
           return
         }
         const next = change(index, mode, col, slots)
-        if (mode === 'walk' && next === slots) remind('从脚印停下的地方往旁边走一格，不能斜着跳。')
+        if (mode === 'walk' && next === slots) remind('从脚印处走到相邻一格，不能斜走。')
         else put(next)
       },
     }
@@ -298,10 +298,10 @@ export function Bench({ q, slots, send, disabled, version, backdrop }: Props) {
       <p role="status" className="region-choice">
         {q.kind === 'beads'
           ? now.some((v) => v < 0)
-            ? '每栏都要拨一次。'
-            : '已经拨好 ' + now.length + ' 栏。'
+            ? '每栏都要拨一次'
+            : '已拨好 ' + now.length + ' 栏'
           : q.kind === 'frame' && now[0] < 0
-            ? '还没取景'
+            ? '尚未取景'
             : q.kind === 'trim'
               ? '留下第 ' + (now[0] + 1) + ' 至 ' + (now[1] + 1) + ' 格'
               : describe(q, now)}

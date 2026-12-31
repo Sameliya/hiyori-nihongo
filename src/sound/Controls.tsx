@@ -95,14 +95,14 @@ export function FirstSoundChoice() {
   const { s, saved, choose, silence } = useControls()
   if (saved.chosen) return null
   return (
-    <section className="first-sound-choice" aria-label="第一站声音选择">
-      <p>旅途中想听什么？日语对白可以单独点播。</p>
+    <section className="first-sound-choice" aria-label="旅途声音">
+      <p>背景音可选，日语对白可单独播放。</p>
       <div role="group" aria-label="选择旅途声音">
         <button type="button" onClick={silence}>
           保持安静
         </button>
         <button type="button" onClick={(e) => void choose(e, { mode: 'place' })}>
-          沿途环境
+          沿途环境音
         </button>
         <button type="button" onClick={(e) => void choose(e, { mode: 'score' })}>
           手帐配乐
@@ -149,7 +149,7 @@ export function SoundSettings() {
                 : s.playing === 'unzen'
                   ? '云仙泉水'
                   : saved.mode === 'off' && !saved.foley
-                    ? '关'
+                    ? '已关闭'
                     : '已开启'}
         </small>
       </summary>
@@ -157,7 +157,7 @@ export function SoundSettings() {
         {(
           [
             ['off', '关闭'],
-            ['place', '沿途环境'],
+            ['place', '沿途环境音'],
             ['score', '手帐配乐'],
           ] as const
         ).map(([id, name]) => (
@@ -173,8 +173,8 @@ export function SoundSettings() {
       </div>
       <p>
         {saved.mode === 'place'
-          ? '博多听站台，云仙听泉水。其他地区暂时保持安静。'
-          : '背景音只在手帐、地图和故事里响起。'}
+          ? '博多有站台声，云仙有泉水声。其他地区暂无环境音。'
+          : '背景音只在手帐、路线和故事中播放。'}
         {!here ? '返回旅程后生效。' : ''}
       </p>
       <label>
@@ -210,7 +210,7 @@ export function SoundSettings() {
         />
         <small>{Math.round(saved.level * 100)}%</small>
       </label>
-      <p>偏好随进度保存。重新打开后，点声音按钮才会响。听日语、录音或做题时会暂停背景音。</p>
+      <p>声音设置随进度保存。下次打开时，点声音按钮恢复播放。听日语、录音或做题时，背景音会暂停。</p>
       {pending && (
         <button type="button" className="btn secondary" onClick={resume}>
           恢复旅途声音
@@ -220,7 +220,7 @@ export function SoundSettings() {
       <Downloads
         day={p.day}
         compact
-        extra={{ file: catalog.sound.download, action: '保存旅途声音', done: '旅途声音已存好' }}
+        extra={{ file: catalog.sound.download, action: '下载旅途声音', done: '旅途声音已下载' }}
       />
     </details>
   )

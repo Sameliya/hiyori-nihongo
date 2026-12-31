@@ -46,15 +46,21 @@ if (!existsSync(resolve(home, 'index.html'))) throw Error('请先运行 npm run 
 // The portable ZIP is static. Only a source checkout with an explicitly
 // configured database imports the optional backend.
 let backend
-if (process.env.HIYORI_DB) {
-  const { openServiceFile, createServices, apiHandler } = await import('../server/services.mjs')
-  const db = openServiceFile()
-  const services = createServices(db)
+const database = process.argv.includes('--homeops') ? 'homeops' : process.env.HIYORI_DB
+if (database) {
+  const { apiHandler } = await import('../server/services.mjs')
+  const { openRuntime, schedulePurge } = await import('../server/runtime.mjs')
+  const { db, services } = await openRuntime(database)
   backend = { services, respond: apiHandler(services, { origin: [local, 'http://localhost:' + port] }) }
-  services.purge()
-  const interval = setInterval(() => services.purge(), 3600000)
-  interval.unref()
-  process.once('exit', () => db.close())
+  await services.purge()
+  const interval = schedulePurge(services)
+  const close = () =>
+    server.close(async () => {
+      clearInterval(interval)
+      await db.close()
+    })
+  process.once('SIGTERM', close)
+  process.once('SIGINT', close)
 }
 const textCache = new Map()
 const server = createServer((req, res) => {

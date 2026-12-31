@@ -95,7 +95,7 @@ for (const [width, height, motion] of [
   [390, 844, 'reduce'],
 ] as const)
   test(
-    '旅途收藏 · ' +
+    '旅途纪念 · ' +
       width +
       'px 读信、' +
       (motion === 'reduce' ? '静态爪印' : '二十帧盖章') +
@@ -105,7 +105,7 @@ for (const [width, height, motion] of [
       await page.setViewportSize({ width, height })
       await page.emulateMedia({ reducedMotion: motion })
       await page.goto('/#letters')
-      await tap(page, '拆下一封信')
+      await tap(page, '拆开下一封信')
       await expect(page.locator('main h1')).toHaveText(first.title)
       const ruby = page.locator('.post-original rt')
       await expect(ruby.first()).toBeVisible()
@@ -140,7 +140,7 @@ for (const [width, height, motion] of [
       await receipt.locator('.post-gift button').tap()
       await expect(page).toHaveURL(/#keepsakes\/1$/)
       const slot = page.locator('.album-spot').first()
-      await expect(page.locator('.album-cover')).toContainText('收下 1 / 17 件 · 走过 0 站')
+      await expect(page.locator('.album-cover')).toContainText('已收下 1/17 件，走过 0 站')
       await expect(slot).toContainText(first.item)
       await expect(slot.locator('.arrival')).toHaveCount(0)
       await expect(page.locator('.album-spot .empty-object')).toHaveCount(chapters.length - 1)
@@ -161,7 +161,7 @@ for (const [width, height, motion] of [
       await expect(page).toHaveURL(new RegExp('#letters/' + next.callback + '$'))
       await expect(editor).toHaveValue(message)
       await tap(page, '全部来信')
-      await tap(page, '已回信 1 / 17')
+      await tap(page, '已回信 1/17')
       await expect(page).toHaveURL(/#keepsakes$/)
       await expect(page.locator('.status-dot.ready')).toBeVisible()
       await context.setOffline(true)
@@ -188,7 +188,7 @@ for (const [group, bundle] of bundles.entries()) {
   test('N1 加练 · ' + bundle.title + ' · 词音和例句播完后离线重开', async ({ page, context }) => {
     test.setTimeout(75000)
     await page.goto('/#letters')
-    await tap(page, 'N1 词汇练习')
+    await tap(page, 'N1 词汇加练')
     await page.getByLabel('选择加练主题').selectOption(String(group))
     const observed = []
     for (const [i, w] of bundle.terms.entries()) {

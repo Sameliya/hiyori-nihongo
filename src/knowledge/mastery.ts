@@ -33,7 +33,7 @@ export const sources: Record<Source, string> = {
   course: '日课',
   advanced: 'N1 加练',
   edition: '第二季',
-  practice: '回想',
+  practice: '复习',
 }
 export type MasteryState = 'weak' | 'stable' | 'learning'
 export function masteryState(n: KnowledgeNode, now: number): MasteryState {
@@ -78,9 +78,9 @@ export function mastery(p: KnowledgeSource, now: number) {
 }
 export const formatDue = (at: number, now = Date.now()) =>
   at <= now
-    ? '可回想'
+    ? '可复习'
     : new Date(at).toLocaleString('zh-CN', {
-        month: 'numeric',
+        month: 'long',
         day: 'numeric',
         hour: '2-digit',
         minute: '2-digit',

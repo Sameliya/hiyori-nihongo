@@ -24,13 +24,16 @@ import type { Profile } from '../src/lib/profile'
 import type { Session } from '../src/adventure/session'
 import { readSources } from './parse'
 import { snapshotLine, umbrellaCaption } from '../src/story/snapshots'
-import { chapterFor, chapterNumber, chapters } from '../src/story/chapters'
+import { chapterFor, chapters } from '../src/story/chapters'
 import type { Chapter } from '../src/story/types'
+import { planFor } from '../content/station'
+import { stationLabel, chapterLabel, stationPlace, taskLabel } from '../src/station/terminology'
 
 const { values } = parseArgs({
   options: {
     width: { type: 'string', default: '390' },
     opening: { type: 'boolean', default: false },
+    flow: { type: 'boolean', default: false },
     'save-state': { type: 'string' },
   },
 })
@@ -50,9 +53,11 @@ const button = (page: Page, scope: string, name: string | RegExp) =>
   page.locator(scope).getByRole('button', { name, exact: typeof name === 'string' })
 const tap = (page: Page, scope: string, name: string | RegExp) => button(page, scope, name).tap()
 const heading = (page: Page, name: string) => page.getByRole('heading', { name, exact: true }).waitFor()
-const onward = (day: number) =>
-  regular.get(day)?.action ??
-  ({ 1: '送出车票', 2: '帮林取伞', 7: '替师傅核单', 91: '替观众选座' } as Record<number, string>)[day]
+// Node has no browser catalog, so unrenamed tasks come from the source itinerary.
+const onward = (day: number) => {
+  const label = taskLabel(day)
+  return label === '开始委托' ? regular.get(day)!.action : label
+}
 
 async function submit(page: Page, b: Beat) {
   if (b.mode === 'dial') {
@@ -143,8 +148,8 @@ async function station(page: Page, day: number) {
   const at = t?.fork.at
   const path = (day + Number(alternate)) % 2
   await page.waitForURL((url) => url.hash === '#adventure/' + day)
-  if (t) await heading(page, t.title)
-  assert((await page.locator('.scene-sheet > .row').first().innerText()).includes(chapterFor(day).place))
+  await heading(page, planFor(day).topic)
+  assert((await page.locator('.scene-sheet > .row').first().innerText()).includes(chapterLabel(day)))
   for (let i = 0; i < 4; i++) {
     const prompt = page.locator('.scene-step h2')
     await prompt.waitFor()
@@ -175,7 +180,7 @@ async function station(page: Page, day: number) {
     assert.equal(await page.locator('.ticket-stub p').textContent(), t.ending)
     assert.equal(
       await page.locator('.ticket-stub small').textContent(),
-      '第 ' + day + ' 站 · ' + t.fork.paths[path],
+      stationLabel(day) + ' ' + t.fork.paths[path],
     )
   }
 }
@@ -183,7 +188,7 @@ async function station(page: Page, day: number) {
 // Take the two new chapter assignments within a single uninterrupted story.
 // The narrow phone also checks that older saves can go straight to the letter.
 async function closingShift(page: Page, day: 7 | 11) {
-  await page.locator('.route-onward .finale-link').tap()
+  await page.locator(values.flow ? '.station-next .journal-handoff' : '.route-onward .finale-link').tap()
   await page.waitForURL((url) => url.hash === '#finale/' + day)
   const read = async () => {
     await tap(page, '.finale', '看日文')
@@ -238,15 +243,15 @@ async function closingShift(page: Page, day: 7 | 11) {
     assert.equal(saved.finale?.['11']?.walk, lead === 60 ? 'trail' : 'direct')
     assert((await page.locator('.final-lead b').innerText()).includes(String(lead)))
     for (const [label, time] of [
-      ['明天 · 喝茶', 6],
-      ['周六 · 夜景', 12],
+      ['明天喝茶', 6],
+      ['周六看夜景', 12],
     ] as const) {
       for (let n = 0; n < time - lead / 30; n++) await tap(page, '.final-clock', label + '推迟半小时')
     }
   }
   await submit()
   await page.locator('.final-count').waitFor()
-  assert.match(await page.locator('.final-count').innerText(), /首听答对 0 \/ 3/)
+  assert.match(await page.locator('.final-count').innerText(), /首听答对 0\/3/)
   assert.equal(await page.locator('.final-tickets article').count(), 3)
   console.log('Passed chapter assignment', day, 'three assisted receipts')
   await tap(page, '.final-receipt', '翻开本章来信')
@@ -254,12 +259,15 @@ async function closingShift(page: Page, day: 7 | 11) {
 
 async function send(page: Page, c: Chapter) {
   const last = c.end === 100
-  if ((values.opening || !alternate) && (c.end === 7 || c.end === 11)) await closingShift(page, c.end)
+  if ((values.flow || values.opening || !alternate) && (c.end === 7 || c.end === 11))
+    await closingShift(page, c.end)
   else if (c.end > 11) {
     const task = findRegion(c.id)
     const branch = branchFor(task, await loadProgress(page))
     assert.notEqual(branch, undefined, 'No branch memory in ' + c.id)
-    await page.locator('.route-onward .region-link').tap()
+    await page
+      .locator(values.flow ? '.station-next .journal-handoff' : '.route-onward .region-link')
+      .tap()
     await page.locator('.region-heading h1').waitFor()
     await finishRegion(page, task, branch!)
     const receipt = (await loadProgress(page)).regional![c.end]
@@ -286,10 +294,7 @@ async function send(page: Page, c: Chapter) {
   }
   await heading(page, c.title)
   const chapter = page.locator('.letter-fold article')
-  assert.equal(
-    await chapter.locator('.letter-meta span').first().textContent(),
-    '第 ' + chapterNumber(c) + ' 章 · ' + c.place,
-  )
+  assert.equal(await chapter.locator('.letter-meta span').first().textContent(), chapterLabel(c.start))
   assert.equal(await chapter.locator('.post-local').textContent(), '当地小记' + c.culture)
   assert.equal(await original(page, '.post-original .japanese'), c.letter)
   assert.equal(await page.locator('.post-footer > p').textContent(), c.beats.at(-1))
@@ -307,7 +312,7 @@ async function send(page: Page, c: Chapter) {
     await choice.and(page.locator('[aria-pressed=true]:enabled')).waitFor()
   }
   await tap(page, '.envelope', '寄出回信')
-  await button(page, '.post-gift', c.item + ' · 已收下').waitFor()
+  await button(page, '.post-gift', '已收下' + c.item).waitFor()
   assert.deepEqual(await page.locator('.post-receipt > p').allTextContents(), [c.task.why, c.reply])
   assert.equal(await page.locator('.post-receipt > small').textContent(), '首次答对')
   const stamp = button(page, '.letter-next', '已盖到访章')
@@ -322,7 +327,7 @@ async function send(page: Page, c: Chapter) {
   assert.equal(await ending.count(), 0)
   const next = chapterFor(c.end + 1)
   assert.equal(next.start, c.end + 1)
-  const onward = button(page, '.post-receipt', '下一章 · ' + next.place)
+  const onward = button(page, '.post-receipt', '下一章 ' + stationPlace(next.start))
   await onward.waitFor()
   if (alternate) {
     await tap(page, '.letter-next', '先看下一封信')
@@ -335,7 +340,7 @@ async function send(page: Page, c: Chapter) {
       assert.equal(await original(page, '.post-original .japanese'), next.letter)
       assert.equal(await page.locator('.post-footer > p').textContent(), next.beats[0])
     }
-    await tap(page, '.post-nav', '第 ' + next.start + ' 课手帐')
+    await tap(page, '.post-nav', stationLabel(next.start) + ' 手帐')
   } else await onward.tap()
   await page.waitForURL((url) => url.hash === '#journal/' + next.start)
 }
@@ -349,9 +354,9 @@ async function original(page: Page, selector: string) {
 }
 
 async function album(page: Page) {
-  await heading(page, '旅途收藏')
-  await page.getByText('收下 17 / 17 件 · 走过 100 站', { exact: true }).waitFor()
-  await page.getByText('到访章 17 / 17', { exact: true }).waitFor()
+  await heading(page, '旅途纪念')
+  await page.getByText('已收下 17/17 件，走过 100 站', { exact: true }).waitFor()
+  await page.getByText('到访章 17/17', { exact: true }).waitFor()
   assert.deepEqual(
     await page.locator('.album-spot.stamped strong').allTextContents(),
     chapters.map((c) => c.item),
@@ -367,14 +372,14 @@ async function album(page: Page) {
   await heading(page, '给下一位旅行者')
   assert.match(await page.locator('.last-leaf p').innerText(), /林把这本手帐放回博多的早餐桌/)
   assert.equal(await page.locator('.last-leaf blockquote').innerText(), '说完第一句，记得等一等。')
-  await button(page, '.last-leaf', '看看 N1 还要练什么').waitFor()
+  await button(page, '.last-leaf', '查看 N1 备考记录').waitFor()
   assert.equal(await page.locator('.pin-collection').count(), 1)
-  assert.match(await page.locator('.pin-collection').innerText(), /0 \/ 14/)
+  assert.match(await page.locator('.pin-collection').innerText(), /周测纪念章（0\/14 枚）/)
 }
 async function photos(page: Page) {
-  await tap(page, '.objects-book', '沿途相册 · 100 张')
+  await tap(page, '.objects-book', '沿途相册（100 张）')
   await heading(page, '沿途相册')
-  await page.getByText('已收下 100 / 100 张', { exact: true }).waitFor()
+  await page.getByText('已收下 100/100 张', { exact: true }).waitFor()
   assert.equal(await page.locator('.photo-wheel option').count(), 100)
   assert(await button(page, '.photo-wheel', '下一张照片').isDisabled())
   const images = new Set<string>()
@@ -401,7 +406,7 @@ async function photos(page: Page) {
       }),
     )
     assert.equal(images.size, 101 - day, 'Repeated photo on day ' + day)
-    assert.equal(await page.locator('.photo-print header strong').textContent(), chapterFor(day).place)
+    assert.equal(await page.locator('.photo-print header strong').textContent(), stationPlace(day))
     const line = lines[day - 1]
     assert.equal(await page.locator('.photo-caption .photo-cue').textContent(), line.cue)
     await tap(page, '.photo-caption', '翻看那句话')
@@ -410,12 +415,12 @@ async function photos(page: Page) {
     if (day > 1) await tap(page, '.photo-wheel', '上一张照片')
   }
   assert(await button(page, '.photo-wheel', '上一张照片').isDisabled())
-  await tap(page, '.photo-book', '旅途收藏')
+  await tap(page, '.photo-book', '旅途纪念')
   await album(page)
 }
 async function audit(page: Page) {
-  return page.evaluate(() => {
-    const { steps, scores, attempts, drafts, domains, log } = JSON.parse(
+  return page.evaluate((flow) => {
+    const { steps, scores, attempts, drafts, domains, checkpoints, log } = JSON.parse(
       localStorage.getItem('hiyori.v1')!,
     ) as Profile
     const stations = Object.keys(domains!.adventure!)
@@ -436,7 +441,24 @@ async function audit(page: Page) {
       .filter(([, v]) => v.sent)
       .map(([k]) => 'letters:v1:' + k)
       .sort()
-    if (log.some((e) => e.kind !== '过关' || !e.good)) throw Error('Unexpected study log entry')
+    if (log.some((e) => (!flow && e.kind !== '过关') || !e.good))
+      throw Error('Unexpected study log entry')
+    const records = Object.values(checkpoints ?? {})
+    if (
+      records.length !== (flow ? stations.length : 0) ||
+      records.some(
+        (r) =>
+          !r.passedAt ||
+          !r.first?.hits.every(Boolean) ||
+          !r.first.script ||
+          r.first.verified ||
+          r.tomorrow ||
+          r.week,
+      )
+    )
+      throw Error('Unexpected station, hearing or transfer evidence')
+    if (flow && log.some((e) => e.skill === '听力' && e.kind !== '过关'))
+      throw Error('Assisted text counted as independent listening')
     return {
       stations,
       sent,
@@ -446,59 +468,92 @@ async function audit(page: Page) {
       attempts,
       events: log.map((e) => e.id),
     }
-  })
+  }, values.flow)
 }
 
 async function badges(page: Page) {
-  await tap(page, '.main-nav', '工具')
+  await tap(page, '.main-nav', '更多')
   await page.locator('[aria-controls="tools-notebook"]').tap()
   await tap(page, '.tool-list', /御朱印与成就/)
-  await heading(page, '通关纪念 · 0 / 100')
+  await heading(page, '加练纪念 0/100')
   await tap(page, 'dialog .segments', '成就')
-  for (const title of ['首枚御朱印', '百日巡礼', '东京之巅']) {
+  for (const title of ['首枚御朱印', '全套御朱印', 'N1 首卷达标']) {
     const medal = page.locator('.medal').filter({ has: page.getByText(title, { exact: true }) })
     await medal.waitFor()
     assert.equal(await medal.evaluate((el) => el.classList.contains('won')), false, title)
   }
   await tap(page, 'dialog', '关闭')
-  await tap(page, 'dialog[aria-label="学习工具箱"]', '关闭')
+  await tap(page, 'dialog[aria-label="更多"]', '关闭')
 }
 
+const learned = (n: number) => Object.fromEntries(Array.from({ length: n }, (_, i) => [i + 1, ['新知']]))
+async function mainTest(page: Page, day: number) {
+  const plan = planFor(day)
+  await page.locator('.scene-check .btn.primary').tap()
+  await page.waitForURL((url) => url.hash === '#check/' + day)
+  const indices = new Set<number>()
+  for (let i = 0; i < 3; i++) {
+    const item = page.locator('.cp-question')
+    await item
+      .locator('.cp-position')
+      .filter({ hasText: '第 ' + (i + 1) + '/3 题' })
+      .waitFor()
+    const index = Number(await item.getAttribute('data-question'))
+    assert(!indices.has(index) && plan.check[index])
+    indices.add(index)
+    const q = plan.check[index]
+    assert.equal(await page.locator('.cp-transcript,.cp-answers,.cp-review').count(), 0)
+    if (i === 2) {
+      assert.equal(index, 2)
+      await tap(page, '.checkpoint', '用文字作答')
+      await page.locator('.cp-transcript').waitFor()
+    }
+    const correct = page
+      .locator('.cp-options button')
+      .filter({ has: page.getByText(q.options[q.key].replace(' · ', '，'), { exact: true }) })
+    await correct.tap()
+    await correct.and(page.locator('[aria-pressed=true]')).waitFor()
+    await page.locator('.cp-submit').tap()
+  }
+  await page.locator('.cp-finish .station-next').waitFor()
+  assert.match(await page.locator('.cp-finish').innerText(), /首次答对 3\/3 题/)
+}
 async function check(page: Page) {
   const initial = await page.goto('/', { waitUntil: 'domcontentloaded' })
   assert.equal(initial?.status(), 200)
-  await button(page, '.journal-action', '送出车票').waitFor()
+  await page.locator('.start-known').waitFor()
   assert.equal(await page.evaluate(() => localStorage.getItem('hiyori.v1')), null)
-  await page.getByText('走过 0 站', { exact: true }).waitFor()
+  await page.getByText('通关 0/100 站', { exact: true }).waitFor()
+  await page.locator('.start-known').tap()
+  await page.locator('.lesson-heading').waitFor()
+  await tap(page, '.lesson-directions', '回到手帐')
   for (let day = 1; day <= (values.opening ? 11 : 100); day++) {
-    const journal = day === 1 || byEnd.has(day - 1)
+    const journal = values.flow || day === 1 || byEnd.has(day - 1)
     if (journal) {
       const chapter = chapterFor(day)
-      await button(
-        page,
-        '.journal-story',
-        '第 ' + chapterNumber(chapter) + ' 章 · ' + chapter.title,
-      ).waitFor()
+      await button(page, '.journal-story', chapterLabel(day)).waitFor()
       const lead = await page.locator('.journal-lead').innerText()
-      if (day === 1) assert.match(lead, /田中老师递来一本接力手帐/)
-      else assert.equal(lead, chapter.beats[0])
-      assert(
-        (await page.locator('.journal-place').innerText()).includes(chapter.place.split('·').at(-1)!),
-      )
+      if (day === 1) assert.match(lead, /小晴捡到一张车票。先听听两位旅客怎么介绍自己。/)
+      else if (day !== 100) assert.equal(lead, chapter.beats[day - chapter.start])
+      assert((await page.locator('.journal-place').innerText()).includes(stationPlace(day)))
     }
-    await tap(
-      page,
-      journal ? '.journal-action' : '.route-onward',
-      (journal ? '' : '下一站 · ') + onward(day),
-    )
+    if (values.flow) {
+      await page.locator('.station-flow[data-current=learn] .journal-lesson').tap()
+      await page.locator('.lesson-heading .station-steps[data-station="' + day + '"]').waitFor()
+      await heading(page, planFor(day).topic)
+      await page.locator('.learn-continue').tap()
+    } else if (journal) await page.locator('.journal-start').tap()
+    else await tap(page, '.route-onward', '下一站 ' + onward(day))
     await station(page, day)
     if (day % 7 === 0) {
       const reminder = page.locator('.week-reminder')
       assert.equal(await reminder.count(), 1)
-      assert.match(await reminder.innerText(), /去参加周测/)
+      assert.match(await reminder.innerText(), /查看周测/)
     }
+    if (values.flow) await mainTest(page, day)
     const c = byEnd.get(day)
     if (c) await send(page, c)
+    else if (values.flow) await page.locator('.station-next .journal-onward').tap()
     if (c || day % 10 === 0)
       console.log('Passed day', day, c?.item ?? '', Math.round((performance.now() - start) / 1000) + 's')
   }
@@ -511,9 +566,9 @@ async function check(page: Page) {
       Array.from({ length: 11 }, (_, i) => i + 1),
     )
     assert.deepEqual(state.sent, ['letters:v1:hakata', 'letters:v1:unzen'])
-    assert.equal(state.events.length, 13)
+    assert.equal(state.events.length, values.flow ? 57 : 13)
     assert.deepEqual(state.scores, [])
-    assert.deepEqual(state.steps, {})
+    assert.deepEqual(state.steps, values.flow ? learned(11) : {})
     const shifts = await page.evaluate(
       () => (JSON.parse(localStorage.getItem('hiyori.v1')!) as Profile).finale,
     )
@@ -528,11 +583,21 @@ async function check(page: Page) {
     stations: Array.from({ length: 100 }, (_, i) => i + 1),
     sent: chapters.map((c) => 'letters:v1:' + c.id).sort(),
     events: chapters.flatMap((c) => [
-      ...Array.from({ length: c.end - c.start + 1 }, (_, i) => 'adventure:' + (c.start + i)),
+      ...Array.from({ length: c.end - c.start + 1 }, (_, i) => c.start + i).flatMap((n) =>
+        values.flow
+          ? [
+              'core:' + n,
+              'adventure:' + n,
+              'station:' + n + ':check:0',
+              'station:' + n + ':check:1',
+              'station:clear:' + n,
+            ]
+          : ['adventure:' + n],
+      ),
       'letter:' + c.id,
     ]),
     phone: 'phone',
-    steps: {},
+    steps: values.flow ? learned(100) : {},
     scores: [],
     attempts: {},
   }
@@ -541,22 +606,23 @@ async function check(page: Page) {
   await album(page)
   assert.deepEqual(await audit(page), expected)
   await photos(page)
-  await tap(page, '.last-leaf', '看看 N1 还要练什么')
+  await tap(page, '.last-leaf', '查看 N1 备考记录')
   await heading(page, 'N1 备考记录')
-  await heading(page, '整卷 · 0 / 3 套')
-  await heading(page, '短卷 · 0 / 6 套')
-  await page.getByText(/还没有完整的首卷限时记录/).waitFor()
-  const records = page.locator('.study-paper').getByText('新材料', { exact: true })
+  await heading(page, '整卷（0/3 套）')
+  await heading(page, '短卷（0/6 套）')
+  await page.getByText(/暂无完整的首次限时记录。/).waitFor()
+  const records = page.locator('.study-paper').getByText('未做', { exact: true })
   assert.equal(await records.count(), 3)
   await tap(page, '.study-log', '回到手帐')
-  await page.getByText('已学完 0 / 100 课', { exact: true }).waitFor()
-  await page.getByText('走过 100 站', { exact: true }).waitFor()
+  await page.locator('.travel-progress .course-count[data-count="0"]').waitFor({ state: 'attached' })
+  await page.getByText('通关 ' + (values.flow ? 100 : 0) + '/100 站', { exact: true }).waitFor()
+  await page.getByText('掌握印 0', { exact: true }).waitFor()
   // Every listening prompt was opened with 看日文. None was a dictation.
   await page.locator('.journal-place').tap()
   await page.waitForURL((url) => url.hash === '#map/100')
   await page.locator('.map-chapter').waitFor()
-  assert.equal(await page.getByLabel('百日进度').getAttribute('value'), '0')
-  assert.equal(await page.locator('.map-chapter [data-learned=true]').count(), 0)
+  assert.equal(await page.getByLabel('百站进度').getAttribute('value'), values.flow ? '100' : '0')
+  assert.equal(await page.locator('.journey-notes .course-count').getAttribute('data-count'), '0')
   await page.locator('.site-header .brand').tap()
   await tap(page, '.journal-action', '翻看整本手帐')
   await album(page)

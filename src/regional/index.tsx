@@ -1,3 +1,4 @@
+import { dayLabel } from '../lib/course'
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import {
   ArrowLeft,
@@ -63,7 +64,7 @@ export function SeasonFork({ day, children }: { day?: number; children?: ReactNo
     <div className="season-fork" role="group" aria-label="选择下一段旅程">
       <small>
         {day === 60
-          ? '继续旅行，在横滨读 N2 材料。也可以去东京核稿，练习 N2 到 N1 的阅读。'
+          ? '下一站去横滨读 N2 材料，也可以去东京核稿，练习 N2 到 N1 的阅读。'
           : '留在第一季整理手帐，或跟林去东京核稿。两边的进度都会保留。'}
       </small>
       <div className="season-actions">
@@ -72,7 +73,7 @@ export function SeasonFork({ day, children }: { day?: number; children?: ReactNo
             className="btn secondary"
             onClick={() => go(day === 60 ? 'journal/61' : 'keepsakes/100')}
           >
-            {day === 60 ? '继续旅行 · 第 61 站' : '回看旅途收藏'}
+            {day === 60 ? '前往第 61 站' : '回看旅途纪念'}
           </button>
         )}
         <button className="btn secondary season-edition" onClick={() => go('edition')}>
@@ -98,8 +99,8 @@ export function RegionalLink({ day }: { day: number }) {
           {status.stage === 3
             ? '查看交接单'
             : status.started
-              ? '继续 · 已办 ' + status.stage + ' / 3'
-              : '三件事 · ' + chapterFor(day).place}
+              ? '继续（已办 ' + status.stage + '/3 件）'
+              : chapterFor(day).place + '（3 件事）'}
         </small>
       </span>
       <ChevronRight />
@@ -112,7 +113,7 @@ export function RegionalFinale({ day }: { day: number }) {
   if (!district(day) || !catalog.regional.some((r) => r.day === day))
     return (
       <main className="regional">
-        <h1>这一站没有交接单</h1>
+        <h1>本站没有交接单</h1>
         <button className="link" onClick={() => go('journal')}>
           回到手帐
         </button>
@@ -148,8 +149,8 @@ function RegionalDesk({ day }: { day: number }) {
       const ok = await confirm((d) => {
         accepted = commitRegional(d, m, expected, action)
       })
-      if (!ok) warn('这一步还没存好。先留在这页，稍后再试。')
-      else if (!accepted) warn('这张单子刚有变动，请对一下新内容。')
+      if (!ok) warn('保存失败，请留在本页稍后重试。')
+      else if (!accepted) warn('交接单已更新，请核对新内容。')
       else if (action.kind === 'verify' && s.current)
         feedback(proved(q, s.current.proof) ? 'check' : 'erase')
       else if (action.kind === 'check' && s.current)
@@ -173,8 +174,8 @@ function RegionalDesk({ day }: { day: number }) {
       </nav>
       {!valid ? (
         <section role="status">
-          <h1>上次的交接单与这一版对不上</h1>
-          <p>已保留上次的记录，仍能回手帐看原信。</p>
+          <h1>交接单版本不符</h1>
+          <p>上次的记录已保留，可回手帐查看原信。</p>
           <button className="link" onClick={() => go(letterPath(day))}>
             回到来信
           </button>
@@ -183,7 +184,7 @@ function RegionalDesk({ day }: { day: number }) {
         <article className="region-page">
           <header className="region-heading">
             <h1 ref={heading} tabIndex={-1}>
-              {phase === 'receipt' && stage === 3 ? '三件事，都办妥了' : q.name}
+              {phase === 'receipt' && stage === 3 ? '三件事都办妥了' : q.name}
             </h1>
             <span role="group" aria-label={'已办 ' + stage + ' 件，共 3 件'} className="region-steps">
               {m.rounds.map((r, i) => (
@@ -343,7 +344,7 @@ function ShiftPage({ q, r, m, s, send, disabled }: TurnProps & { m: Mission; s: 
       <div className="region-source">
         <button className="btn primary" onClick={() => void listen()} disabled={disabled && !onAir}>
           {onAir ? <Square /> : <Ear />}
-          {onAir ? '停止 · ' + (line + 1) + ' / ' + q.clips.length : r.starts ? '再听一遍' : '听原话'}
+          {onAir ? '停止（' + (line + 1) + '/' + q.clips.length + '）' : r.starts ? '再听一遍' : '听原话'}
         </button>
         <button
           className="btn secondary"
@@ -362,7 +363,7 @@ function ShiftPage({ q, r, m, s, send, disabled }: TurnProps & { m: Mission; s: 
       )}
       {show && (
         <div className="region-script">
-          <small>第 {q.day} 课 · 原话</small>
+          <small>{dayLabel(q.day)}原话</small>
           {q.clips.map((jp, i) => (
             <p lang="ja" key={i}>
               {jp}
@@ -375,13 +376,13 @@ function ShiftPage({ q, r, m, s, send, disabled }: TurnProps & { m: Mission; s: 
               requestAnimationFrame(() => area.current?.scrollIntoView({ block: 'start' }))
             }}
           >
-            去看便签
+            查看便签
             <ArrowRight />
           </button>
         </div>
       )}
       {!ready ? (
-        <p className="region-tip">先听原话，也可以看日文。再把两边的线索合起来用。</p>
+        <p className="region-tip">先听原话或看日文，再对照便签找线索。</p>
       ) : (
         <div className="region-activity" ref={area}>
           <div className="region-note">
@@ -429,10 +430,10 @@ function Audit({ q, r, stage, disabled, send }: TurnProps & { stage: number }) {
       <p className="region-previous">刚才　{describe(q, r.slots)}</p>
       <h2>{q.ask}</h2>
       <p className="region-tip">
-        {q.proof.length === 2 ? '原话和便签各夹一处' : '在原话里夹一处'} · 已夹 {r.proof.length} /{' '}
-        {q.proof.length}
+        {q.proof.length === 2 ? '原话和便签各选一处' : '在原话里选一处'}（已选 {r.proof.length}/
+        {q.proof.length}）
       </p>
-      <div className="region-options" role="group" aria-label="找回依据">
+      <div className="region-options" role="group" aria-label="选择依据">
         {order.map((i) => (
           <button
             key={i}
@@ -449,7 +450,7 @@ function Audit({ q, r, stage, disabled, send }: TurnProps & { stage: number }) {
       </div>
       {r.wrong && (
         <p className="region-warning" role="status">
-          这几句还对不上。看看说的是谁，条件有没有变，再换一处。
+          请再核对说话人和条件，换一处试试。
         </p>
       )}
       <button
@@ -470,7 +471,7 @@ const label = (slip: Slip) =>
       ? '改过 ' + slip.misses + ' 次'
       : slip.reads
         ? '看过日文'
-        : '听过几遍'
+        : '已重听'
 function Tickets({
   m,
   s,
@@ -500,7 +501,7 @@ function Tickets({
               <header>
                 <b>{piece.name}</b>
                 <span>
-                  {s.original ? '重玩 · ' : ''}
+                  {s.original ? '重玩，' : ''}
                   {label(mark)}
                 </span>
               </header>
@@ -515,7 +516,7 @@ function Tickets({
                 ))}
                 <p>{piece.explain}</p>
                 {s.original && variant !== s.branch && i === 2 && (
-                  <p>初次的便签不同。那次完成的是　{describe(old, original[i].final)}</p>
+                  <p>首次便签不同，当时的结果为　{describe(old, original[i].final)}</p>
                 )}
               </details>
             </article>
@@ -524,7 +525,7 @@ function Tickets({
       </div>
       {done ? (
         <>
-          <p className="region-stamp">第一次 · 首听答对 {original.filter(independent).length} / 3</p>
+          <p className="region-stamp">首次记录（首听答对 {original.filter(independent).length}/3）</p>
           <p>{m.finish}</p>
           <button className="btn primary region-next" onClick={() => go(letterPath(m.day))}>
             {m.day === 100 ? '去教室门口迎新' : '翻开本章来信'}
@@ -537,7 +538,7 @@ function Tickets({
             onClick={() => void send({ kind: 'replay' })}
           >
             <RotateCcw />
-            换一张便签重玩
+            换张便签重玩
           </button>
         </>
       ) : (

@@ -1,7 +1,8 @@
 import { connect } from 'node:http2'
+import { queryPlan } from './sql.mjs'
 
 const day = 86400000
-const message = { title: '日和日语', body: '打开今日回想，看看今天想练哪一句。' }
+const message = { title: '日和日语', body: '打开今日复习，看看今天想练哪一句。' }
 const bearer = (v) => typeof v === 'string' && /^[A-Za-z0-9._~+\/-]{20,8192}=*$/.test(v)
 const topic = (v) => typeof v === 'string' && /^[A-Za-z][\w-]*(?:\.[A-Za-z][\w-]*)+$/.test(v)
 const project = (v) => typeof v === 'string' && /^[a-z][a-z0-9-]{4,28}[a-z0-9]$/.test(v)
@@ -104,19 +105,25 @@ export async function remind(
   const list = db.prepare(
     'SELECT d.* FROM devices d JOIN sessions s ON d.session=s.secret WHERE s.owner=? AND s.expires>?',
   )
-  const matches = list.all(account, now)
+  const matches = await queryPlan(
+    db,
+    function* () {
+      return yield list.all(account, now)
+    },
+    { readOnly: true },
+  )
   const live = db.prepare(
     'SELECT 1 FROM devices d JOIN sessions s ON d.session=s.secret WHERE d.installation=? AND d.token=? AND d.session=? AND s.owner=? AND s.expires>?',
   )
   const retire = db.prepare('DELETE FROM devices WHERE installation=? AND token=? AND session=?')
-  if (send)
+  if (send && db.dialect !== 'postgres')
     db.exec(`CREATE TABLE IF NOT EXISTS push_latest(
    installation TEXT PRIMARY KEY REFERENCES devices(installation) ON DELETE CASCADE,
    at INTEGER NOT NULL
  ) STRICT`)
   const claim = send
     ? db.prepare(
-        'INSERT INTO push_latest VALUES(?,?) ON CONFLICT(installation) DO UPDATE SET at=excluded.at WHERE push_latest.at<=excluded.at-?',
+        'INSERT INTO push_latest(installation,at) VALUES(?,?) ON CONFLICT(installation) DO UPDATE SET at=excluded.at WHERE push_latest.at<=excluded.at-?',
       )
     : null
   for (const row of matches) {
@@ -125,10 +132,14 @@ export async function remind(
     if (!request) continue
     tally.configured++
     if (!send) continue
-    if (
-      !live.get(row.installation, row.token, row.session, account, now) ||
-      !claim.run(row.installation, now, day).changes
-    ) {
+    // Recheck the binding and claim the daily slot in one transaction.
+    const claimed = await queryPlan(db, function* () {
+      const active = yield live.get(row.installation, row.token, row.session, account, now)
+      if (!active) return false
+      const { changes } = yield claim.run(row.installation, now, day)
+      return changes > 0
+    })
+    if (!claimed) {
       tally.skipped++
       continue
     }
@@ -136,7 +147,9 @@ export async function remind(
     try {
       const result = await dispatch(request)
       if (result === 'retired') {
-        retire.run(row.installation, row.token, row.session)
+        await queryPlan(db, function* () {
+          yield retire.run(row.installation, row.token, row.session)
+        })
         tally.retired++
       } else if (result === 'sent') tally.sent++
       else tally.failed++

@@ -12,19 +12,46 @@ import {
   Menu,
   Search,
   Settings2,
+  Stamp,
   NotebookText,
   X,
 } from 'lucide-react'
 import { useApp } from '../lib/app'
 import { dateKey, streak } from '../lib/profile'
-import { scheduledCard } from '../knowledge/schedule'
+import { useTodayCount } from '../today/useToday'
 import { SoundToggle } from '../sound/Controls'
 import { SunLogo } from './Emblem'
 const nav = [
   ['journal', '手帐', NotebookText],
-  ['map', '地图', MapIcon],
-  ['review', '复习', History],
+  ['map', '路线', MapIcon],
 ] as const
+// The map can move with replaceState, before the shell re-renders.
+function selectedStation(source: number) {
+  const day = Number(location.hash.match(/^#\/?(?:map|postmap|adventure\/list)\/(\d{1,3})(?:\/|$)/)?.[1])
+  return day >= 1 && day <= 100 ? day : source
+}
+// The journal and the review page already show the same task count in full.
+// Only subscribe to the queue clock where the navigation actually needs it.
+function ReviewButton({ current }: { current: boolean }) {
+  const { go } = useApp()
+  const count = useTodayCount()
+  return (
+    <button
+      aria-current={current ? 'page' : undefined}
+      aria-description={count > 0 ? '今日还剩 ' + count + ' 项' : undefined}
+      onClick={() => go('today')}
+    >
+      <History />
+      <span>复习</span>
+      {count > 0 && (
+        <span className="review-count" aria-hidden="true">
+          {count}
+        </span>
+      )}
+    </button>
+  )
+}
+
 export function SiteHeader({
   page,
   reward,
@@ -58,15 +85,33 @@ export function SiteHeader({
   }, [page])
   const now = Date.now()
   const today = dateKey(now)
-  const hasDue = Object.values(p.cards).some((c) => Date.parse(scheduledCard(p, c).memory.due) <= now)
-  const active = ['postmap', 'lesson', 'letters', 'adventure', 'keepsakes', 'photos', 'finale'].includes(
-    page,
-  )
+  const active = [
+    'map',
+    'postmap',
+    'lesson',
+    'letters',
+    'adventure',
+    'keepsakes',
+    'photos',
+    'finale',
+    'check',
+  ].includes(page)
     ? 'map'
-    : ['recall', 'office', 'duty', 'press', 'advanced', 'typecase', 'today', 'transfer'].includes(page)
+    : [
+          'review',
+          'recall',
+          'office',
+          'duty',
+          'press',
+          'advanced',
+          'typecase',
+          'today',
+          'transfer',
+          'knowledge',
+        ].includes(page)
       ? 'review'
-      : ['result', 'trial', 'readiness', 'revisit'].includes(page)
-        ? 'exam'
+      : page === 'starter'
+        ? 'journal'
         : page
   const { chain } = useMemo(() => streak(p, now), [p.log, p.keepAlive, today])
   if (focused)
@@ -77,14 +122,14 @@ export function SiteHeader({
             <SunLogo />
             <strong>日和日语</strong>
           </div>
-          <span>作答中 · 交卷后可查词</span>
+          <span>{page === 'check' ? '小测' : '交卷后可查词'}</span>
         </div>
       </header>
     )
   return (
     <header className="site-header" data-page={page}>
       <div className="topbar">
-        <button className="brand" onClick={() => go('journal')} title="回到手帐首页">
+        <button className="brand" onClick={() => go('journal')} title="回到手帐">
           <SunLogo />
           {reward ? (
             <span className="reward" role="status">
@@ -104,27 +149,30 @@ export function SiteHeader({
             <button
               key={path}
               aria-current={active === path ? 'page' : undefined}
-              onClick={() => {
-                const selected = page === 'map' ? Number(location.hash.split('/')[1]) : source
-                go(
-                  path === 'map'
-                    ? 'postmap/' + (selected >= 1 && selected <= 100 ? selected : source)
-                    : path,
-                )
-              }}
+              onClick={() => go(path === 'map' ? 'postmap/' + selectedStation(source) : path)}
             >
               <Icon />
               <span>{label}</span>
-              {path === 'review' && hasDue && <i />}
             </button>
           ))}
+          {page === 'journal' || page === 'today' ? (
+            <button aria-current={active === 'review' ? 'page' : undefined} onClick={() => go('today')}>
+              <History />
+              <span>复习</span>
+            </button>
+          ) : (
+            <ReviewButton current={active === 'review'} />
+          )}
           <button
             className="tool-nav"
-            aria-current={!nav.some(([target]) => target === active) ? 'page' : undefined}
+            aria-current={
+              active !== 'review' && !nav.some(([target]) => target === active) ? 'page' : undefined
+            }
+            aria-haspopup="dialog"
             onClick={() => open('工具')}
           >
             <LayoutGrid />
-            <span>工具</span>
+            <span>更多</span>
           </button>
         </nav>
         <div className="header-actions">
@@ -133,7 +181,7 @@ export function SiteHeader({
             <button
               className="icon search"
               aria-label={'回到' + assessment.name + '，交卷后可查词'}
-              title={assessment.name + ' · 交卷后可查词'}
+              title={assessment.name + '，交卷后可查词'}
               onClick={() => go(assessment.route)}
             >
               <Clock3 />
@@ -142,7 +190,7 @@ export function SiteHeader({
             <button
               className="icon search"
               aria-label="查词"
-              title="查词 ( / )"
+              title="查词（/）"
               onClick={() => open('词典')}
             >
               <Search />
@@ -150,9 +198,9 @@ export function SiteHeader({
             </button>
           )}
           <button
-            title="成长报告"
+            title="学习记录"
             className="counter streak"
-            aria-label={'成长报告，连续学习 ' + chain + ' 天'}
+            aria-label={'学习记录，连续学习 ' + chain + ' 天'}
             onClick={() => open('成长')}
           >
             <Flame />
@@ -162,7 +210,7 @@ export function SiteHeader({
                 <small>天</small>
               </>
             ) : (
-              <small>成长</small>
+              <small>学习记录</small>
             )}
           </button>
           <button className="counter xp" onClick={() => open('成就')} title="经验与成就">
@@ -183,15 +231,25 @@ export function SiteHeader({
           >
             <Settings2 />
           </button>
-          <button className="icon menu-icon" aria-label="个人菜单" onClick={() => setExpanded(!expanded)}>
+          <button
+            className="icon menu-icon"
+            aria-label="个人菜单"
+            aria-expanded={expanded}
+            aria-controls={expanded ? 'profile-choices' : undefined}
+            onClick={() => setExpanded(!expanded)}
+          >
             {expanded ? <X /> : <Menu />}
           </button>
         </div>
         {expanded && (
-          <div className="profile-pop paper" onClick={() => setExpanded(false)}>
+          <div id="profile-choices" className="profile-pop paper" onClick={() => setExpanded(false)}>
             <button onClick={() => open('成长')}>
               <CircleUserRound />
-              {p.name} · 成长报告
+              学习记录
+            </button>
+            <button onClick={() => go('keepsakes/' + selectedStation(source))}>
+              <Stamp />
+              旅途纪念
             </button>
             <button onClick={() => open('收藏')}>
               <BookMarked />

@@ -23,7 +23,7 @@ const outputDir = process.env.HIYORI_TIMING_DIR || join(root, 'docs/rework')
 const out = join(outputDir, original ? 'timing.json' : 'timing-' + edition + '.json')
 const read = (path) => JSON.parse(readFileSync(join(root, path), 'utf8'))
 const voiceDir = 'public/reserve-voice/' + edition
-const clockDir = 'public/vertex-clock/' + edition
+const clockDir = 'public/aivis-clock/' + edition
 const timeline = read(clockDir + '/timeline.json')
 const external =
   process.argv[2] ||
@@ -257,13 +257,13 @@ async function check(questions) {
     await locator.waitFor()
     await freeze()
   }
-  await p.getByRole('button', { name: '开始限时考试' }).waitFor()
+  await p.getByRole('button', { name: '开始限时作答' }).waitFor()
   const initial = await state()
   assert.deepEqual(Object.keys(initial.attempts ?? {}), [])
   assert.equal(initial.scores?.length ?? 0, 0)
   assert.ok(loaded.has(new URL(evidence.paper, base).href), 'Expected paper was not loaded')
   await freeze()
-  await press('开始限时考试')
+  await press('开始限时作答')
   await claim(async () => Boolean(await attempt()), 'Missing save after start')
   const written = await attempt()
   assert.equal(written.id, edition)
@@ -370,7 +370,7 @@ async function check(questions) {
     found.answer = await position(slot, slot.answer + 1, '作答时间')
     found.markedPosition = await pick(slot.index)
     if (slot.index === 86) {
-      await press('标记回看')
+      await press('标记')
       await claim(async () => (await attempt()).flagged.includes(slot.index), 'Flag not persisted')
       await reload(p.locator('.track'))
       await p.getByRole('button', { name: '继续收听', exact: true }).waitFor()

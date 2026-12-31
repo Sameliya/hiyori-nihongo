@@ -1,0 +1,194 @@
+/* The counterfoil stays above the task. Only a picked answer uses vermilion.
+   Neither the ink nor the icon discloses correctness before submission. */
+.checkpoint {
+  --gap: clamp(10px, 3vw, 16px);
+  gap: var(--gap);
+  overflow-wrap: anywhere;
+  padding-bottom: max(16px, env(safe-area-inset-bottom));
+}
+.checkpoint :is(h1, h2, p, small) {
+  margin: 0;
+}
+.checkpoint h1 {
+  font: 600 clamp(21px, 6vw, 27px)/1.38 var(--serif);
+  outline: none;
+}
+.checkpoint h2 {
+  font: 600 19px/1.55 var(--ui);
+}
+.checkpoint small,
+.checkpoint .cp-caption {
+  font-size: 13px;
+  line-height: 1.6;
+  color: var(--ink-3);
+}
+.checkpoint :lang(ja) {
+  font-family: var(--ja);
+}
+.checkpoint .cp-top,
+.cp-position {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 4px 8px;
+  color: var(--ink-3);
+  font-size: 14px;
+  font-weight: 500;
+}
+.cp-top button,
+.cp-slip button,
+.cp-slip summary {
+  min-height: 44px;
+}
+.cp-slip {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--gap);
+  padding: clamp(13px, 4.2vw, 21px);
+  line-height: 1.7;
+  background: var(--surface);
+  border: 1px solid var(--hairline);
+  border-radius: var(--r-lg);
+  box-shadow: var(--shadow-sm);
+}
+.cp-position {
+  padding-bottom: 10px;
+  border-bottom: 1px dashed var(--hairline-strong);
+  font-variant-numeric: tabular-nums;
+}
+.cp-position span:first-child {
+  color: var(--accent);
+}
+.checkpoint .cp-source {
+  white-space: pre-line;
+  font: 500 17px/1.75 var(--ja);
+  line-break: strict;
+  background: var(--surface-2);
+  padding: 10px 12px;
+  border-radius: var(--r-sm);
+}
+.checkpoint .cp-source p + p {
+  margin-top: 6px;
+}
+.checkpoint .cp-prompt {
+  font-size: 17px;
+  font-weight: 600;
+  line-height: 1.65;
+}
+.cp-listening,
+.cp-options {
+  display: grid;
+  gap: 8px;
+}
+.cp-options button {
+  display: grid;
+  grid-template-columns: 25px minmax(0, 1fr);
+  gap: 10px;
+  align-items: center;
+  border: 1px solid var(--hairline-strong);
+  border-radius: var(--r-md);
+  padding: 10px 12px;
+  min-height: 50px;
+  text-align: left;
+  font-size: 16px;
+  line-height: 1.6;
+  background: var(--surface);
+  color: var(--ink);
+  touch-action: manipulation;
+}
+.cp-options button > span:first-child {
+  display: grid;
+  place-items: center;
+  width: 25px;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: var(--surface-2);
+  font-weight: 600;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+.cp-options button[aria-pressed='true'] {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  box-shadow: inset 0 0 0 1px var(--accent);
+}
+.cp-options button[aria-pressed='true'] > span:first-child {
+  background: var(--accent);
+  color: white;
+}
+.cp-listen-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  align-items: center;
+}
+.cp-listen-buttons .sound {
+  flex: 1 1 auto;
+}
+.cp-note {
+  padding: 10px 12px;
+  border-left: 3px solid var(--accent);
+  background: var(--accent-soft);
+  font-size: 15px;
+}
+.cp-note p:first-child {
+  font-weight: 500;
+  color: var(--warn);
+  margin-bottom: 6px;
+}
+.cp-mastery,
+.cp-forecast {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 9px;
+  line-height: 1.55;
+  font-size: 15px;
+}
+.cp-forecast:not(button) {
+  padding-top: 12px;
+  border-top: 1px solid var(--hairline);
+}
+.cp-forecast svg,
+.cp-mastery svg {
+  flex-shrink: 0;
+}
+.cp-mastery {
+  flex-wrap: wrap;
+  background: var(--ok-soft);
+  color: var(--ok);
+  border-radius: var(--r-sm);
+  padding: 10px 12px;
+  font-size: 14px;
+}
+.cp-mastery span {
+  font: 600 19px/1.35 var(--serif);
+}
+.cp-answers summary {
+  padding: 10px 0;
+  cursor: pointer;
+  font-weight: 500;
+}
+.cp-answers section {
+  display: grid;
+  gap: 8px;
+  padding: 14px 0;
+  border-top: 1px dashed var(--hairline-strong);
+  font-size: 15px;
+}
+@media (max-width: 350px) {
+  .cp-slip {
+    padding: 12px;
+  }
+  .checkpoint .cp-source {
+    font-size: 16px;
+  }
+  .cp-options button {
+    padding: 9px 10px;
+    gap: 8px;
+  }
+  .checkpoint .cp-top {
+    font-size: 13px;
+  }
+}

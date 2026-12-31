@@ -36,11 +36,11 @@ https://www.mie-c.ed.jp/hmatus/hp-tsuushin/zaikouseipage/gakusyusien/7_geizyutu/
 
 本项目另编写了车站委托、信件、值班、精读夹句、周测新场景、短卷与增补整卷。试卷用于学习，未使用正式试题。
 
-日语范读与试卷录音为机器合成。前两章课内词句与对话、两封来信、前两章值班、部分周测、N1 短卷及整卷听力使用 Google Cloud Vertex AI 的 Gemini 2.5 Flash TTS。调型练习中，使用 Praat 处理了五个三拍例词的基频，以突出下降位置。详见 docs/voice.md。
+日语范读、剧情对话与试卷录音由 AivisSpeech 1.3.1 合成。使用にせ（nise 1.0.0）、コハク（kohaku 1.1.0）、まお（mao 1.2.0）。五个三拍辨音词另用 Praat 调整基频。声音制作见 docs/voice.md。
 
 手帐主题配乐、博多站台和云仙泉水环境声、翻页、盖章、答对、订正和到站提示音由 Sound 生成，经过剪辑、响度调整和移动端压缩。
 
-其余保留的旧版语音使用 Open JTalk / pyopenjtalk-plus 与 HTS Voice "Mei"。
+仓库保留早期配音供编写对照。旧版录音曾使用 Vertex AI Gemini 2.5 Flash TTS 以及 Open JTalk / pyopenjtalk-plus 与 HTS Voice "Mei"。以下署名适用于旧版素材。
 © 2009–2013 Nagoya Institute of Technology, Department of Computer Science
 MMDAgent Project Team, https://mmdagent.wordpress.com/
 以原创文字合成，调节语速、音高、响度并转为 MP3。这部分 Mei 音频采用 CC BY 3.0

@@ -62,7 +62,7 @@ export function Breakdown({ d }: { d: Course }) {
   return (
     <article className="paper pad stack breakdown">
       <div className="row split wrap">
-        <h2>长句拆解</h2>
+        <h2>长句解析</h2>
         <button className="chip" aria-pressed={test} onClick={quiz}>
           {test ? '退出自测' : '主干自测'}
         </button>
@@ -91,7 +91,7 @@ export function Breakdown({ d }: { d: Course }) {
           </div>
           {selection >= 0 && (
             <p className="feedback warn" role="status">
-              这一段在句中作{current.tag}。{current.note} 再看它和后面的词是怎么连起来的。
+              这一段作{current.tag}。{current.note} 再看看它和后面哪个词相连。
             </p>
           )}
         </section>
@@ -99,11 +99,11 @@ export function Breakdown({ d }: { d: Course }) {
         <>
           {test && (
             <p className="feedback ok" role="status">
-              找到了。把省去的几层依次放回原句。
+              答对了。再把省略的部分逐一放回原句。
             </p>
           )}
           <section className="main-clause">
-            <b className="clause-label">主句骨架</b>
+            <b className="clause-label">主句结构</b>
             <div className="spine-line" lang="ja">
               {spine.map((i, k) => (
                 <span key={i}>
@@ -123,7 +123,7 @@ export function Breakdown({ d }: { d: Course }) {
             aria-expanded={expanded}
             onClick={() => expand(!expanded)}
           >
-            {expanded ? '逐层读原句' : '展开句子层次'}
+            {expanded ? '收起分段' : '展开分段'}
             <span>
               {visible.length} 段 {expanded ? <ChevronUp /> : <ChevronDown />}
             </span>
@@ -145,7 +145,7 @@ export function Breakdown({ d }: { d: Course }) {
                       aria-expanded={selected}
                     >
                       <span className="role">
-                        {outer ? (i === predicate ? '判断' : '主句') : part.tag}
+                        {outer ? (i === predicate ? '谓语' : '主句') : part.tag}
                       </span>
                       <span lang="ja">
                         {core ? (
@@ -169,13 +169,13 @@ export function Breakdown({ d }: { d: Course }) {
             <div className="row split wrap">
               <b>
                 {depth[focus] === -1
-                  ? '补出省略成分'
+                  ? '省略的成分'
                   : depth[focus] === 0
-                    ? '主句 · ' + current.tag
-                    : '第 ' + depth[focus] + ' 层 · ' + current.tag}
+                    ? '主句（' + current.tag + '）'
+                    : '第 ' + depth[focus] + ' 层（' + current.tag + '）'}
               </b>
               <span className="muted small">
-                {focus + 1} / {d.parts.length}
+                第 {focus + 1}/{d.parts.length} 段
               </span>
             </div>
             <Japanese text={current.text} day={d.day} />
@@ -203,7 +203,7 @@ export function Breakdown({ d }: { d: Course }) {
                 }}
               >
                 <MessageCircleQuestion />
-                讲解此段
+                请伴学讲解
               </button>
               <button className="link" onClick={() => locate((focus + 1) % d.parts.length)}>
                 下一段

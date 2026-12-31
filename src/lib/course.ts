@@ -53,7 +53,10 @@ export const routes = [
 ] as const
 export type Region = (typeof routes)[number]
 export const region = (day: number) => routes.find((r) => r.start <= day && r.end >= day) ?? routes[0]
-export const dayLabel = (day: number) => '第 ' + String(day).padStart(2, '0') + ' 课'
+export const stationNumber = (day: number) => (day === 0 ? '0' : String(day).padStart(2, '0'))
+export const dayLabel = (day: number) => '第 ' + stationNumber(day) + ' 站'
+export const stationRange = (start: number, end: number) =>
+  '第 ' + stationNumber(start) + '–' + stationNumber(end) + ' 站'
 export type Word = {
   term: string
   reading: string
@@ -99,6 +102,7 @@ export type ExerciseCriteria = {
 }
 export type ReadingClue = { day: number; prompt: string; choices: string[]; correct: number; why: string }
 export type Course = {
+  station?: import('../../content/station/types').StationPlan
   trip?: import('../../content/journey/types').Trip
   echoes?: import('../../content/journey/types').Trip['echoes']
   syntax?: import('./syntax').SentencePlan

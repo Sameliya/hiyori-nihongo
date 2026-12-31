@@ -43,7 +43,13 @@ async function replay(page: Page, label = '再听一句') {
 }
 
 async function sendTicket(page: Page, teacher: boolean) {
-  await tap(page, '送出车票')
+  if (teacher) {
+    await page.locator('.start-known').tap()
+    await expect(page).toHaveURL(/#lesson\/1\/0$/)
+    await page.locator('.lesson-directions').getByRole('button', { name: /手帐/ }).tap()
+    await expect(page.locator('.station-flow')).toHaveAttribute('data-current', 'learn')
+    await page.locator('.journal-start').tap()
+  } else await page.locator('.photo-blank button').tap()
   await expect(page).toHaveURL(/#adventure\/1$/)
   const voices = page.locator('.platform-calls button')
   for (const i of [0, 1]) {
@@ -67,14 +73,16 @@ async function sendTicket(page: Page, teacher: boolean) {
   await page.locator('.site-header button.brand').tap()
   await expect(page.locator('.journal-lead')).toContainText(seat + '的旅客接过了车票')
   await expect(page.locator('.journal-lead')).toContainText(teacher ? '田中的报名卡' : '林的报名卡')
-  await expect(button(page, '下一站 · 帮林取伞')).toBeInViewport()
+  await expect(page.locator('.journal-lesson.primary')).toBeInViewport()
+  await expect(page.locator('.journal-start')).toHaveText('回看')
+  await expect(page.locator('.journal-test')).toBeDisabled()
   await expect(page.locator('.journal-photo .photo-mark')).toHaveText('已收下')
-  await tap(page, '翻看第 1 站的照片')
+  await tap(page, '已收下，翻看第 01 站的照片')
   return recording
 }
 async function front(page: Page, day: 1 | 2, count: number) {
   await expect(page).toHaveURL(new RegExp('#photos/' + day + '$'))
-  await expect(page.locator('.photo-stats')).toContainText('已收下 ' + count + ' / 100 张')
+  await expect(page.locator('.photo-stats')).toContainText('已收下 ' + count + '/100 张')
   await expect(page.getByLabel('已收下的照片')).toHaveValue(String(day))
   await expect(page.locator('.photo-image span')).toHaveText('0' + day)
   const photo = page.locator('.photo-image img')
@@ -152,7 +160,10 @@ async function swipe(page: Page, right: boolean) {
 }
 async function secondStop(page: Page) {
   await tap(page, '回到手帐')
-  await tap(page, '下一站 · 帮林取伞')
+  await tap(page, '下一页')
+  await expect(page).toHaveURL(/#journal\/2$/)
+  await expect(page.locator('.journal-action')).toContainText('取回雨伞')
+  await page.locator('.journal-start').tap()
   await expect(page).toHaveURL(/#adventure\/2$/)
   await tap(page, '看日文')
   const owner = (await page.locator('.scene-script').innerText()).includes('白') ? '白伞' : '黑伞'
@@ -165,7 +176,7 @@ async function secondStop(page: Page) {
     await tap(page, (await speaks.innerText()).includes('林') ? 'これ' : 'それ')
     await tap(page, label)
   }
-  await tap(page, '翻看第 2 站的照片')
+  await tap(page, '查看本站照片')
   await front(page, 2, 2)
   await expect(page.locator('.photo-after')).toContainText(owner)
   await expect(page.locator('.photo-after blockquote')).toHaveCount(0)
@@ -186,10 +197,10 @@ for (const [width, height] of [
     await page.goto('/#journal')
     await expect(page.locator('.status-dot.ready')).toBeVisible()
     if (width === 320) {
-      await tap(page, '旅途收藏')
-      await page.locator('.album-browse').tap()
-      await expect(page.locator('.photo-blank')).toContainText('每走完一站')
-      await expect(page.locator('.photo-stats')).toContainText('0 / 100 张')
+      await tap(page, '旅途纪念')
+      await page.getByRole('button', { name: /^沿途相册（0 张）$/ }).tap()
+      await expect(page.locator('.photo-blank')).toContainText('每完成一站的委托')
+      await expect(page.locator('.photo-stats')).toContainText('0/100 张')
       await expect(page.locator('.photo-print')).toHaveCount(0)
     }
     const recording = await sendTicket(page, width === 390)
@@ -224,7 +235,7 @@ for (const [width, height] of [
     await tap(page, '关闭')
     expect((await saved(page)).cards).toEqual(data.cards)
     const note = '候车室里，先听完对方的姓。'
-    await tap(page, '在这里写一句')
+    await tap(page, '写一句话')
     await dialog.getByPlaceholder('写下例句、辨析或疑问…').fill(note)
     await tap(page, '保存笔记')
     await expect(dialog.locator('.prewrap')).toContainText(note)
@@ -252,7 +263,10 @@ for (const [width, height] of [
       await expect(button(page, '已加入复习')).toBeVisible()
       expect(await replay(page)).toBeCloseTo(recording, 2)
       await tap(page, '复习')
-      await tap(page, '开始复习 · 1 张')
+      await expect(page).toHaveURL(/#today$/)
+      await tap(page, '全部复习卡')
+      await expect(page).toHaveURL(/#review$/)
+      await tap(page, '开始复习（1 张）')
       const card = page.locator('.review-card')
       await expect(card).toContainText(first.cue)
       await expect(card).not.toContainText(first.jp)

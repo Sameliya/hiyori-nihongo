@@ -95,16 +95,16 @@ function Settings({ runtime }: { runtime: NativeRuntime }) {
   return (
     <details className="travel-sounds">
       <summary>
-        旅途提醒 <small>{enabled ? '已开启' : '关'}</small>
+        旅途提醒 <small>{enabled ? '已开启' : '已关闭'}</small>
       </summary>
       {runtime.local && (
         <>
-          <p>只在这台设备提醒。每类每天最多一次，晚上九点到早上九点之间的提醒顺延到早上九点。</p>
+          <p>仅在本机提醒，每类每天最多一次。晚九点至次日早九点的提醒顺延至早九点。</p>
           {(
             [
-              ['call', '值班后的次日回电'],
-              ['note', '过站七天后的小纸条'],
-              ['review', '今日回想到期'],
+              ['call', '值班次日回电'],
+              ['note', '七天后的小纸条'],
+              ['review', '复习到期提醒'],
             ] as const
           ).map(([kind, title]) => (
             <label key={kind}>
@@ -129,7 +129,7 @@ function Settings({ runtime }: { runtime: NativeRuntime }) {
               checked={subscribed}
               onChange={(e) => void device.remote?.sync(account, e.target.checked)}
             />
-            接收本账号的消息
+            接收账号推送
           </label>
           {state.pushStatus && <p role="status">{state.pushStatus}</p>}
         </>

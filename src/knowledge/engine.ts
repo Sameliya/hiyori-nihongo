@@ -140,6 +140,31 @@ export function applyKnowledge(p: Profile, e: KnowledgeEvent) {
   return accept(p, { ...e, source: 'edition', origin })
 }
 
+// A station question exercises the same grammar as the lesson card.
+// A stable per-round receipt prevents a replay from advancing FSRS twice.
+export function applyStationKnowledge(
+  p: Profile,
+  day: number,
+  eventId: string,
+  rating: 1 | 2 | 3,
+  at: number,
+) {
+  const topic = lessonTopic(day)
+  if (!topic || !eventId.startsWith('station:' + day + ':')) return false
+  const ok = accept(p, {
+    ...topic,
+    at,
+    eventId,
+    rating,
+    assisted: rating === 2,
+    origin: { source: 'course', day, quiz: true },
+  })
+  if (!ok) return false
+  const node = p.knowledge!.nodes[topicKey(topic)]
+  node.receipts = [...(node.receipts ?? []), eventId]
+  return true
+}
+
 export type PracticeRef = { id: string; reps: number; due: string }
 export function reviewKnowledge(
   p: Profile,

@@ -19,9 +19,9 @@ export function FeatureLink() {
     <button className="edition-link" onClick={() => go('edition/features')}>
       <BookOpenCheck />
       <span>
-        <b>两份稿件放在一起读</b>
+        <b>跨文对读</b>
         <small>
-          跨文对读 · 完成 {done} / {catalog.features.length} 组
+          已完成 {done}/{catalog.features.length} 组
         </small>
       </span>
       <ChevronRight />
@@ -39,8 +39,8 @@ export function ReadingLink() {
   return (
     <button className="ed-review reading-review" onClick={() => go(knowledgePath(key))}>
       <span>
-        再读旧稿 · {node.label}
-        <small>已到期 {waiting.length} 题</small>
+        重读原稿　{node.label}
+        <small>待复习 {waiting.length} 题</small>
       </span>
       <ChevronRight />
     </button>
@@ -59,41 +59,41 @@ export function FeatureIndex() {
           回到编辑部
         </button>
         <button onClick={() => go('readiness')}>
-          备考记录
+          N1 备考记录
           <ChevronRight />
         </button>
       </nav>
       <header className="ed-heading">
-        <small>东京编辑部 · 专题</small>
+        <small>东京编辑部专题</small>
         <h1>跨文对读</h1>
       </header>
       <section className="paper pad stack short">
-        <p>同一件事，两份材料。先找清各自的判断依据，再看换一种情况，结论还成不成立。</p>
+        <p>对照两份材料，找出各自的依据。换个情境，原来的结论还成立吗？</p>
         {done === 0 ? (
-          <small>每组 3 题，全部作答后一起交卷。中途离开会保留选择。</small>
+          <small>每组 3 题，答完一起交卷。中途离开会保留选择。</small>
         ) : (
           <>
             <b>
-              初次交卷答对 {right} / {done * 3} 题
+              首次交卷答对 {right}/{done * 3} 题
             </b>
             <div className="pair-totals">
               {totals.map((v) => (
                 <span key={v.label}>
                   {v.label}
                   <b>
-                    {v.right} / {v.total}
+                    {v.right}/{v.total}
                   </b>
                 </span>
               ))}
             </div>
-            <small>复习会重新安排下次阅读时间。这里保留第一次交卷的结果。</small>
+            <small>复习后会更新下次阅读时间，首次成绩保留。</small>
           </>
         )}
       </section>
       <ReadingLink />
       <section className="paper ed-run">
         <h2>
-          专题稿 · {done} / {items.length} 组
+          专题稿（已完成 {done}/{items.length} 组）
         </h2>
         <ol>
           {items.map((i) => {
@@ -108,7 +108,7 @@ export function FeatureIndex() {
                   </span>
                   <small>
                     {record?.correct
-                      ? '答对 ' + record.correct.filter(Boolean).length + ' / 3'
+                      ? '答对 ' + record.correct.filter(Boolean).length + '/3'
                       : record
                         ? '继续'
                         : ''}
@@ -212,7 +212,7 @@ export function PairPage({ id }: { id: number }) {
         if (draft.created === p.created) written = workOnPair(draft, data, state?.rev ?? 0, action)
       })
       if (!ok || !written)
-        warn(ok ? '另一页的进度有变化，请核对后再选。' : '这次没存好，请检查本机空间。')
+        warn(ok ? '另一页已更新进度，请核对后再选。' : '保存失败，请检查设备剩余空间。')
     } finally {
       inFlight.current = false
       setBusy(false)
@@ -231,7 +231,7 @@ export function PairPage({ id }: { id: number }) {
       <nav className="post-nav">
         <button onClick={() => go('edition/features')}>
           <ArrowLeft />
-          全部对读稿
+          返回专题稿
         </button>
         <button onClick={() => go('edition')}>
           编辑部
@@ -240,14 +240,14 @@ export function PairPage({ id }: { id: number }) {
       </nav>
       <header className="ed-heading">
         <small>
-          第 {folio(id)} 组 · {labels[data.desk]}
+          第 {folio(id)} 组　{labels[data.desk]}
         </small>
         <h1>{data.title}</h1>
       </header>
       {filed && (
         <div className="ed-stamp">
-          <b>初次交卷 · 答对 {filed.filter(Boolean).length} / 3</b>
-          <span>分题回看</span>
+          <b>首次交卷答对 {filed.filter(Boolean).length}/3 题</b>
+          <span>逐题回看</span>
         </div>
       )}
       <div className="pair-reader paper pad stack">
@@ -276,7 +276,7 @@ export function PairPage({ id }: { id: number }) {
             <h2 lang="ja">{q.ask}</h2>
             {!filed[position] && (
               <p className="ed-was">
-                第一次选的　<span lang="ja">{q.options[chosen[position]]}</span>
+                首次选择　<span lang="ja">{q.options[chosen[position]]}</span>
               </p>
             )}
             <p className="ed-signed good" lang="ja">
@@ -291,7 +291,7 @@ export function PairPage({ id }: { id: number }) {
             <p>{q.why}</p>
             {due && nodeDue(due) <= Date.now() && (
               <button className="link" onClick={() => go(knowledgePath(pairKey(id, position)))}>
-                独立重答这道题 <ArrowRight />
+                重做本题 <ArrowRight />
               </button>
             )}
             <button
@@ -318,7 +318,7 @@ export function PairPage({ id }: { id: number }) {
                 disabled={busy || locked}
                 onClick={() => void act({ type: 'file' })}
               >
-                提交这三题 <ArrowRight />
+                提交本组答案 <ArrowRight />
               </button>
             ) : (
               <>
@@ -346,7 +346,7 @@ export function PairPage({ id }: { id: number }) {
         extra={{
           file: catalog.features.find((item) => item.id === id)!.download,
           action: '保存这组资料',
-          done: '本组已存好',
+          done: '资料已保存',
         }}
       />
     </main>

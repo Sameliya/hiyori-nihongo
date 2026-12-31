@@ -9,8 +9,20 @@ const privateDraft = (id: string) =>
   /^(?:tutor:|conversation-start:|secret:|api[-_:]|auth:|pilot:)/i.test(id)
 type Shared = Omit<Profile, 'revision' | 'vault' | 'settings' | 'conversations' | 'changes' | 'sound'>
 const fields = [
-  ['schema', 'created', 'name', 'day', 'kana', 'furigana', 'speed', 'katakana', 'keepAlive'],
-  ['steps', 'kanaLog', 'awards'],
+  [
+    'schema',
+    'created',
+    'name',
+    'day',
+    'kana',
+    'furigana',
+    'speed',
+    'katakana',
+    'keepAlive',
+    'onboarding',
+    'placement',
+  ],
+  ['steps', 'kanaLog', 'awards', 'starter', 'legacyStations', 'checkpoints'],
   ['drafts'],
   ['attempts', 'scores'],
   ['mistakes'],
@@ -118,7 +130,11 @@ export function reunite(chunks: string[]): Shared {
   const nodes = join(end + partitions)
   if (Object.keys(nodes).length) data.knowledge = { version: 1, nodes }
   const decoded = share(localize(data as Shared, fresh()))
-  if (!equal(data.drafts, decoded.drafts)) {
+  if (
+    !equal(data.drafts, decoded.drafts) ||
+    data.onboarding !== decoded.onboarding ||
+    !equal(data.legacyStations, decoded.legacyStations)
+  ) {
     const changed = new Set<number>()
     for (const [slot, text] of sections(decoded).entries()) {
       if (text !== chunks[slot] && !equal(entries[slot], JSON.parse(text))) changed.add(slot)
@@ -162,6 +178,8 @@ function events<T extends { at: number }>(a: T[], b: T[], c: T[], reverse = fals
 }
 const maps = new Set([
   'steps',
+  'starter',
+  'checkpoints',
   'kanaLog',
   'awards',
   'drafts',

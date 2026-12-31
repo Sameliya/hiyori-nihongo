@@ -125,7 +125,7 @@ export function setLink(
     step,
     more:
       step < 3 && next
-        ? { name: formName(next.id) + ' · 第 ' + next.n + ' 题', route: focusPath(next, step + 1) }
+        ? { name: formName(next.id) + ' 第 ' + next.n + ' 题', route: focusPath(next, step + 1) }
         : undefined,
   }
 }

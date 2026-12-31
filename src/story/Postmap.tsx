@@ -1,14 +1,15 @@
-import { useMemo, useRef } from 'react'
+import { useRef } from 'react'
 import { ArrowRight, Check, ChevronRight, Mail, TrainFront } from 'lucide-react'
 import places from '../data/postmap.json' with { type: 'json' }
 import { useApp, cx, dayPath } from '../lib/app'
-import { dayLabel, region } from '../lib/course'
-import { dayDone, stepNames } from '../lib/profile'
-import { directory } from '../lib/resources'
-import { stopFor, adventurePath } from '../adventure/route'
-import { passport } from '../adventure/memory'
+import { stationRange, region } from '../lib/course'
+import { stepNames } from '../lib/profile'
+import { stationProgress } from '../station/progress'
+import { chapterLabel, stationLabel, stationTitle, taskLabel } from '../station/terminology'
+import { routeBadge, RouteMarks } from '../station/RouteMarks'
+import { StationSteps } from '../station/Steps'
 import { Picture } from '../ui/Loading'
-import { chapterFor, chapterNumber, chapters, letterPath } from './chapters'
+import { chapterFor, chapters, letterPath } from './chapters'
 import { postState } from './post'
 import { MapTabs, useMapFocus } from './MapTabs'
 
@@ -34,19 +35,28 @@ export function Postmap({ source }: { source?: number }) {
   const from = chapterFor(day)
   const choice = groups.find((g) => g.ids.includes(from.id)) ?? groups[0]
   const panel = useRef<HTMLDivElement>(null)
-  const { all } = useMemo(() => passport(p), [p.drafts, p.domains])
   const sent = chapters.filter((ch) => postState(p, ch).sent)
   const list = chapters
     .filter((ch) => choice.ids.includes(ch.id))
     .sort((a, b) => Number(b === from) - Number(a === from))
+  // A read letter is a souvenir. It never skips an unanswered test, and
+  // the placement route can always be revisited from its own postmark.
+  function available(ch: typeof from) {
+    for (let n = ch.start; n <= ch.end; n++) {
+      const state = stationProgress(p, n)
+      if (!state.skipped && !state.cleared) return n
+    }
+  }
   function choose(group: typeof choice) {
     const groupChapters = chapters.filter((ch) => group.ids.includes(ch.id))
-    const unfinished = groupChapters.find((ch) => !postState(p, ch).sent)
-    const first = unfinished ?? groupChapters[0]
-    const available = Array.from({ length: first.end - first.start + 1 }, (_, i) => first.start + i).find(
-      (n) => !all.get(n)?.firstRun,
+    const next = groupChapters.map(available).find((n) => n !== undefined)
+    const letter = groupChapters.find((ch) => !sent.includes(ch))
+    focus(
+      preferred(
+        (n) => group.ids.includes(chapterFor(n).id),
+        next ?? letter?.start ?? groupChapters[0].start,
+      ),
     )
-    focus(preferred((n) => group.ids.includes(chapterFor(n).id), available ?? first.start))
     requestAnimationFrame(() => {
       const row = panel.current
       if (row && row.getBoundingClientRect().top > innerHeight - 212)
@@ -67,7 +77,7 @@ export function Postmap({ source }: { source?: number }) {
               className={cx('island-pin', done === g.ids.length && 'collected')}
               aria-pressed={g === choice}
               aria-label={
-                g.name + (g.area ? ' · ' + g.area : '') + '，已回信 ' + done + ' / ' + g.ids.length
+                g.name + (g.area ? '（' + g.area + '）' : '') + '，已回信 ' + done + '/' + g.ids.length
               }
               onClick={() => choose(g)}
               style={{ left: x * 100 + '%', top: y * 100 + '%' }}
@@ -77,12 +87,12 @@ export function Postmap({ source }: { source?: number }) {
             </button>
           )
         })}
-        <small>旅途示意图 · 邮戳表示寄信地</small>
+        <small>邮戳标出寄信地</small>
       </div>
       <div className="postal-panel" ref={panel}>
         <div className="atlas-heading">
           <h2 className="wash-title" aria-live="polite">
-            {choice.area ?? choice.name} · {list.length} 封信
+            {choice.area ?? choice.name}（{list.length} 封信）
           </h2>
           <button onClick={() => go('letters')}>
             全部来信 <ChevronRight />
@@ -90,58 +100,69 @@ export function Postmap({ source }: { source?: number }) {
         </div>
         {list.map((ch) => {
           const sealed = sent.includes(ch)
-          const route = Array.from({ length: ch.end - ch.start + 1 }, (_, i) => ch.start + i)
-          const next = route.find((i) => !all.get(i)?.firstRun)
-          const first = ch === from && !all.get(day)?.firstRun ? day : next
-          const stop = first ? stopFor(first) : null
-          const lesson = preferred(
-            (n) => ch === chapterFor(n),
-            route.find((n) => !dayDone(p, n)) ?? ch.start,
-          )
+          const lesson = preferred((n) => ch === chapterFor(n), available(ch) ?? ch.start)
+          const chosen = ch === from
+          const state = stationProgress(p, lesson)
           const line = region(lesson)
           const step = Math.max(
             0,
             stepNames.findIndex((t) => !p.steps[lesson]?.includes(t)),
           )
+          const badge = routeBadge(state)
           return (
             <article
               key={ch.id}
               className="postal-stop"
-              aria-current={ch === from ? 'location' : undefined}
+              aria-current={chosen ? 'location' : undefined}
+              data-day={lesson}
             >
-              <button className="postal-info" onClick={() => go('adventure/list/' + (first ?? ch.start))}>
+              <button
+                className="postal-info"
+                aria-description={sealed ? ch.title + '，已收下' + ch.item : ch.title}
+                onClick={() => go('adventure/list/' + lesson)}
+              >
                 <Picture
                   image={sealed ? 'token-' + ch.id : 'letter-' + ch.id}
                   className={sealed ? 'collected' : ''}
                   alt=""
                 />
                 <span>
-                  <small>
-                    {ch === from ? '这一站 · ' : chapterNumber(ch) + '　'}
-                    {ch.place} · {ch.start}–{ch.end} 课
-                  </small>
-                  <strong>{ch.title}</strong>
-                  {sealed && <small>已收下 · {ch.item}</small>}
+                  <strong>{chapterLabel(lesson)}</strong>
+                  <small>{stationRange(ch.start, ch.end)}</small>
+                  {sealed && <small>{ch.item}</small>}
                 </span>
                 <ChevronRight size={16} />
               </button>
-              <button className="postal-course" onClick={() => go(dayPath(lesson, step))}>
-                <TrainFront />
+              <button
+                className="postal-course"
+                onClick={() => go(state.needsKana ? state.nextPath : dayPath(lesson, step))}
+              >
                 <span>
-                  {line.zone}线 · {line.level}
+                  <TrainFront />
+                  {line.zone}线 {line.level}
+                  {state.needsKana ? '　继续学五十音' : step > 0 ? '　继续加练' : ''}
                 </span>
                 <b>
-                  {dayLabel(lesson)}　{directory[lesson - 1].title}
+                  {stationLabel(lesson)} {stationTitle(lesson)}
                 </b>
                 <ChevronRight />
               </button>
+              {chosen ? (
+                <div className="postal-steps">
+                  {badge && <span className="small muted">{badge}</span>}
+                  <StationSteps day={lesson} />
+                </div>
+              ) : (
+                <RouteMarks state={state} />
+              )}
               <div className="postal-actions">
-                <button onClick={() => go(letterPath(ch === from ? day : ch.start))}>
+                <button onClick={() => go(letterPath(lesson))}>
                   <Mail />
                   {sealed ? '重读来信' : ch.end === 100 ? '未寄的信' : '拆开来信'}
                 </button>
-                <button onClick={() => go(stop ? adventurePath(stop) : 'adventure/list/' + ch.end)}>
-                  {stop ? '第 ' + stop.day + ' 站 · ' + stop.task : '本章委托'}
+                <button onClick={() => go(state.needsKana ? state.nextPath : state.practicePath)}>
+                  {stationLabel(lesson)}{' '}
+                  {state.needsKana ? '先学五十音' : state.practiced ? '回看委托' : taskLabel(lesson)}
                   <ArrowRight />
                 </button>
               </div>

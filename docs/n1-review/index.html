@@ -1,0 +1,1088 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+    <meta name="color-scheme" content="light" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src 'self' data: file:; base-uri 'none'; form-action 'none'; connect-src 'none'"
+    />
+    <title>沿途来信 · 两站试玩</title>
+    <style>
+      :root {
+        --paper: #f6f3e9;
+        --card: #fffdf7;
+        --ink: #272820;
+        --muted: #625f51;
+        --line: #dcd6c8;
+        --red: #9f3524;
+        --teal: #17584e;
+        --tint: #e1eee7;
+        --ja: 'Hiragino Mincho ProN', 'YuMincho', 'Noto Serif CJK JP', serif;
+        --title: 'Songti SC', 'Noto Serif CJK SC', serif;
+        background: #ebe6d9;
+        color: var(--ink);
+        font:
+          16px/1.55 system-ui,
+          'PingFang SC',
+          sans-serif;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0 auto;
+        background: var(--paper);
+        max-width: 510px;
+        min-height: 100svh;
+      }
+      h1,
+      h2,
+      h3,
+      p,
+      figure,
+      blockquote,
+      ul {
+        margin: 0;
+      }
+      main {
+        padding: 0 17px 18px;
+      }
+      button,
+      summary {
+        font: inherit;
+        color: inherit;
+        cursor: pointer;
+        touch-action: manipulation;
+        min-height: 44px;
+      }
+      button {
+        border: 0;
+        background: transparent;
+        padding: 6px 10px;
+      }
+      button:focus-visible,
+      summary:focus-visible {
+        outline: 3px solid var(--teal);
+        outline-offset: 3px;
+      }
+      button[disabled] {
+        cursor: default;
+      }
+      :focus {
+        scroll-margin-block: 80px;
+      }
+      [hidden] {
+        display: none !important;
+      }
+      button:active:enabled {
+        transform: translateY(1px);
+      }
+      header {
+        display: flex;
+        align-items: center;
+        gap: 9px;
+        padding: calc(10px + env(safe-area-inset-top)) 17px 7px;
+      }
+      .stamp {
+        border: 1px solid var(--red);
+        padding: 1px;
+        transform: rotate(-5deg);
+      }
+      .stamp b {
+        display: block;
+        background: var(--red);
+        color: white;
+        font: 700 17px/24px var(--title);
+        text-align: center;
+        width: 24px;
+        height: 24px;
+      }
+      h1 {
+        font: 700 19px/1.3 var(--title);
+        letter-spacing: 0.06em;
+      }
+      .quiet {
+        font-size: 12px;
+        color: var(--muted);
+        margin-left: auto;
+      }
+      nav {
+        display: flex;
+        border-block: 1px solid var(--line);
+        padding: 0 15px;
+      }
+      nav button {
+        width: 50%;
+        line-height: 1.3;
+        padding-block: 11px;
+        color: var(--muted);
+        font-size: 14px;
+        position: relative;
+      }
+      nav button[aria-pressed='true'] {
+        font-weight: 650;
+        color: var(--teal);
+      }
+      nav button[aria-pressed='true']::after {
+        content: '';
+        position: absolute;
+        bottom: -1px;
+        height: 3px;
+        background: var(--teal);
+        inset-inline: 6px;
+      }
+      nav b {
+        margin-right: 5px;
+        font:
+          700 13px/1.3 Georgia,
+          serif;
+      }
+      .hero {
+        display: grid;
+        grid-template-columns: 1.4fr 1fr;
+        gap: 14px;
+        align-items: center;
+        padding-block: 16px 14px;
+      }
+      .hero img {
+        display: block;
+        width: 100%;
+        aspect-ratio: 1.4/1;
+        object-fit: cover;
+        border: 3px solid var(--card);
+        outline: 1px solid #c7c1ae;
+        transform: rotate(1.7deg);
+        box-shadow: 1px 3px 5px #422e1012;
+      }
+      .meta {
+        color: var(--red);
+        font-size: 12px;
+        font-weight: 620;
+        letter-spacing: 0.03em;
+      }
+      h2 {
+        font: 700 clamp(21px, 6vw, 26px)/1.3 var(--title);
+        margin: 4px 0 6px;
+      }
+      .hero p,
+      small,
+      .small {
+        font-size: 14px;
+        color: var(--muted);
+      }
+      .brief {
+        background: var(--card);
+        border: 1px solid var(--line);
+        border-radius: 5px;
+        padding: 12px 14px;
+      }
+      .head {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 7px;
+        flex-wrap: wrap;
+      }
+      h3,
+      .lead {
+        font-size: 15px;
+        font-weight: 660;
+        line-height: 1.5;
+      }
+      .brief h3 {
+        color: var(--teal);
+      }
+      .brief .tag {
+        font-size: 12px;
+        color: var(--muted);
+      }
+      .jp {
+        font-family: var(--ja);
+        line-height: 1.78;
+        overflow-wrap: anywhere;
+        font-size: 16px;
+      }
+      .brief .jp {
+        padding-block: 6px;
+      }
+      .timeline {
+        display: flex;
+        gap: 4px;
+        list-style: none;
+        padding: 10px 0 0;
+        border-top: 1px dashed #cdc5b2;
+        margin: 3px 0 7px;
+      }
+      .timeline li {
+        flex: 1;
+        text-align: center;
+        font-size: 13px;
+      }
+      .timeline time {
+        display: block;
+        font:
+          650 16px/1.4 ui-monospace,
+          monospace;
+        font-variant-numeric: tabular-nums;
+        color: var(--teal);
+      }
+      .timeline li + li {
+        border-left: 1px solid var(--line);
+      }
+      .note {
+        border-top: 1px dashed #cdc5b2;
+        padding-top: 8px;
+      }
+      .note p.jp {
+        font-size: 15px;
+        line-height: 1.65;
+        padding: 3px 0;
+      }
+      .hint {
+        color: var(--muted);
+        font-size: 14px;
+      }
+      summary {
+        display: flex;
+        align-items: center;
+        list-style: none;
+        font-weight: 500;
+        color: var(--teal);
+      }
+      summary::-webkit-details-marker {
+        display: none;
+      }
+      summary::before {
+        content: '＋';
+        font-size: 16px;
+        display: inline-block;
+        margin-right: 4px;
+      }
+      details[open] summary::before {
+        content: '－';
+      }
+      details p {
+        padding: 0 0 12px;
+      }
+      .hint[open] {
+        border-bottom: 1px solid var(--line);
+        margin-bottom: 8px;
+      }
+      .choices,
+      .actions {
+        display: grid;
+        gap: 7px;
+        margin-top: 10px;
+      }
+      .strip,
+      .move {
+        border: 1px solid #cfc8b6;
+        border-radius: 6px;
+        background: var(--card);
+        text-align: left;
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        padding: 10px 12px;
+      }
+      .strip:before {
+        content: '';
+        flex: none;
+        display: grid;
+        place-items: center;
+        width: 20px;
+        height: 20px;
+        border: 1px solid #928976;
+        color: var(--teal);
+        border-radius: 3px;
+        background: white;
+      }
+      .strip[aria-pressed='true'] {
+        border-color: var(--teal);
+        background: var(--tint);
+        box-shadow: inset 3px 0 var(--teal);
+      }
+      .strip[aria-pressed='true']::before {
+        content: '✓';
+        color: white;
+        background: var(--teal);
+        border-color: var(--teal);
+        font: 700 16px/1 system-ui;
+      }
+      .strip .jp {
+        font-size: 15.5px;
+        line-height: 1.62;
+      }
+      .strip:disabled {
+        color: var(--muted);
+        border-style: dashed;
+      }
+      .stick {
+        position: sticky;
+        bottom: 0;
+        background: var(--paper);
+        border-top: 1px solid var(--line);
+        padding: 10px 0 calc(10px + env(safe-area-inset-bottom));
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+        margin-top: 10px;
+        z-index: 1;
+      }
+      .stick output {
+        white-space: nowrap;
+        color: var(--teal);
+        font-size: 14px;
+      }
+      .main {
+        width: 100%;
+        min-height: 47px;
+        background: var(--red);
+        color: #fff;
+        border-radius: 7px;
+        font-weight: 600;
+        font-size: 15px;
+      }
+      .main:disabled {
+        color: #685e55;
+        background: #e5ddd1;
+      }
+      .stick .main {
+        width: 60%;
+      }
+      .sub {
+        border: 1px solid #aca393;
+        background: var(--card);
+        border-radius: 7px;
+        font-size: 15px;
+      }
+      .annotate {
+        outline: 0;
+        background: #fae7d9;
+        color: #652f20;
+        padding: 12px;
+        border-left: 3px solid var(--red);
+        margin: 12px 0;
+        font-size: 15px;
+        border-radius: 0 6px 6px 0;
+      }
+      .annotate.good {
+        border-color: var(--teal);
+        color: var(--teal);
+        background: var(--tint);
+      }
+      .annotate b {
+        display: block;
+        font-size: 15px;
+        margin-bottom: 3px;
+      }
+      .paper {
+        background: var(--card);
+        padding: 14px 15px;
+        border-block: 4px double var(--ink);
+      }
+      .paper h3 {
+        font: 700 22px/1.4 var(--ja);
+        margin-block: 6px;
+      }
+      .paper .jp {
+        margin-top: 4px;
+      }
+      .reply {
+        margin-top: 16px;
+      }
+      .reply blockquote {
+        margin: 5px 0;
+        padding: 12px;
+        background: var(--tint);
+        color: #18473e;
+        border-radius: 0 12px 12px 12px;
+      }
+      .after {
+        border-top: 1px solid var(--line);
+        margin-top: 15px;
+        font-size: 14px;
+        color: var(--muted);
+      }
+      .after .jp {
+        color: var(--ink);
+        margin-bottom: 10px;
+        font-size: 15px;
+      }
+      .result h3:focus,
+      .lead:focus,
+      h2:focus {
+        outline: none;
+      }
+      .spot,
+      .point {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 6px;
+      }
+      .spot {
+        margin: 10px 0 8px;
+      }
+      .spot section {
+        border: 1px solid var(--line);
+        border-radius: 6px;
+        text-align: center;
+        background: var(--card);
+        padding: 10px 2px;
+        font-size: 14px;
+      }
+      .spot .located {
+        border-color: #4a8170;
+        background: #e1eee7;
+        color: var(--teal);
+      }
+      .tucked {
+        height: 40px;
+        display: grid;
+        place-items: center;
+        color: #a19888;
+        margin-bottom: 2px;
+        font: 500 20px var(--title);
+      }
+      .tucked svg {
+        width: 44px;
+        height: 40px;
+      }
+      .spot em {
+        display: block;
+        font-style: normal;
+        font-size: 12px;
+        color: var(--red);
+        min-height: 18px;
+      }
+      .bubble {
+        font: 650 clamp(17px, 5.2vw, 21px)/1.65 var(--ja);
+        color: var(--ink);
+        padding: 11px 0 6px;
+        text-align: center;
+      }
+      .point button {
+        background: var(--card);
+        border: 1px solid #b5ad9d;
+        border-radius: 7px;
+        min-height: 52px;
+        color: var(--teal);
+        font-weight: 600;
+        font-size: 18px;
+      }
+      .move {
+        padding: 12px;
+        justify-content: space-between;
+      }
+      .move::after {
+        content: '→';
+        color: var(--red);
+      }
+      .move span {
+        font-size: 14px;
+        color: var(--muted);
+      }
+      footer {
+        padding: 3px 17px calc(14px + env(safe-area-inset-bottom));
+        font-size: 12px;
+        color: var(--muted);
+      }
+      @media (max-width: 350px) {
+        main {
+          padding-inline: 12px;
+        }
+        .hero {
+          gap: 9px;
+        }
+        .brief {
+          padding: 11px;
+        }
+        .strip {
+          padding: 9px 8px;
+        }
+        .hero p {
+          font-size: 13.5px;
+        }
+        .strip .jp {
+          font-size: 15px;
+        }
+        .meta {
+          letter-spacing: 0;
+        }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        * {
+          transition: none !important;
+        }
+      }
+      .inbox {
+        margin-top: 14px;
+      }
+      .mailText {
+        font: 15px/1.58 var(--ja);
+      }
+      .mailText small {
+        font-weight: 400;
+        color: var(--muted);
+      }
+      #backDesk {
+        width: 100%;
+      }
+      button {
+        -webkit-tap-highlight-color: transparent;
+      }
+      .choices .strip:active:enabled {
+        background-color: #d8e5df;
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <span class="stamp" aria-hidden="true"><b>旅</b></span>
+      <h1>沿途来信</h1>
+      <small class="quiet">玩法试作　／　静音</small>
+    </header>
+    <nav aria-label="选择故事">
+      <button id="editTab" aria-pressed="true"><b>N1</b>东京校样</button>
+      <button id="rainTab" aria-pressed="false"><b>N5</b>博多取伞</button>
+    </nav>
+    <main id="stage" aria-label="试玩区"></main>
+    <footer>这份试作不会记录成绩。刷新后从头开始。<br />素材取自《沿途来信》，不写入学习记录。</footer>
+    <noscript>请在启用 JavaScript 的手机浏览器中打开这份离线试作。</noscript>
+    <script>
+      const stage = document.getElementById('stage')
+      const tab = { edit: document.getElementById('editTab'), rain: document.getElementById('rainTab') }
+      const hero = (meta, title, lead, file, alt) =>
+        '<div class="hero"><div><div class="meta">' +
+        meta +
+        '</div><h2 tabindex="-1">' +
+        title +
+        '</h2><p>' +
+        lead +
+        '</p></div><img src="../../public/postcards/' +
+        file +
+        '.webp" alt="' +
+        alt +
+        '"></div>'
+      const jp = (txt) => '<p class="jp" lang="ja">' + txt + '</p>'
+      const msg = (title, text, ok = false) =>
+        '<div tabindex="-1" role="status" class="annotate' +
+        (ok ? ' good' : '') +
+        '"><b>' +
+        title +
+        '</b>' +
+        text +
+        '</div>'
+      const action = (id, label, style = 'main') =>
+        '<button id="' + id + '" class="' + style + '">' + label + '</button>'
+      function showFeedback() {
+        const el = stage.querySelector('.annotate')
+        el.focus({ preventScroll: true })
+        el.scrollIntoView({ block: 'center', behavior: 'instant' })
+      }
+      const jump = (id, fn) => {
+        const b = document.getElementById(id)
+        if (b) b.onclick = fn
+      }
+      const mount = (body) => {
+        stage.innerHTML = body
+        stage.querySelector('h2')?.focus({ preventScroll: true })
+        window.scrollTo({ top: 0, behavior: 'instant' })
+      }
+      function pickScene(scene) {
+        for (const [name, btn] of Object.entries(tab))
+          btn.setAttribute('aria-pressed', String(name === scene))
+        if (scene === 'edit') renderEdit()
+        else renderRain()
+      }
+      tab.edit.onclick = () => pickScene('edit')
+      tab.rain.onclick = () => pickScene('rain')
+
+      // One time marker is required. A second note can preserve either the sound or the speaker’s uncertainty.
+      const strips = [
+        '閉店を惜しむあまり、店主は十一秒間、言葉を失った。',
+        '踏切の音は、返答開始四秒前にやんだ。',
+        '問いが終わってから、返事までに十一秒あった。',
+        '店主は後から、列車の通過を待っていたのかもしれないと書き添えた。',
+        '店主は後から、列車の通過を待っていたと書き添えた。',
+      ]
+      const edit = { mode: 'draft', selection: [], help: false, misses: 0, published: null }
+      const editFrame = () =>
+        hero(
+          '第 95 站　东京 · 商店街',
+          '修鞋铺的停顿',
+          '修鞋师傅在校样上画了个问号。林请你重写两条旁注。',
+          'station-095',
+          '修鞋铺旁的道口和采访录音机',
+        )
+      const compare =
+        '<details class="after"><summary>看看原来的语法题</summary><p>第 95 站刚学过「～ないまでも」。原题取自本站小测，下面按稿件顺序列出选项，应用中会打乱。</p>' +
+        jp('漏水の原因を今日中に特定でき（　）、どこまで調査が進んだかぐらいは住民に知らせたい。') +
+        jp('ない以上は　／　たからには　／　ないまでも') +
+        '<p>只要找刚才的句式就能选中第三项。在这份校样里，得先读懂主编到底允许省去什么。原站的采访和七日题也有这种判断，试作把它提到了前面。</p></details>'
+      function renderEdit() {
+        if (edit.mode === 'letter') return letter()
+        if (edit.mode === 'transfer') return transfer()
+        mount(
+          editFrame() +
+            '<div class="brief"><div class="head"><h3>主编的铅笔批注</h3><span class="tag">校样 02</span></div>' +
+            jp(
+              'すべての間（ま）の長さを秒単位で示さないまでも、ここだけは質問が終わってから返事が始まるまでの秒数を残したい。もう一枠には、録音で確認した音か、店主の書き込みを。理由は決めつけずに。',
+            ) +
+            '<ul class="timeline" lang="ja"><li><time>02:10</time>質問終了</li><li><time>02:17</time>踏切音終了</li><li><time>02:21</time>返答開始</li></ul>' +
+            '<div class="note"><span class="meta">师傅后来写道</span>' +
+            jp('「電車が通り過ぎるのを待っていたんじゃなかったかな。」') +
+            '</div></div>' +
+            '<details class="hint" id="help"><summary>读不懂批注？看一句提示</summary><p>「～ないまでも」后面交代最低要做到的事。主编把哪一处单独点了出来？</p></details>' +
+            '<h3 class="lead">选两条旁注，交给林排版</h3><div class="choices" id="strips">' +
+            strips
+              .map(
+                (s, i) =>
+                  '<button class="strip" data-index="' +
+                  i +
+                  '" aria-pressed="false"><span lang="ja" class="jp">' +
+                  s +
+                  '</span></button>',
+              )
+              .join('') +
+            '</div><div id="review"></div><div class="stick"><output id="amount"></output>' +
+            action('print', '送去试印') +
+            '</div>' +
+            compare,
+        )
+        const buttons = Array.from(stage.querySelectorAll('.strip'))
+        const review = document.getElementById('review')
+        const hl = document.getElementById('help')
+        hl.ontoggle = () => {
+          if (hl.open) edit.help = true
+        }
+        function update() {
+          for (const [i, b] of buttons.entries()) {
+            const on = edit.selection.includes(i)
+            b.setAttribute('aria-pressed', String(on))
+            b.disabled = !on && edit.selection.length === 2
+          }
+          document.getElementById('amount').textContent =
+            edit.selection.length === 2 ? '点已选项可撤回' : '已排 ' + edit.selection.length + ' / 2 条'
+          document.getElementById('print').disabled = edit.selection.length !== 2
+        }
+        buttons.forEach((b, i) => {
+          b.onclick = () => {
+            if (edit.selection.includes(i)) edit.selection = edit.selection.filter((n) => n !== i)
+            else if (edit.selection.length < 2) edit.selection.push(i)
+            review.replaceChildren()
+            update()
+          }
+        })
+        update()
+        jump('print', () => {
+          const has = (n) => edit.selection.includes(n)
+          if (edit.selection.length !== 2) return
+          if (has(2) && (has(1) || has(3))) {
+            edit.published = has(1) ? 'sound' : 'voice'
+            edit.mode = 'letter'
+            letter()
+          } else {
+            edit.misses++
+            if (has(0))
+              review.innerHTML = msg(
+                '师傅又在「惜しむ」下面画了条线',
+                '“你怎么知道我舍不得？”录音记下了停顿，没记下他的心情。撤下这句，再替他留一次余地。',
+              )
+            else if (has(4))
+              review.innerHTML = msg(
+                '林指了指被剪掉的句尾',
+                '「じゃなかったかな」留下了不确定。现在这句替师傅把原因说死了。点选中的条目就能撤回。',
+              )
+            else
+              review.innerHTML = msg(
+                '排字师想知道横线有多长',
+                '两句话都能找到出处，可读者看不出这个停顿究竟有多久。再看看主编写的「ここだけは」。',
+              )
+            showFeedback()
+          }
+        })
+      }
+      function letter() {
+        const track = edit.published === 'sound'
+        mount(
+          editFrame() +
+            '<section class="result"><div class="paper"><div class="head"><b class="meta">商店街通信</b><small>人物　·　校样已收</small></div><h3 lang="ja">靴屋の最後の一日</h3>' +
+            jp('「閉店の日、寂しくはありませんでしたか」<br> ―― 「ええ、まあ、いつもと同じですよ」') +
+            jp('〔注〕' + strips[2] + strips[track ? 1 : 3]) +
+            '</div><div class="reply"><h3>' +
+            (track ? '读者给林留了张便条' : '师傅把报纸夹进了账本') +
+            '</h3><blockquote lang="ja" class="jp">' +
+            (track
+              ? '踏切の音がやんでからも、まだ四秒あったんですね。その四秒のこと、もう少し考えてみたくなりました。'
+              : '言い切らずに書いてくれたんだね。実は私も、よく覚えていないんです。') +
+            '</blockquote></div>' +
+            msg(
+              '这份校样可以印了',
+              track
+                ? '你写清了道口声什么时候停，给最后四秒留了余地。'
+                : '你保留了师傅的语气，也给他的记忆留了余地。',
+              true,
+            ) +
+            '<p class="small">「ないまでも」允许省去逐处标秒的工作，这一次停顿的长度仍要写清楚。' +
+            (edit.help || edit.misses ? '这次有提示或改稿。' : '') +
+            '这次练的是看懂最低要求，单凭这次选择还不能确定你已掌握句式。</p>' +
+            '<div class="actions">' +
+            action('newContext', '换个场景 · 给旅舍回信') +
+            action('redraft', '另一版会收到什么回信？', 'sub') +
+            '</div></section>' +
+            compare,
+        )
+        jump('newContext', () => {
+          edit.mode = 'transfer'
+          renderEdit()
+        })
+        jump('redraft', () => {
+          edit.mode = 'draft'
+          edit.selection = []
+          renderEdit()
+        })
+      }
+      let replyChoice = null
+      // The editorial decision and the inn task share a reasoning demand, not a visible keyword.
+      const mail = [
+        { name: '川村', when: '明日 18時', status: 'ツイン一室　空きあり　未返信' },
+        { name: '石田', when: '明日 19時', status: '和室一室　確認中　連絡済み' },
+        { name: '青木', when: '6月15日 21時', status: '和室二室　確認中　未返信' },
+        { name: '山下', when: '6月16日 17時', status: '和室一室　空きあり　未返信' },
+      ]
+      function transfer() {
+        const selected = (replyChoice ??= [])
+        const head = hero(
+          '旅途来信　云仙 · 收件台',
+          '今晚的回信',
+          '千代去接客人了。她想知道，今晚最少得先回哪几封信。',
+          'letter-unzen',
+          '云仙旅舍',
+        )
+        const note =
+          '今夜中に全員にお返事をしなくてもかまいません。ただし、明日お越しになる方で、まだ一度もお返事を差し上げていない方には、今夜中に必ずご連絡ください。お部屋の空きを確認中でしたら、その旨だけで結構です。'
+        mount(
+          head +
+            '<div class="brief"><div class="head"><h3>千代的留言</h3><span class="tag">今天　6 月 14 日</span></div>' +
+            jp(note) +
+            '</div><h3 class="lead inbox">点选今晚先回的信</h3>' +
+            '<div class="choices">' +
+            mail
+              .map(
+                (item, i) =>
+                  '<button class="strip" aria-pressed="false" data-reply="' +
+                  i +
+                  '"><span class="mailText" lang="ja"><b>' +
+                  item.name +
+                  ' 様</b>　' +
+                  item.when +
+                  ' 着<br><small>' +
+                  item.status +
+                  '</small></span></button>',
+              )
+              .join('') +
+            '</div><div id="mailOutcome"></div><div class="stick"><output id="waiting"></output>' +
+            action('sendReply', '交给千代') +
+            '</div>' +
+            action('backDesk', '回到东京校样', 'sub') +
+            '<div class="after"><p style="padding-top:12px">这是当场换题的演示。正式验证要隔天用新材料，且不预告所考句式。</p></div>',
+        )
+        const choices = stage.querySelectorAll('[data-reply]')
+        const outcome = document.getElementById('mailOutcome')
+        function refresh() {
+          choices.forEach((b, i) => b.setAttribute('aria-pressed', String(selected.includes(i))))
+          document.getElementById('waiting').textContent = '今晚 ' + selected.length + ' 封'
+          document.getElementById('sendReply').disabled = selected.length === 0
+        }
+        refresh()
+        choices.forEach((b, i) => {
+          b.onclick = () => {
+            if (selected.includes(i)) selected.splice(selected.indexOf(i), 1)
+            else selected.push(i)
+            outcome.replaceChildren()
+            refresh()
+          }
+        })
+        jump('sendReply', () => {
+          const overdue = [0, 2].filter((i) => !selected.includes(i))
+          if (overdue.length) {
+            const title = overdue.map((i) => mail[i].name).join('和') + '还在等消息'
+            const detail =
+              overdue.length === 2
+                ? '这两位客人明天就到，还没收到过任何回复。'
+                : overdue.includes(2)
+                  ? '青木明晚就到。房间还没查好，也可以先告诉客人正在确认。'
+                  : '川村明天就到。有空房的消息也要告诉客人。'
+            outcome.innerHTML = msg(title, detail)
+          } else if (selected.includes(1) || selected.includes(3)) {
+            outcome.innerHTML = msg(
+              '客人都照顾到了，还能再省点时间',
+              [
+                selected.includes(1) ? '石田已经收过回复。' : '',
+                selected.includes(3) ? '山下后天才到。' : '',
+                '千代今晚只需要先回最急的信。',
+              ].join(''),
+            )
+          } else {
+            outcome.innerHTML = msg(
+              '千代带走了两封信',
+              '川村可以确认房间，青木也需要先收到一封说明。石田已经联系过，山下后天才来。',
+              true,
+            )
+          }
+          showFeedback()
+        })
+        jump('backDesk', () => {
+          edit.mode = 'draft'
+          edit.selection = []
+          replyChoice = null
+          renderEdit()
+        })
+      }
+
+      const rain = { at: 0, speaker: 0, mode: 'say', layouts: null }
+      function shuffleItems(items) {
+        const rows = [...items]
+        for (let i = rows.length - 1; i > 0; i--) {
+          const dest = Math.floor(Math.random() * (i + 1))
+          const k = rows[dest]
+          rows[dest] = rows[i]
+          rows[i] = k
+        }
+        return rows
+      }
+      function newLocations() {
+        // Do not map all three physical actions onto the matching answer buttons.
+        const order = shuffleItems([0, 1, 2])
+        if (order.join('') === '102') return [2, 1, 0]
+        return order
+      }
+      const places = ['林手里', '店员手里', '远处伞架']
+      const labels = ['これ', 'それ', 'あれ']
+      const rainFrame = () =>
+        hero(
+          '第 02 站　博多 · 玄关',
+          '白伞在哪里？',
+          '林与店员隔着柜台，各伸手指向同一把白伞。',
+          'letter-rain',
+          '旅舍玄关的伞架',
+        )
+      const sign =
+        '<svg viewBox="0 0 58 48" aria-hidden="true"><path d="M29 2v37c0 8 9 8 9 1" fill="none" stroke="#70462f" stroke-width="3" stroke-linecap="round"/><path d="M3 25C3 1 52 -1 55 25Q46 20 39 25Q29 20 19 25Q11 20 3 25Z" fill="#fffdf5" stroke="#245b57" stroke-width="2.5"/><path d="M19 24Q19 8 29 4Q38 9 39 24" stroke="#245b57" stroke-width="1.7" fill="none"/></svg>'
+      function newParcel() {
+        const old = rain.parcel
+        const speaker = Math.floor(Math.random() * 2)
+        let item = Math.floor(Math.random() * 3)
+        if (old && old.item === item && old.speaker === speaker) item = (item + 1) % 3
+        rain.parcel = { speaker, item, objects: shuffleItems(['手帐', '地图', '明信片']), solved: false }
+        rain.mode = 'parcel'
+        renderRain()
+      }
+      function parcel() {
+        const a = rain.parcel
+        const word = a.item === 2 ? 'あれ' : a.item === a.speaker ? 'これ' : 'それ'
+        const who = ['林', '店员'][a.speaker]
+        const other = ['店员', '林'][a.speaker]
+        const labels = ['林手里', '店员手里', '远处的窗台上']
+        const pieces = a.objects
+          .map(
+            (thing, j) =>
+              '<button data-object="' +
+              j +
+              '" class="move" ' +
+              (a.solved ? 'disabled' : '') +
+              '><strong>' +
+              thing +
+              '</strong><span>' +
+              labels[j] +
+              '</span></button>',
+          )
+          .join('')
+        mount(
+          hero(
+            '第 02 站　博多 · 柜台',
+            '谁还没贴标签？',
+            '伞收好了。两人正帮忙给失物贴标签。看清是谁在说话，再替那件东西贴标签。',
+            'letter-rain',
+            '旅舍玄关',
+          ) +
+            '<div class="brief"><h3>' +
+            who +
+            '对' +
+            other +
+            '说</h3>' +
+            jp('「' + word + 'には、まだ名前が書いてありませんね。」') +
+            '<p class="small">有一件东西还没写名字。</p></div>' +
+            '<h3 class="lead inbox">该给哪一件贴签？</h3><div class="actions">' +
+            pieces +
+            '</div><div id="itemFeedback">' +
+            (a.solved
+              ? msg(
+                  '标签贴好了',
+                  who + '指着' + labels[a.item] + '的' + a.objects[a.item] + '说「' + word + '」。',
+                  true,
+                )
+              : '') +
+            '</div><div class="actions">' +
+            (a.solved ? action('draw', '再来一次，换个位置') : '') +
+            action('returnRain', '回去看白伞', 'sub') +
+            '</div>',
+        )
+        stage.querySelectorAll('[data-object]').forEach((b) => {
+          b.onclick = () => {
+            if (a.solved) return
+            if (Number(b.dataset.object) === a.item) {
+              a.solved = true
+              parcel()
+            } else
+              document.getElementById('itemFeedback').innerHTML = msg(
+                '这件已经有名字了',
+                '先站到' + who + '的位置上，判断他说的「' + word + '」离谁近。',
+              )
+            showFeedback()
+          }
+        })
+        jump('returnRain', () => {
+          rain.mode = 'home'
+          renderRain()
+        })
+        jump('draw', newParcel)
+      }
+
+      function renderRain() {
+        if (rain.mode === 'parcel') return parcel()
+        const { at, speaker, mode } = rain
+        const who = ['林', '店员'][speaker]
+        const target = at === 2 ? 2 : speaker === at ? 0 : 1
+        const board =
+          '<div class="spot" role="group" aria-label="白伞的位置">' +
+          places
+            .map(
+              (label, i) =>
+                '<section class="' +
+                (i === at ? 'located' : '') +
+                '"><em>' +
+                (mode === 'say' && i === speaker ? '正在说话' : '') +
+                '</em><div class="tucked">' +
+                (at === i ? sign : '—') +
+                '</div>' +
+                label +
+                (at === i ? '<div style="font-size:13px">白伞</div>' : '') +
+                '</section>',
+            )
+            .join('') +
+          '</div>'
+        const advice =
+          '<details class="hint" id="look"><summary>看看指示词的区别</summary><p>这次是面对面说话，指看得见的东西。说话人手边用「これ」，对方手边用「それ」，离两人都远用「あれ」。</p></details>'
+        const compareRain =
+          '<details class="after"><summary>为什么要让你移动白伞？</summary><p>原委托的后两轮，伞不动、说话人一定互换，所以只需要轮流选「これ」「それ」。这里你可以让伞留在原处、换手或放回远处。说话的人换了，用词却可能不变。</p></details>'
+        if (mode === 'say') {
+          mount(
+            rainFrame() +
+              board +
+              '<section class="brief"><h3>' +
+              who +
+              '指着白伞说</h3><p class="bubble" lang="ja">' +
+              (speaker ? '「（　）がリンさんの傘です。」' : '「（　）は私の傘です。」') +
+              '</p></section>' +
+              advice +
+              '<div class="point">' +
+              labels
+                .map((s, i) => '<button data-pointer="' + i + '" lang="ja">' + s + '</button>')
+                .join('') +
+              '</div><div id="consequence"></div><div class="actions">' +
+              action('redo', '从林拿起伞重新开始', 'sub') +
+              '</div>',
+          )
+          stage.querySelectorAll('[data-pointer]').forEach((b) => {
+            b.onclick = () => {
+              const selected = Number(b.dataset.pointer)
+              if (selected !== target) {
+                const pointed = selected === 2 ? 2 : selected === 0 ? speaker : 1 - speaker
+                const where = ['林的手边', '店员的手边', '远处的伞架']
+                document.getElementById('consequence').innerHTML = msg(
+                  '对方朝' + where[pointed] + '看了过去',
+                  '白伞还在' + where[at] + '。站在' + who + '的位置再指一次。',
+                )
+                showFeedback()
+              } else {
+                if (speaker === 0) rain.layouts = newLocations()
+                rain.mode = speaker === 0 ? 'move' : 'home'
+                renderRain()
+              }
+            }
+          })
+        } else if (mode === 'move') {
+          mount(
+            rainFrame() +
+              msg('林认出了自己的白伞', '「これは私の傘です。」他说话时，伞就在自己手里。', true) +
+              '<div class="brief"><h3>林要在口袋里找车票</h3><p class="small" style="margin-top:5px">先替林安置白伞。店员要在几把伞中指出哪把属于林。</p></div>' +
+              '<div class="actions">' +
+              rain.layouts
+                .map(
+                  (i) =>
+                    '<button class="move" data-place="' +
+                    i +
+                    '">' +
+                    ['让林换手拿着', '递给店员', '放回远处的架子'][i] +
+                    '</button>',
+                )
+                .join('') +
+              '</div>',
+          )
+          stage.querySelectorAll('[data-place]').forEach((b) => {
+            b.onclick = () => {
+              rain.at = Number(b.dataset.place)
+              rain.speaker = 1
+              rain.mode = 'say'
+              renderRain()
+            }
+          })
+        } else {
+          mount(
+            rainFrame() +
+              board +
+              '<div class="brief"><h3>店员也认出了白伞</h3>' +
+              jp('リン「これは私の傘です。」<br>店員「' + labels[target] + 'がリンさんの傘です。」') +
+              '</div>' +
+              msg(
+                ['伞没动，说话人换了', '伞和说话人一起换了', '两个人都离白伞很远'][at],
+                [
+                  '林说话时伞在自己手里。店员说话时，伞还在对方手里，所以换成「それ」。',
+                  '两个人说话时，都正拿着白伞。所以他们都说「これ」。',
+                  '店员看向门外的架子，那里离两个人都远。指着的还是同一把伞，这次用「あれ」。',
+                ][at],
+                true,
+              ) +
+              '<div class="actions">' +
+              action('newParcel', '帮他们给失物贴标签') +
+              action('otherHand', '换个地方放伞', 'sub') +
+              action('toPaper', '去东京帮林改一张校样', 'sub') +
+              '</div>' +
+              compareRain,
+          )
+          jump('newParcel', newParcel)
+          jump('otherHand', () => {
+            rain.at = 0
+            rain.speaker = 0
+            rain.mode = 'move'
+            rain.layouts = newLocations()
+            renderRain()
+          })
+          jump('toPaper', () => pickScene('edit'))
+        }
+        jump('redo', () => {
+          rain.at = 0
+          rain.speaker = 0
+          rain.mode = 'say'
+          renderRain()
+        })
+      }
+      pickScene(location.hash === '#rain' ? 'rain' : 'edit')
+    </script>
+  </body>
+</html>

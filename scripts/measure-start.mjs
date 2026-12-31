@@ -74,9 +74,17 @@ try {
     responses.length = 0
     const start = performance.now()
     await page.goto('http://127.0.0.1:' + port + '/')
-    await page.locator('.journal-start').waitFor({ timeout: 15000 })
+    await page.locator('.journal-action').waitFor({ timeout: 15000 })
     await page.locator('.journal-photo img[src]').waitFor()
-    await page.locator('.today-link').waitFor()
+    if (!baseline) {
+      if (returning) {
+        await page.locator('.station-flow[data-station="95"]').waitFor()
+        await page.locator('.today-link').waitFor()
+      } else {
+        for (const choice of ['zero', 'known', 'placed'])
+          await page.locator('.starter-strip .start-' + choice).waitFor()
+      }
+    }
     await page.evaluate(async () => {
       await document.fonts.ready
       await Promise.all([...document.images].map((i) => i.decode()))
@@ -128,7 +136,7 @@ try {
     await ctx.close()
     if (!baseline) {
       assert.equal(errors.length, 0)
-      assert(record.selected.includes(returning ? '第 95 课' : '第 01 课'))
+      assert(record.selected.includes(returning ? '第 95 站' : '第 01 站'))
       const fetched = responses.filter((r) => r.url.startsWith('/data/lesson-'))
       assert.equal(fetched.length, 1)
       assert(fetched[0].url.startsWith('/data/lesson-' + (returning ? 95 : 1) + '-'))

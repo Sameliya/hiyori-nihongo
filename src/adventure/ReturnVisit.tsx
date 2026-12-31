@@ -1,13 +1,15 @@
+import { activityLabel } from '../lib/feedbackLabels'
 import { readRecord } from '../lib/domains'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { ArrowLeft, ArrowRight, BookOpen, ChevronRight, Mail, NotebookPen, RotateCcw } from 'lucide-react'
 import { useApp, dayPath } from '../lib/app'
 import { dayLabel } from '../lib/course'
-import { directory, useLesson } from '../lib/resources'
+import { stationPlace, stationTitle, taskLabel } from '../station/terminology'
+import { useLesson } from '../lib/resources'
 import { shuffle } from '../lib/exam'
 import { normalize } from '../lib/japanese'
 import { firstTripNote, visitPlan } from './visitPlan'
-import { chapterFor, pageArt } from '../story/chapters'
+import { pageArt } from '../story/chapters'
 import { KanaPad } from '../ui/KanaPad'
 import { AudioButton } from '../ui/AudioButton'
 import { Japanese } from '../ui/Japanese'
@@ -15,11 +17,12 @@ import { Picture } from '../ui/Loading'
 import { useLocalLessons } from './Atlas'
 import { assess, heardAgain, matches, memoryKey, recalls, type Recall, type Mark } from './memory'
 import { echoAnswer } from './readings'
-import { journalDay, stopFor } from './route'
+import { journalDay } from './route'
 import './visits.css'
 
 const clock = new Intl.DateTimeFormat('zh-CN', {
-  month: 'numeric',
+  year: 'numeric',
+  month: 'long',
   day: 'numeric',
   hour: '2-digit',
   minute: '2-digit',
@@ -82,21 +85,21 @@ export function ReturnVisit({ source, photo = false }: { source?: number; photo?
           {photo
             ? '照片背面'
             : active && !paused
-              ? '这组第 ' + ((done % 3) + 1) + ' 站'
+              ? '本组第 ' + ((done % 3) + 1) + ' 题'
               : '还有 ' + pending.length + ' 站'}
         </span>
       </div>
       {checking ? (
         <p className="visit-paper" role="status">
-          正在查看已保存的课件…
+          正在查找离线课件
         </p>
       ) : active && !paused ? (
         <>
           {online && (
             <div className="visit-memento">
-              <Picture image={pageArt(active.day)} alt={'第 ' + active.day + ' 站的旧照片'} />
+              <Picture image={pageArt(active.day)} alt={dayLabel(active.day) + '的旧照片'} />
               <div>
-                <b>{directory[active.day - 1].stop?.title ?? directory[active.day - 1].title}</b>
+                <b>{stationTitle(active.day)}</b>
                 <small>{firstTripNote(all.get(active.day))}</small>
               </div>
             </div>
@@ -108,26 +111,26 @@ export function ReturnVisit({ source, photo = false }: { source?: number; photo?
           <Picture image="letter-haru" className="visit-haru" alt="小晴" />
           <h2>
             {active
-              ? '这一组走完了'
+              ? '本组已完成'
               : !count
                 ? '小晴在博多等你'
                 : pending.length && !online
-                  ? '回访需要先保存课件'
+                  ? '请先下载回访课件'
                   : done > 0
-                    ? '今天的回访都做完了'
+                    ? '今天的回访已完成'
                     : '还没有新的回访'}
           </h2>
           {!count ? (
-            <p>先去帮一位旅人。过几站，小晴会把你用过的日语换个地方再问一次。</p>
+            <p>先送回车票。过几站，小晴会换个场景再问你一次。</p>
           ) : !active && pending.length > 0 && !online ? (
-            <p>当前离线。这次的题在还没下载的课件里。联网或保存对应地区的课件后可以继续。</p>
+            <p>回访题还没下载。联网后可继续，也可以先下载对应地区的课件。</p>
           ) : (
-            <p>每站会遇到两次新情境。第一次辨意思，第二次自己写。答错后可以当场订正，隔一阵再试。</p>
+            <p>每站回访两次，先选答案，再自己填空。答错可当场订正，稍后再试。</p>
           )}
           {active ? (
             <>
               <button className="btn primary" onClick={() => go('journal/' + origin)}>
-                回到第 {origin} 站 <ArrowRight />
+                回到{dayLabel(origin)} <ArrowRight />
               </button>
               <button
                 className="link"
@@ -144,34 +147,30 @@ export function ReturnVisit({ source, photo = false }: { source?: number; photo?
               className="btn primary"
               onClick={() => go(count ? 'adventure/list/' + origin : 'adventure/1')}
             >
-              {count ? '继续旅程' : '去送车票'} <ArrowRight />
+              {count ? '继续旅程' : taskLabel(1)} <ArrowRight />
             </button>
           )}
         </section>
       )}
       <section className="visit-report">
-        <h2 className="wash-title">回忆得怎么样？</h2>
+        <h2 className="wash-title">回访记录</h2>
         <p>{completed} 站已完成两次回访</p>
         <p>
           {delayed.length
-            ? '隔天新题首答　' +
-              delayed.filter((t) => t.firstHit).length +
-              ' / ' +
-              delayed.length +
-              ' 题正确'
-            : '还没有间隔满 24 小时的首答。'}
+            ? '隔日新题答对 ' + delayed.filter((t) => t.firstHit).length + '/' + delayed.length + ' 题'
+            : '暂无隔日首答记录'}
         </p>
-        <small>只计距上次练习满 24 小时后的新题首答。提前作答、订正和重做都不算。</small>
+        <small>只统计距上次练习满 24 小时后的新题首答。提前作答、订正和重做不计入。</small>
       </section>
       {waiting.length > 0 && (
         <section className="visit-report">
-          <h2 className="wash-title">下一批来信</h2>
+          <h2 className="wash-title">下次回访</h2>
           <ol className="visit-schedule">
             {waiting.slice(0, 5).map((c) => (
               <li key={c.day}>
                 <div>
-                  <strong>{stopFor(c.day)?.title}</strong>
-                  <span>{c.stamps[c.index] ? '再试一次' : c.index ? '自己写' : '辨意思'}</span>
+                  <strong>{stationTitle(c.day)}</strong>
+                  <span>{c.stamps[c.index] ? '再试一次' : c.index ? '填空' : '选择'}</span>
                 </div>
                 <p>
                   {clock.format(c.readyAt)}
@@ -207,7 +206,6 @@ function Visit({ card, next }: { card: Recall; next: () => void }) {
   const [before, after] = q.line.split('＿＿')
   const old = card.stamps[card.index]
   const order = choices ? shuffle(choices.length, p.created + card.day * 31 + (old?.tries ?? 0) * 97) : []
-  const chapter = chapterFor(d.day)
   useEffect(() => {
     if (response) status.current?.scrollIntoView({ block: 'nearest', behavior: 'instant' })
   }, [response?.last, response?.corrected])
@@ -266,7 +264,7 @@ function Visit({ card, next }: { card: Recall; next: () => void }) {
       </button>
       {message === 'mismatch' && (
         <p ref={warning} role="alert" id="visit-correction" className="warning">
-          再对照一下上面填好的句子，只写空白处的内容。
+          请对照上面的句子，只填空白处。
         </p>
       )}
       <KanaPad
@@ -284,10 +282,10 @@ function Visit({ card, next }: { card: Recall; next: () => void }) {
     <section className="visit-paper stack">
       <div className="visit-origin">
         <Mail size={18} />
-        {chapter.place} · {dayLabel(d.day)}
-        <span>{old && !response ? '再试一次' : card.index ? '自己写' : '辨意思'}</span>
+        {stationPlace(d.day)} {dayLabel(d.day)}
+        <span>{old && !response ? '再试一次' : card.index ? '填空' : '选择'}</span>
       </div>
-      <h2>{q.prompt}</h2>
+      <h2>{activityLabel(q.prompt)}</h2>
       <p className="visit-sentence" lang="ja">
         {before}
         <strong>{response ? (answer ?? q.accept[0]) : '＿＿'}</strong>
@@ -299,21 +297,21 @@ function Visit({ card, next }: { card: Recall; next: () => void }) {
             <strong>
               {response.hit
                 ? response.tries === 1
-                  ? '第一遍就答对了'
-                  : '这次想起来了'
-                : '你写的是「' + response.last + '」'}
+                  ? '首次答对'
+                  : '这次答对了'
+                : '你的答案是「' + response.last + '」'}
             </strong>
             <p>{q.why}</p>
           </div>
           {!response.hit && !response.corrected && (
             <>
-              <small>再写一次空白处的内容，也可以用假名。订正单独保存，稍后还会再遇到这道题。</small>
+              <small>请重新填空，也可用假名。订正会单独保存，稍后再试。</small>
               {write(true)}
             </>
           )}
           {response.corrected && (
             <p className="good" role="status">
-              订正已记下，下次再独立试试。
+              已保存订正，下次再试。
             </p>
           )}
           <button
@@ -326,7 +324,7 @@ function Visit({ card, next }: { card: Recall; next: () => void }) {
           <details className="visit-source">
             <summary>
               <BookOpen />
-              翻回当时的例句
+              查看本站例句
             </summary>
             <p>
               <Japanese text={d.grammar.example} day={d.day} />
@@ -334,16 +332,12 @@ function Visit({ card, next }: { card: Recall; next: () => void }) {
             <p>{d.grammar.zh}</p>
             <AudioButton label="听例句" text={d.grammar.example} speed={p.speed} />
             <button className="link" onClick={() => go(dayPath(d.day))}>
-              {directory[d.day - 1].title} <ChevronRight />
+              {stationTitle(d.day)} <ChevronRight />
             </button>
           </details>
           <small>
-            {response.tries > 1
-              ? '重做'
-              : heardAgain(response, card.firstAt)
-                ? '间隔满 24 小时的首答'
-                : '提前回访'}{' '}
-            · 首次{response.firstHit ? '正确' : '答错'}
+            {response.tries > 1 ? '重做' : heardAgain(response, card.firstAt) ? '隔日首答' : '提前回访'}
+            ，首次{response.firstHit ? '答对' : '答错'}
           </small>
         </div>
       ) : choices ? (
@@ -365,19 +359,19 @@ function Visit({ card, next }: { card: Recall; next: () => void }) {
           {write(false)}
           <small>
             <NotebookPen size={14} />
-            　平假名和片假名都可以。
+            平假名和片假名均可
           </small>
         </div>
       )}
       {message === 'changed' && (
         <p ref={warning} role="alert" className="warning">
-          回访进度已变化，请按当前题目重试。
+          回访进度已更新，请重新作答。
         </p>
       )}
       {!response && old && (
         <small>
           <RotateCcw size={14} />
-          　这道上次没答对，这次试试不看例句。
+          这次试试不看例句
         </small>
       )}
     </section>

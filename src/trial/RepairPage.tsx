@@ -42,7 +42,7 @@ export function RepairPage({ path }: { path: string }) {
     })
     wait(false)
     sending.current = false
-    warn(!ok ? '这次没能保存，请再试一次。' : changed ? '' : '另一页已更新进度，请按当前题目继续。')
+    warn(!ok ? '保存失败，请重试。' : changed ? '' : '其他页面已更新进度，请从当前题目继续。')
   }
   const shot = q?.tape ? tapeKey(id, q.group) : ''
   const playing = !!shot && current === shot
@@ -71,10 +71,10 @@ export function RepairPage({ path }: { path: string }) {
         <span>{packet.name}</span>
       </nav>
       <header>
-        <h1>首卷订正</h1>
+        <h1>订正首次答卷</h1>
         {counts && (
           <p>
-            已订正 {counts.fixed} / {counts.total} 题 · 不改变第一次成绩
+            已订正 {counts.fixed}/{counts.total} 题，首次成绩不变
           </p>
         )}
       </header>
@@ -89,8 +89,8 @@ export function RepairPage({ path }: { path: string }) {
             {s === null
               ? '订正记录暂时无法读取，原记录已保留。'
               : !t?.first || t.current.phase !== 'result'
-                ? '请先完成当前短卷，再回来订正。'
-                : '首卷没有需要订正的题。'}
+                ? '完成当前短卷后即可订正。'
+                : '首次答卷没有需要订正的题。'}
           </p>
           <button className="btn secondary" onClick={back}>
             查看短卷
@@ -98,7 +98,7 @@ export function RepairPage({ path }: { path: string }) {
         </section>
       ) : !q ? (
         <section className="trial-sheet stack">
-          <h2>{counts?.pending ? '这一组练完了' : '首卷订正完成'}</h2>
+          <h2>{counts?.pending ? '本组已完成' : '首次答卷已订正'}</h2>
           {counts?.pending ? (
             <button
               className="btn primary"
@@ -116,10 +116,10 @@ export function RepairPage({ path }: { path: string }) {
         <section className="trial-sheet stack">
           <div className="trial-row">
             <h2>
-              {q.part} · {q.kind}
+              {q.part}（{q.kind}）
             </h2>
             <small>
-              本组 {s.position + 1} / {s.group.length}
+              本组第 {s.position + 1}/{s.group.length} 题
             </small>
           </div>
           {q.passage && (
@@ -134,7 +134,7 @@ export function RepairPage({ path }: { path: string }) {
                 {playing ? '停止播放' : s.heard ? '重听录音' : '听录音'}
               </button>
               {!reveal && (
-                <small>{short ? '听完四句回答，按录音顺序选编号。' : '听完整段录音后再选答案。'}</small>
+                <small>{short ? '听完四句回答后，按录音顺序选编号' : '听完录音后再选答案'}</small>
               )}
             </>
           )}
@@ -167,7 +167,7 @@ export function RepairPage({ path }: { path: string }) {
               >
                 <span>{pos + 1}</span>
                 {!short && <span>{q.options[value]}</span>}
-                {reveal && value === q.correct && <Check aria-label="正解" size={18} />}
+                {reveal && value === q.correct && <Check aria-label="正确答案" size={18} />}
                 {reveal && value === previous?.last && !previous.fixed && (
                   <X aria-label="误选" size={18} />
                 )}
@@ -178,7 +178,7 @@ export function RepairPage({ path }: { path: string }) {
             <div ref={feedback} className="stack">
               <div role="status" className={'feedback ' + (previous.fixed ? 'ok' : 'warn')}>
                 <strong>
-                  {previous.fixed ? '已订正' : '正解'} · {q.options[q.correct]}
+                  {previous.fixed ? '已订正' : '正确答案'}　{q.options[q.correct]}
                 </strong>
                 <p>{q.why}</p>
               </div>
@@ -201,7 +201,7 @@ export function RepairPage({ path }: { path: string }) {
                   disabled={blocked}
                   onClick={() => void send({ type: 'retry' })}
                 >
-                  {q.tape ? '收起答案再听' : '收起答案再试'}
+                  {q.tape ? '收起答案再听' : '收起答案重做'}
                 </button>
               )}
               <button

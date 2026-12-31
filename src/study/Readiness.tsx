@@ -17,7 +17,7 @@ import './study.css'
 
 const chart = ['词汇', '语法', '阅读', '听力']
 const totals = [25, 20, 26, 30]
-const format = new Intl.DateTimeFormat('zh-CN', { year: 'numeric', month: 'short', day: 'numeric' })
+const format = new Intl.DateTimeFormat('zh-CN', { dateStyle: 'long' })
 
 import { EditionLink } from '../edition'
 export function Readiness() {
@@ -44,9 +44,9 @@ export function Readiness() {
       ? {
           why:
             focus.affected > 1
-              ? '有 ' + focus.affected + ' 套完整首卷都错过这类题。先读证据，再核对当时的判断。'
-              : '首卷里这类题还有 ' + focus.review.length + ' 道待处理。每次至多练三道。',
-          title: focus.skill + ' · 练' + focus.name,
+              ? focus.affected + ' 套卷在这类题失分'
+              : '这类题还剩 ' + focus.review.length + ' 道',
+          title: '练习' + focus.name + '（' + focus.skill + '）',
           route: focusPath(focus.review[0]),
           issue: undefined,
         }
@@ -94,8 +94,8 @@ export function Readiness() {
       </nav>
       <header>
         <h1>N1 备考记录</h1>
-        <p>新题看第一次交卷。之后的订正与重练，单独记录。</p>
-        <small>旅行邮戳和编辑部签发数记录学习进度。考前请再用未做过的整卷检查各项表现。</small>
+        <p>首次成绩、订正和重练分别记录。</p>
+        <small>邮戳和签发稿数只反映学习进度。考前可用没做过的整卷检验各项表现。</small>
       </header>
       <EditionLink />
       <section className="next-practice stack">
@@ -121,7 +121,7 @@ export function Readiness() {
       )}
       <section className="study-page stack">
         <h2 className="wash-title">
-          短卷 · {shortCount} / {trials.length} 套
+          短卷（{shortCount}/{trials.length} 套）
         </h2>
         {shortCount > 0 ? (
           <div className="trial-sums">
@@ -129,14 +129,14 @@ export function Readiness() {
               <div key={s}>
                 <small>{s}</small>
                 <strong>
-                  {shortHits[i]} / {[8, 6, 6][i] * shortCount}
+                  {shortHits[i]}/{[8, 6, 6][i] * shortCount}
                 </strong>
                 <progress aria-label={'短卷' + s} value={shortHits[i]} max={[8, 6, 6][i] * shortCount} />
               </div>
             ))}
           </div>
         ) : (
-          <p>每套 20 题。听力单独看没有重听、没看文字稿就答对的题数。</p>
+          <p>每套 20 题。独立听答只统计听一遍、没看原文就答对的题。</p>
         )}
         {trials
           .filter((t) => t.repair && t.repair.total > 0)
@@ -154,27 +154,27 @@ export function Readiness() {
             >
               <span>{t.name}</span>
               <small>
-                已订正 {t.repair!.fixed} / {t.repair!.total}
+                已订正 {t.repair!.fixed}/{t.repair!.total} 题
               </small>
               <ChevronRight />
             </button>
           ))}
         <button className="link" onClick={() => go('trial')}>
-          挑一套短卷 <ChevronRight />
+          选择短卷 <ChevronRight />
         </button>
       </section>
       <section className="study-page stack">
         <h2 className="wash-title">
-          整卷 · {clean.length} / {exam.length} 套
+          整卷（{clean.length}/{exam.length} 套）
         </h2>
         <p>
-          {unseen.length ? '还有 ' + unseen.length + ' 套没做过。' : '三套材料都已经见过。'}
+          {unseen.length ? '还有 ' + unseen.length + ' 套未做。' : '三套卷都已开始作答。'}
           {recorded.length
-            ? '其中 ' + recorded.length + ' 套首卷有完整限时记录。'
-            : '还没有完整的首卷限时记录。'}
+            ? '首次限时记录完整的有 ' + recorded.length + ' 套。'
+            : '暂无完整的首次限时记录。'}
         </p>
         <p className="small muted">
-          第一次就限时作答、全卷没有留空且每段听力都有播放记录，才会标为「完整限时」。这里的听力只统计完整播放且答对的题。
+          首次作答时选择限时模式、答齐全卷并完整播放每段录音，才算记录完整。听力只统计完整播放且答对的题。
         </p>
         {exam.map((e) => {
           const a = e.first?.sitting
@@ -192,49 +192,49 @@ export function Readiness() {
                     ? e.active
                       ? '作答中'
                       : e.damaged
-                        ? '首卷记录不完整'
-                        : '新材料'
+                        ? '首次记录不全'
+                        : '未做'
                     : e.complete
-                      ? '首卷 · 完整限时'
+                      ? '首次作答（限时记录完整）'
                       : a.timed
-                        ? '首卷 · 限时记录不全'
-                        : '首卷 · 自由练习'}
+                        ? '首次作答（限时记录不全）'
+                        : '首次作答（自由练习）'}
                 </small>
               </div>
-              {e.damaged && <p>这份首卷的题号或答案无法核对。原记录仍保留，重做也不会替换首卷。</p>}
+              {e.damaged && <p>首次答卷的题号或答案无法核对。原记录已保留，重做不会覆盖。</p>}
               {e.first && (
                 <>
                   <p>
-                    {format.format(e.first.at)}　答了 {e.marks} / 101 题
+                    {format.format(e.first.at)}　已答 {e.marks}/101 题
                   </p>
-                  <p>记录到完整播放 {e.count} / 30 题</p>
+                  <p>听解完整播放 {e.count}/30 题</p>
                   <div className="study-parts">
                     {parts.map((part) => (
                       <div key={part.name}>
                         <span>{part.name}</span>
                         <b>
-                          {part.hits} / {part.total}
+                          {part.hits}/{part.total}
                         </b>
                       </div>
                     ))}
                   </div>
                   {e.todo.length ? (
                     <button className="study-task" onClick={() => go(remedialPath(e.id, e.todo[0]))}>
-                      <span>考后练习 · {e.todo.length} 道待处理</span>
+                      <span>考后练习（剩 {e.todo.length} 题）</span>
                       <ChevronRight />
                     </button>
                   ) : e.misses.length > 0 ? (
                     <span className="good">
-                      <Check size={16} /> 这套的考后练习已做完
+                      <Check size={16} /> 考后练习已完成
                     </span>
                   ) : null}
                   <button className="link" onClick={() => go('result/' + e.id + '/' + e.first!.at)}>
-                    看首次答卷 <ChevronRight />
+                    查看首次答卷 <ChevronRight />
                   </button>
                 </>
               )}
               <button className="link" onClick={() => go('exam/' + e.id)}>
-                {e.active ? '继续作答' : e.first ? '历次成绩与重练' : '查看试卷说明'}
+                {e.active ? '继续作答' : e.first ? '查看成绩或重练' : '查看试卷'}
                 <ArrowRight />
               </button>
             </article>
@@ -242,19 +242,19 @@ export function Readiness() {
         })}
         {recorded.length > 0 && (
           <div className="independent-total">
-            <h3>完整限时首卷 · {recorded.length} 套</h3>
+            <h3>首次限时成绩（{recorded.length} 套）</h3>
             <p>
               {recorded.map((e) => formName(e.id)).join('、')}
-              。只统计第一次交卷就满足限时、全答和播放条件的试卷。
+              。以下为各项答对题数。
             </p>
             <div className="study-categories">
               {chart.map((s, i) => (
                 <div key={s}>
                   <span>
-                    {s}　{independent[i]} / {totals[i] * recorded.length}
+                    {s}　{independent[i]}/{totals[i] * recorded.length}
                   </span>
                   <progress
-                    aria-label={'完整限时首卷' + s}
+                    aria-label={'首次完整限时作答，' + s}
                     value={independent[i]}
                     max={totals[i] * recorded.length}
                   />
@@ -263,13 +263,13 @@ export function Readiness() {
             </div>
           </div>
         )}
-        <small>这里统计练习题数。正式考试采用尺度得分，无法从本页换算合格概率。</small>
+        <small>正式考试的计分方式不同，不能用答对题数推算合格概率。</small>
       </section>
       {clean.length > 0 && (
         <section className="study-page stack">
-          <h2 className="wash-title">哪类题还要练？</h2>
+          <h2 className="wash-title">分项错题</h2>
           <p>
-            以下是全部首卷练习，含自由模式和未答完的试卷。未答仍计入总题数，听力只统计完整播放后答对的题。
+            统计所有首次答卷，包括自由练习和未答完的试卷。未答题计入总题数，听力只统计完整播放且答对的题。
           </p>
           <div className="study-categories">
             {chart.map((s, i) => (
@@ -279,36 +279,36 @@ export function Readiness() {
                 onClick={() => choose(selected === s ? '' : s)}
               >
                 <span>
-                  {s} · {primary[i]} / {totals[i] * clean.length}
+                  {s}　{primary[i]}/{totals[i] * clean.length}
                 </span>
-                <small>{toReview.filter((t) => t.skill === s).length} 道未订正</small>
+                <small>{toReview.filter((t) => t.skill === s).length} 题待订正</small>
               </button>
             ))}
           </div>
           {filtered.slice(0, 3).map((m) => (
             <button key={m.id} className="study-task" onClick={() => open('错题', m.id)}>
               <span>
-                {sourceOf(m)?.label} · 第 {sourceOf(m)?.question} 题
+                {sourceOf(m)?.label} 第 {sourceOf(m)?.question} 题
               </span>
               <small>{m.skill}</small>
               <ChevronRight />
             </button>
           ))}
-          {!filtered.length && <small>这一栏没有待订正的题。</small>}
+          {!filtered.length && <small>暂无待订正的题</small>}
           <button className="link" onClick={() => open('错题')}>
-            全部错题 <ChevronRight />
+            查看全部错题 <ChevronRight />
           </button>
         </section>
       )}
       <section className="study-page stack">
-        <h2 className="wash-title">隔一阵还记得吗？</h2>
-        <p>这部分含各级旅途练习，单独看记忆。</p>
+        <h2 className="wash-title">隔日复习</h2>
+        <p>这里汇总各级旅途练习的回访成绩。</p>
         <button className="study-task" onClick={() => go('recall')}>
           <span>
-            回访新题　
+            回访新题{'　'}
             {delayed.length
-              ? delayed.filter((s) => s.firstHit).length + ' / ' + delayed.length
-              : '尚无隔天记录'}
+              ? delayed.filter((s) => s.firstHit).length + '/' + delayed.length
+              : '暂无记录'}
           </span>
           <small>{pending.length} 站可练</small>
           <ChevronRight />
@@ -317,7 +317,7 @@ export function Readiness() {
           className="study-task"
           onClick={() => go(words.first ? 'office/' + words.first : 'office')}
         >
-          <span>隔日写词　{words.checked ? words.right + ' / ' + words.checked : '尚无隔天记录'}</span>
+          <span>隔日写词　{words.checked ? words.right + '/' + words.checked : '暂无记录'}</span>
           <small>{words.due} 词到期</small>
           <ChevronRight />
         </button>
@@ -326,10 +326,10 @@ export function Readiness() {
           onClick={() => go(press.due.length ? issuePath(press.due[0].day) + '/reply' : 'press')}
         >
           <span>
-            小报回信　{press.freshCount ? press.freshHits + ' / ' + press.freshCount : '尚无隔天记录'}
+            小报回信　{press.freshCount ? press.freshHits + '/' + press.freshCount : '暂无记录'}
           </span>
           <small>
-            {press.due.length ? press.due.length + ' 期有回信' : '已出刊 ' + press.printed + ' / 40'}
+            {press.due.length ? press.due.length + ' 期有回信' : '已出刊 ' + press.printed + '/40'}
           </small>
           <ChevronRight />
         </button>
@@ -337,7 +337,7 @@ export function Readiness() {
           className="study-task"
           onClick={() => go(returnTray ? casePath(returnTray.day, returnTray.index) : 'typecase')}
         >
-          <span>活字读音　{type.read ? type.retained + ' / ' + type.read : '尚无隔天记录'}</span>
+          <span>活字读音　{type.read ? type.retained + '/' + type.read : '暂无记录'}</span>
           <small>{type.due.length ? type.due.length + ' 盘可写' : '已排 ' + type.cast + ' 字'}</small>
           <ChevronRight />
         </button>

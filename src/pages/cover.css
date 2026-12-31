@@ -226,43 +226,6 @@
   overflow-wrap: anywhere;
 }
 
-/* Zero-beginner onboarding bar */
-.starter-strip {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 8px;
-}
-
-.starter-card {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 2px;
-  padding: 10px 12px;
-  border-radius: var(--r-md);
-  background: var(--surface-2);
-  border: 1px solid var(--hairline-strong);
-  text-align: left;
-  min-height: 54px;
-}
-
-.starter-card:hover {
-  background: var(--surface-3);
-  border-color: rgba(29, 26, 22, 0.25);
-}
-
-.starter-card b {
-  font-size: 13px;
-  font-weight: 600;
-  color: var(--ink);
-}
-
-.starter-card small {
-  font-size: 12px;
-  color: var(--ink-3);
-  line-height: 1.4;
-}
-
 /* Explicit Learn → Practice → Test 3-step station card */
 .daily-leaf .station-flow {
   display: flex;
@@ -543,9 +506,6 @@
 }
 
 @media (max-width: 350px) {
-  .starter-strip {
-    grid-template-columns: 1fr;
-  }
   .flow-step {
     grid-template-columns: auto minmax(0, 1fr);
     row-gap: 8px;
@@ -584,5 +544,284 @@
   .daily-leaf .travel-progress {
     font-size: 12px;
     gap: 8px;
+  }
+}
+
+/* A single choice of departure, kept in the journal instead of a blocking dialog. */
+.daily-leaf .starter-strip {
+  display: grid;
+  gap: 7px;
+  margin: 0;
+  width: 100%;
+}
+.daily-leaf .starter-strip button {
+  display: grid;
+  grid-template-columns: 34px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+  text-align: left;
+  min-width: 0;
+  width: 100%;
+  background: var(--surface);
+  color: var(--ink);
+  border: 1px solid var(--hairline-strong);
+  border-radius: var(--r-md);
+  padding: 12px;
+  min-height: 64px;
+}
+.daily-leaf .starter-strip button:active {
+  background: var(--surface-2);
+}
+.starter-strip .start-stamp {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  color: var(--accent);
+  background: var(--accent-soft);
+  font: 600 21px/1 var(--ja);
+}
+.daily-leaf .starter-strip b,
+.daily-leaf .starter-strip small {
+  display: block;
+}
+.daily-leaf .starter-strip b {
+  font: 600 15px/1.4 var(--ui);
+}
+.daily-leaf .starter-strip small {
+  font-size: 12px;
+  color: var(--ink-3);
+  margin-top: 3px;
+  line-height: 1.45;
+}
+.daily-leaf .starter-strip svg {
+  width: 18px;
+  height: 18px;
+  flex-shrink: 0;
+}
+.daily-leaf .starter-strip .start-zero {
+  background: var(--accent);
+  color: white;
+  border-color: var(--accent);
+}
+.daily-leaf .starter-strip .start-zero small {
+  color: var(--surface);
+}
+.daily-leaf .starter-strip .start-zero:active {
+  background: var(--accent-hover);
+}
+.start-zero .start-stamp {
+  background: var(--surface);
+}
+.daily-leaf .starter-strip .journal-depart {
+  justify-content: initial;
+  max-width: none;
+  margin: 0;
+}
+.daily-leaf[data-first='true'] .journal-story {
+  gap: 3px;
+}
+.daily-leaf[data-first='true'] .journal-story h1 {
+  font-size: 24px;
+}
+.daily-leaf[data-first='true'] .journal-photo {
+  aspect-ratio: 2.05;
+}
+.station-flow .flow-copy strong {
+  overflow-wrap: anywhere;
+}
+.station-flow .flow-step .btn:disabled {
+  opacity: 1;
+  color: var(--ink-3);
+  border-color: var(--hairline);
+  background: var(--surface-2);
+}
+.flow-seal,
+.flow-skipped {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  color: var(--ok);
+  font-size: 13px;
+  line-height: 1.55;
+  padding: 4px 0;
+}
+.flow-seal span {
+  flex: 1;
+  min-width: 11em;
+}
+.flow-seal[data-mastered='true'] {
+  font-weight: 600;
+}
+.flow-seal svg {
+  width: 18px;
+  height: 18px;
+}
+.flow-skipped {
+  color: var(--ink-2);
+  margin: 0;
+}
+.optional-handoff,
+.zero-return {
+  display: grid;
+  gap: 6px;
+}
+.zero-return p {
+  margin: 0;
+}
+.optional-handoff .link,
+.zero-return .link {
+  min-height: 44px;
+  justify-content: center;
+}
+@media (max-width: 480px) {
+  .daily-leaf .journal-chapter {
+    min-height: 34px;
+  }
+  .daily-leaf .station-flow .flow-step {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    gap: 8px;
+    padding: 8px;
+  }
+  .daily-leaf .flow-step .btn {
+    grid-column: auto;
+    width: auto;
+    padding-inline: 10px;
+    min-width: auto;
+    min-height: 44px;
+  }
+  .daily-leaf .flow-badge {
+    padding-inline: 5px;
+  }
+}
+@media (max-height: 715px) and (max-width: 480px) {
+  .daily-leaf[data-first='true'] .journal-photo {
+    height: clamp(76px, 19vh, 133px);
+    aspect-ratio: auto;
+  }
+  .daily-leaf[data-first='true'] .leaf-toolbar {
+    padding: 0;
+    min-height: 36px;
+    border-bottom: none;
+  }
+  .daily-leaf[data-first='true'] .journal-story {
+    flex-flow: row wrap;
+    gap: 0 9px;
+    align-items: center;
+  }
+  .daily-leaf[data-first='true'] .journal-story h1 {
+    font-size: 18px;
+  }
+  .daily-leaf[data-first='true'] .journal-chapter svg {
+    display: none;
+  }
+  .daily-leaf[data-first='true'] .starter-strip button {
+    padding: 8px;
+    gap: 8px;
+    min-height: 56px;
+  }
+  .daily-leaf[data-first='true'] .starter-strip small {
+    margin-top: 1px;
+  }
+  .daily-leaf[data-first='true'] .journal-intro {
+    gap: 7px;
+  }
+}
+@media (max-width: 350px) {
+  .daily-leaf .station-flow .flow-copy small {
+    line-height: 1.3;
+  }
+  .daily-leaf .flow-step .btn {
+    padding-inline: 7px;
+    font-size: 13px;
+  }
+  .daily-leaf .starter-strip b {
+    font-size: 14px;
+  }
+  .daily-leaf .starter-strip button {
+    gap: 8px;
+    padding: 9px;
+  }
+}
+
+@media (max-width: 359px) {
+  .daily-leaf .leaf-date {
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums;
+    font-size: 11px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .daily-leaf .leaf-toolbar {
+    gap: 4px;
+  }
+  .daily-leaf .leaf-index {
+    font-size: 13px;
+    gap: 4px;
+    padding-right: 0;
+  }
+  .daily-leaf .leaf-toolbar .journal-move {
+    gap: 0;
+  }
+  .daily-leaf .leaf-toolbar .journal-day {
+    min-width: 56px;
+    padding-inline: 1px;
+  }
+  .daily-leaf .starter-strip .start-stamp {
+    width: 28px;
+    height: 28px;
+    font-size: 18px;
+  }
+  .daily-leaf .starter-strip button {
+    grid-template-columns: 28px minmax(0, 1fr) auto;
+  }
+}
+@media (max-height: 715px) and (max-width: 480px) {
+  .daily-leaf[data-first='false'] .journal-photo {
+    height: clamp(84px, 17vh, 123px);
+    aspect-ratio: auto;
+  }
+  .daily-leaf[data-first='false'] .leaf-toolbar {
+    min-height: 36px;
+    padding-bottom: 0;
+    border-bottom: 0;
+  }
+  .daily-leaf[data-first='false'] .journal-paper > .journal-intro {
+    gap: 6px;
+  }
+  .daily-leaf[data-first='false'] .journal-story {
+    display: contents;
+  }
+  .daily-leaf[data-first='false'] .journal-chapter {
+    min-height: 28px;
+  }
+  .daily-leaf[data-first='false'] .journal-story h1 {
+    font-size: 19px;
+  }
+  .daily-leaf .journal-target {
+    padding: 4px 8px;
+    font-size: 13px;
+    margin: 0;
+    gap: 1px 6px;
+  }
+  .daily-leaf .journal-target strong {
+    font-size: 14px;
+  }
+  .daily-leaf[data-first='false'] .journal-lead {
+    order: 1;
+    margin: 4px 0;
+  }
+  .daily-leaf[data-first='false'] .journal-paper .leaf-footer,
+  .daily-leaf[data-first='false'] .journal-paper .today-link {
+    order: 2;
+  }
+  .daily-leaf .station-flow {
+    gap: 5px;
+  }
+  .daily-leaf .station-flow .flow-step {
+    padding-block: 5px;
   }
 }

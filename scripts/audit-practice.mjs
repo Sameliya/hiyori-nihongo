@@ -83,6 +83,12 @@ for (const meta of catalog.directory) {
   const d = data(meta.path).lesson
   const id = 'lesson-' + d.day
   scan(id, [d.japanese, d.grammar.example, ...d.words.map((w) => w.example)])
+  const { check: quiz, tomorrow, week } = d.station
+  for (const [i, item] of [...quiz, tomorrow, week].entries()) {
+    const testId = id + '-station-' + i
+    scan(testId, [item.source])
+    check(testId, item.ask, item.options)
+  }
   for (const q of d.quiz) {
     scan(q.id, [q.material])
     check(q.id, q.prompt, q.answers)
@@ -133,7 +139,7 @@ assert.deepEqual(totals, {
   sentenceExamples: 480,
   sources: 20,
   pairedQuestions: 30,
-  questionSets: 490,
+  questionSets: 990,
 })
 console.log(
   JSON.stringify({

@@ -1,7 +1,7 @@
 // Deliberate breaks for the narrow column beside each photo. Match by the
 // actual title, so an edited lesson always shows its current source text.
 const pages = [
-  '今天，|到博多！',
+  '初见，|博多的清晨',
   '玄关里的|三把伞',
   '港口的|两张船票',
   '猫在|旅舍哪里',

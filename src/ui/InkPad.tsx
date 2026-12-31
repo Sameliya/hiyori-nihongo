@@ -34,9 +34,9 @@ function cue(item: Kana) {
   // revealing the written answer or treating two spellings as distinct sounds.
   const head = item.glyph[0]
   const variant = 'ぢづヂヅ'.includes(head)
-    ? ' · た行浊音'
+    ? '（た行浊音）'
     : 'じずジズ'.includes(head)
-      ? ' · さ行浊音'
+      ? '（さ行浊音）'
       : ''
   return item.romaji + variant
 }
@@ -120,7 +120,7 @@ export function InkPad({ item, onDone }: Props) {
   function start(e: PointerEvent<HTMLCanvasElement>) {
     if (done || demo >= 0 || ptr.current !== null || e.button !== 0) return
     if (blind && n >= lines.length + 3) {
-      setMessage('笔画有些多，先检查字形，或撤回最后一笔。')
+      setMessage('笔画较多。请检查字形，或撤回最后一笔。')
       return
     }
     e.currentTarget.setPointerCapture(e.pointerId)
@@ -151,7 +151,7 @@ export function InkPad({ item, onDone }: Props) {
     ink.current = []
     if (blind) {
       if (stroke.length < 2) {
-        setMessage('刚才只点到一下。请落笔后拖动，再抬笔。')
+        setMessage('刚才只点了一下。请落笔后拖动，再抬笔。')
         return
       }
       setFree([...free, stroke])
@@ -193,14 +193,12 @@ export function InkPad({ item, onDone }: Props) {
     message ||
     (blind
       ? review?.note ||
-        (cells.length > 1
-          ? '先写左格，再在右格写小字。写好后检查整组。'
-          : '凭记忆写完再检查，字写偏一点也没关系。')
+        (cells.length > 1 ? '先写左格，再把小字写在右格。写完检查整组。' : '凭记忆写一遍，再检查字形。')
       : done
-        ? '笔顺和方向都对了。关掉范字，试试盲写。'
+        ? '笔顺和方向都对了。可以试试盲写。'
         : demo >= 0
-          ? '留意起笔和收笔方向。'
-          : '从红点起笔，用鼠标或手指沿红线写。')
+          ? '留意起笔和收笔方向'
+          : '从红点起笔，沿红线写')
   return (
     <section className="ink-area ink-practice" data-mode={blind ? 'blind' : 'trace'}>
       <div className="segments ink-modes" aria-label="书写方式">
@@ -222,14 +220,14 @@ export function InkPad({ item, onDone }: Props) {
         {blind ? (
           <>
             <div className="row">
-              <AudioButton icon label="重听目标音" text={item.sound} />
+              <AudioButton icon label="再听发音" text={item.sound} />
               <strong>{cue(item)}</strong>
             </div>
             <span className="small">{done ? '盲写完成' : '已写 ' + n + ' 笔'}</span>
           </>
         ) : (
           <>
-            <strong>{done ? '描红完成' : '第 ' + (step + 1) + ' / ' + lines.length + ' 笔'}</strong>
+            <strong>{done ? '描红完成' : '第 ' + (step + 1) + '/' + lines.length + ' 笔'}</strong>
             <button
               type="button"
               className="link"
@@ -239,7 +237,7 @@ export function InkPad({ item, onDone }: Props) {
               }}
             >
               <Play size={15} />
-              {demo < 0 ? '笔顺示范' : '结束示范'}
+              {demo < 0 ? '看笔顺' : '结束示范'}
             </button>
           </>
         )}
@@ -367,7 +365,7 @@ export function InkPad({ item, onDone }: Props) {
         {note}
       </p>
       {blind && review && overlay && (
-        <p className="small muted">虚线是范字{alignment ? '，已随笔迹位置和大小对齐' : ''}。</p>
+        <p className="small muted">虚线是范字{alignment ? '，已按笔迹的位置和大小对齐' : ''}</p>
       )}
     </section>
   )

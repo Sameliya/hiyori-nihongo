@@ -329,7 +329,7 @@ async function offline(page: Page) {
   await page.goto('/')
   await page.getByRole('main', { name: '旅行手帐' }).waitFor()
   await page.locator('.status-dot.ready').waitFor()
-  await button(page, '工具').tap()
+  await button(page, '更多').tap()
   await page.getByRole('button', { name: /离线课件/ }).tap()
   await page.getByLabel('下载范围').selectOption('-2')
   await button(page, '下载文字课件').tap()
@@ -353,15 +353,15 @@ async function importProfile(page: Page, bytes: Buffer) {
   await page.locator('dialog').waitFor({ state: 'detached' })
   const restoreMs = Math.round(performance.now() - start)
   await page.goto('/#office/100')
-  await page.getByText('全程已寄 4290 / 4290 词').waitFor()
+  await page.getByText('累计已寄 4290/4290 个词').waitFor()
   if (complete) {
     await page.goto('/#typecase/100')
-    await page.getByText('已排 2136 / 2136 字').waitFor()
+    await page.getByText('已排 2136/2136 字').waitFor()
     await page.goto('/#press/100')
-    await page.getByText('已出刊 40 / 40 期').waitFor()
+    await page.getByText('已出刊 40/40 期').waitFor()
     await page.goto('/#readiness')
-    await page.getByText('这套的考后练习已做完').nth(2).waitFor()
-    assert.equal(await page.getByText('首卷 · 自由练习').count(), 3)
+    await page.getByText('考后练习已完成').nth(2).waitFor()
+    assert.equal(await page.getByText('首次作答（自由练习）').count(), 3)
   }
   return { restoreMs, ...(complete && { chooseToConfirmMs: Math.round(start - chosen) }) }
 }
@@ -489,9 +489,9 @@ async function run(browser: Browser, width: number, height: number, cpu: number,
     const times = data ? await importProfile(page, data.bytes) : { restoreMs: 0 }
     await page.goto('/#trial/' + packet.id)
     if (data) {
-      await button(page, '再做一次').tap()
+      await button(page, '重做短卷').tap()
       await button(page, '开始重练').tap()
-    } else await button(page, '开始第一次作答').tap()
+    } else await button(page, '开始笔试').tap()
     const options = page.locator('.trial-options button')
     await options.first().waitFor()
     await observe(page)

@@ -1,6 +1,8 @@
 # 沿途来信的声音
 
-新增配音已暂停。现有前两章与 N1 试卷音频照常随包，后续站点保留原先录音。第二季听解稿供文字练习，未接入系统朗读。人工听审用[母语审听清单](native-review.md)，文件覆盖和静态检查不能代替签字验收。
+日语录音由家庭内网 D4C 上的 AivisSpeech 合成。飞牛 PostgreSQL 按句保存 WAV，发布包使用 24 kHz 单声道 MP3。静态站与离线课件都带有录音。只有[内网版](homeops.md)可以按课内编号请求新范读。
+
+[本版核验记录](audio-verification.md)列出实际覆盖、分句缓存、三套考卷时序和转写复核情况。
 
 ## 在手机上使用
 
@@ -16,54 +18,68 @@
 
 [混音逻辑](../src/sound/mix.ts)和[场景范围](../src/sound/score.ts)将配乐、环境和反馈音分开。收听对话后从原先的位置接续。离开页面、停止或更换声音时，丢弃还在读取中的旧请求。单元测试用无声的替身记录调用，手机回归在页面载入前禁止使用 Web Audio、系统朗读和麦克风。
 
-## 本版配音范围
+## 配音清单
 
-日语语音在制作阶段通过 [Vertex AI 上的 Gemini TTS](https://docs.cloud.google.com/text-to-speech/docs/gemini-tts) 生成。用到八个预设声线，模型为 `gemini-2.5-flash-tts`。客户端只加载发布包中的 MP3，不连接合成服务。用户的手帐、笔记、答卷、录音和模型密钥都不在生成清单里。
-
-| 范围 | 录音键数 | 依据 |
+| 用途 | 成品条目 | 内容 |
 | --- | ---: | --- |
-| 前两章 | 97 | 44 句对话，11 篇短文，11 条口语示范，10 条另录的语法例句，11 条翻译，2 封来信，4 段值班留言，4 段周测 |
-| 课内词、例句和高低音 | 285 | 141 个词头，139 条另录的例句，5 个三拍例词。重复的例句复用已有录音 |
-| N1 短卷 | 36 | 六套卷，每套六道听力。长对话依次拼接角色发言 |
-| N1 整卷 | 664 | 含试音、报号、说明、题干、备选项、共享材料和结束语。10 个说明键仅供连续轨使用 |
+| 原有播放位置 | 13,031 | 100 站、假名、词表和例句、来信、委托、值班、周测、各级听力、短卷与整卷 |
+| 整卷专用说明 | 10 | B 和 C 卷共用的报题与结束语 |
+| 东京编辑部 | 40 | 每篇听力来稿对应一条录音 |
+| 听力试题的专用应答 | 1 | 与第 3 站对白同文，按试题应答人的音色另录 |
+| 自动音色的慢读 | 629 | 课内对话、语法例句、跟读示范及 5 份支线回答 |
+| 其他音色的常速和慢读 | 1,216 | 304 句跟读内容，各补两种音色和两种语速 |
 
-共 1,082 个键、1,372 处台词。正式片段合并相同录音后共有 1,050 段。1,072 个键可按原名从教学包寻址。第一、二章的关底复用课件原声，口语卡翻面后才提供范读。其他地区、扩展词典和部分专项练习继续使用旧版语音，来源见[素材说明](../public/credits.txt)。查询缺少录音的词或自由输入文字时，不会让系统语音替代已审核的范读。
+[录音清单](../scripts/aivis/plan.mjs)共编排 14,927 条音频，包含 15,360 个有独立音色和语速的语段。一个语段可以分成几句合成。610 个别名直接指向相同录音。其中 608 个用于手动选中自动音色的情况，另 2 个用于试卷中的同声应答。不同题目也可以使用同一段会话。录音条目数、独立波形数和实际合成次数各有不同的含义。
 
-[前两章清单](../scripts/vertex-plan.ts)　[短卷清单](../scripts/vertex-trial.mjs)　[整卷与时序](../scripts/vertex-exams.ts)　[已选版本](../public/vertex-voice/manifest.json)
+课内编号共 3,590 个，只有这部分能从网页请求合成。课堂讲解默认用 nise，林的对话用 kohaku，应答者用 mao。题目按场景分配音色，报题和答题人分开。同一场对话的发言顺序由原稿指定。每个词保留词头和读音，专名、量词与同形词按原场景校读。
 
-每套短卷可在作答前或笔试听力之间单独离线保存，含试音、六段录音、题面和解析，合计约 1.61 至 1.79 MB。
+常速为 1.0，慢速为 0.8。跟读页和支线示范可以选三种音色。每个地区的主线包含自动范读，完整地区另含可选音色。下载过的慢读直接按录制速度播放。离线缺少所选音色时，页面会提示使用默认范读。可编辑的文字不会发送给合成服务。
 
-三套整卷各有一条 55 分钟的听解轨。第 100、101 题只读一次共享材料。每卷 13 次预读、30 次答题，末尾至少留 90 秒检查。调节的是间隔，语音不变速。每份时间表保留原试卷的选项顺序和随机种子，绑定所选录音的校验值。自由练习、逐题重听和连续听解使用同一批片段。打开另一标签页或重载后要点「继续收听」，计时仍在走。跨版本切换音轨时保留原答题记录，只算练习分。
+## 合成与装配
 
-## 离线校验
-
-普通构建使用已保存的素材，不必登录云服务。以下检查不会播放声音。Python 使用 NumPy、SciPy 和 praat-parselmouth，系统路径需要提供带 libmp3lame 的 FFmpeg。整卷时序也会通过 Node 读取课程编排。
+普通的 `npm run build` 读取已经交付的 [录音包](../public/aivis-voice) 和 [整卷时间表](../public/aivis-clock)，无需访问内网。只在制作或重新校音时使用本机客户端。先读 [HomeOps 接入说明](homeops.md)，在仓库根目录核对当前服务和待录数量。
 
 ```sh
-npm run audit:delivery
-python3 -B scripts/master-sound.py --verify
-python3 -B scripts/vertex_accent.py
-python3 -B scripts/vertex-clock.py --self-test
-python3 -B scripts/vertex-clock.py --source public/vertex-voice --out public/vertex-clock --verify
+npm run homeops:check
+npm run audio:plan
+npm run homeops:batch
 ```
 
-- [声音处理](../scripts/master-sound.py)读取 Sound 原始 WAV，检查环接边界、响度、峰值和单声道兼容。八个源文件名与成品对应，放在网站之外保存。
-- 两套离线日语自动转写覆盖本版选定的 1,254 份独立语音源。复核时优先比较时间、数量、否定、人名、提示词混入和关键动词。汉字、同音词与短促读音仍可能被识别错。B 卷「索引」的两句转写中有停顿标记。发布前仍值得做日语听感校对。
-- [调型](../scripts/vertex_accent.py)只处理五条辨音素材。同组使用同一段原声和时长，用 Praat 调整基频，再量交付 MP3 的三拍中位频率。雨、箸为高低低，飴、端为低高高，橋为低高低。源文件改变时需重标元音中心。日常会话不套用这组教学调型。
-- [时间表装配器](../scripts/vertex-clock.py)对每处录音的位置和波形作文件比对，核验预读、题序和留白区。手机回归加载真实文件和元数据，使用模拟事件验证界面，不能充当母语者审听、原生设备连播或考生听力表现。
+加上 `--apply` 才会调用合成服务。下列第一条命令按句串行处理缺项。可重复执行，已完成的语段按原文、校读内容、音色、语速、模型和引擎版本核对。中断时最多损失尚未入库的当前句。指定 `--volume course1` 可只处理前 25 站的常速课内内容。指定 `--id` 时只接受清单中的编号。加 `--recheck` 会让数据库分批核对原始 WAV 的字节数与 SHA-256。未加 `--apply` 时不会改写缓存，缺项会返回非零状态。进度只含编号、分组、耗时和摘要。
 
-## 后续只改一句
+```sh
+npm run homeops:batch -- --apply
+npm run homeops:batch
+```
 
-先用下方命令在仓库外生成清单。命令不含 `--synthesize`，不会向云端发起合成请求。
+以下装配步骤需要 FFmpeg 的 libmp3lame 和独立的 Python 环境，不改 HomeOps 客户端。工作目录放在 Git 忽略的 `.scratch/aivis/`。第一次在这台设备上制作时准备依赖。
+
+```sh
+uv venv --python 3.12 .scratch/aivis/venv
+uv pip install --python .scratch/aivis/venv/bin/python -r scripts/aivis/requirements.txt
+```
+
+装好依赖后，全量制作可直接运行 `npm run audio:produce -- --apply`。它按相同清单补录，将核对过的分句在本机交给一个编码进程，减少从数据库重复读取整批 WAV 的流量。合成仍然是串行的，进度中的 `deferred` 表示需要单独装配的条目。
+
+单独合成时可运行 `npm run audio:pack -- --partial`，先校验和编码已完成的部分。这一步不会更新站点。正式装配时使用新的临时目录，缺少语音、版本不一致或文件损坏都会终止装配。
 
 ```sh
 studio="$(mktemp -d)"
-python3 -B scripts/voice-vertex.py "$studio" --exams --vocabulary
-python3 -B scripts/pack-vertex.py "$studio" --reuse public/vertex-voice --out "$studio/check"
+npm run audio:pack -- --out "$studio/voices" --recheck
+npm run audio:audit -- --source "$studio/voices"
+npm run audio:clock -- --self-test
+npm run audio:clock -- --source "$studio/voices/exam" --out "$studio/clocks"
+npm run audio:clock -- --source "$studio/voices/exam" --out "$studio/clocks" --verify
 ```
 
-`plan.json` 里的 `n` 是从 0 开始的分句编号。需要重新合成时，使用本机已配置的 Google Cloud CLI 和获准使用的项目，检查所选编号及请求数。设置 `--select` 可限制为一个编号或一组范围，`--take` 选择朗读方案，显式加上 `--synthesize` 才会调用 Vertex AI。云服务调用可能产生费用。不要把访问令牌、服务账号文件或原始响应放进站点。
+确认通过后一起更新 `public/aivis-voice` 和 `public/aivis-clock`，保留上次可用版本。重新构建并运行 `npm run audit:delivery`。发布检查会逐条比对新录音和用户下载的实际片段，也会检查每份地区、短卷、整卷和编辑部下载清单。仓库内的旧语音只供追溯原始编号、编排、校读与历史版本。新包缺失时构建会失败。
 
-重新封装时，`--reuse` 逐项保留未变的片段。使用 `--replace` 加一个或多个编号可重编对应整段。多人对话需要该段全部分句的 PCM。要使用非默认版本，可用 `--takes` 指定一个 JSON 文件，键为清单中该分句的 `files[0]`，值为选用版本的序号。对于重新录制的例词，要重新校对调型。生成结果和上次不保证逐字节相同。
+## 如何核对
 
-替换整卷相关片段时，在新的仓库外目录用 `vertex-clock.py --source 新录音目录 --out 新时轴目录` 生成三卷，随后追加 `--verify` 复核。比较完成后一起更新两个素材目录。构建会拒绝与台词或片段校验值不符的旧时轴。旧课件和旧时轴仍作为编写对照保留，网站只分发本版选定内容。
+- 编码前检查 WAV 的格式、帧数、摘要和有效声音。编码后重新解码 MP3，复测长度、响度、峰值、片头片尾及短假名的有效发声时间。缓存中的整句保留原始音频，响度调整只用于发布包。
+- 两组高低音题共五个词。同一组使用同一段 nise 录音和时长，用 [Praat 调整与测量](../scripts/aivis/pitch.py)三拍音高。雨、箸为高低低，飴、端为低高高，橋为低高低。更换原始波形后需要重新定位元音。
+- 三套 N1 整卷均为 55 分钟。每卷保留 13 处预读、30 处答题、第 100 和 101 题共用的一段材料及至少 90 秒检查时间。原选项顺序与随机种子不变。时间表由实际录音时长计算，校验时逐处比对连续轨与练习录音，也核对静音区。跨版本继续已开始的限时听解时沿用原有的换轨规则。
+- 本机已有 whisper.cpp 和日语模型时，`npm run audio:screen -- --source public/aivis-voice` 可离线筛查台词。复查时加 `--review-from 批次编号 --full-context --beam 5`。工作目录只保留编号与差异指标。数字写法、同音词和很短的语音容易出现转写差异，不能据此自动改稿或签字。
+- [母语审听表](native-review.md)绑定本次录音、角色、速度及题目位置。自动检查不算人工审听。手机回归用模拟事件验证操作和真实文件元数据，不会外放语音。
+
+使用 `npm run audio:audit -- --screen 初查批次 --review 复查批次 --out .scratch/aivis/report.json` 生成核验报告后，可以用 `node --import tsx scripts/aivis/shortlist.mjs .scratch/aivis/report.json` 将待查条目和相应录音打包到 `output/`。审听包只保留与本次报告匹配的音频、课件内容和填表资料，不会自动播放。

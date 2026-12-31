@@ -1,4 +1,4 @@
-"""Assemble the three N1 listening tracks from an existing Vertex MP3 pack.
+"""Assemble the three N1 listening tracks from an existing authored MP3 pack.
 
     python3 -B scripts/vertex-clock.py --self-test
     python3 -B scripts/vertex-clock.py --source /tmp/voice --out /tmp/exams
@@ -62,7 +62,8 @@ def reference(paper):
 def authoring():
     source = ("import { examLines, examSchedule } from './scripts/vertex-exams.ts';"
               "const lines=Object.fromEntries(examLines().map(t=>[t.key,t.parts]));"
-              "process.stdout.write(JSON.stringify({lines,schedules:examSchedule()}))")
+              "const aivis=Object.fromEntries(examLines('aivis').map(t=>[t.key,t.parts]));"
+              "process.stdout.write(JSON.stringify({lines,aivis,schedules:examSchedule()}))")
     return json.loads(subprocess.check_output(
         ['node', '--import', 'tsx', '--input-type=module', '-e', source], cwd=ROOT))
 
@@ -268,11 +269,11 @@ def decode(path, folder):
     return stream
 
 
-def validate_take(key, row, digest, samples):
+def validate_take(key, row, digest, samples, aivis=False):
     # An edition-keyed clip can outlive a correction to the underlying text.
     # A byte fingerprint alone cannot show whether it was re-recorded.
     require(row['sha256'] == digest and row['samples'] == samples, f'Invalid recording: {key}')
-    parts = authoring()['lines'][key]
+    parts = authoring()['aivis' if aivis else 'lines'][key]
     require(len(row['parts']) == len(parts), f'Incorrect dialogue length: {key}')
     for cut, part in zip(row['parts'], parts):
         text = part['text'] + '\n' + part.get('spoken', part['text'])
@@ -289,7 +290,9 @@ def clips(source, spec, tmp):
     require(not missing, f'Missing {len(missing)} clock keys: {sorted(missing)[:3]}')
     size = (source / 'data.pack').stat().st_size
     meta_path = source / 'manifest.json'
-    metadata = read(meta_path)['clips'] if meta_path.is_file() else None
+    manifest = read(meta_path) if meta_path.is_file() else {}
+    metadata = manifest.get('clips')
+    require(not meta_path.is_file() or isinstance(metadata, dict), 'Missing clip manifest')
     waves, hashes, known = {}, [], {}
     mp3 = tmp / 'single.mp3'
     with (source / 'data.pack').open('rb') as data:
@@ -309,7 +312,7 @@ def clips(source, spec, tmp):
                 known[at, count] = frames, digest
             frames, digest = known[at, count]
             if metadata is not None:
-                validate_take(key, metadata[key], digest, len(frames))
+                validate_take(key, metadata[key], digest, len(frames), manifest.get('provider') == 'AivisSpeech')
             waves[key] = frames
             hashes.append([key, digest])
     last = 0

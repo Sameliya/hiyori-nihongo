@@ -31,8 +31,7 @@ const voice = new Set(
 )
 const range = (length: number) => Array.from({ length }, (_, i) => i)
 test('百页手帐把地名和短语留在一起，标题仍与课件同步', () => {
-  for (const { day, title } of courses) {
-    const original = day === 1 ? '今天，到博多！' : title
+  for (const { title: original } of courses) {
     const lines = journalHeading(original).split('\n')
     assert.equal(lines.join(''), original)
     assert.ok(lines.length >= 2 && lines.length <= 3, original)
@@ -191,7 +190,7 @@ test('从船票归属到迎新接待，核对七种题型的语义样例并拒�
     return renderBoard(beat, beat.answer)
   }
   assert.match(solution(3), /船票 → 林的哥哥，岛上的地图 → 林$/)
-  assert.match(solution(6), /起床 六点 · 早饭开始 六点半 · 玄关碰头 七点/)
+  assert.match(solution(6), /起床 六点、早饭开始 六点半、玄关碰头 七点/)
   assert.match(solution(12, 1), /取号码牌.*坐下等候.*听见叫自己的号.*出示车票/)
   assert.match(solution(39), /配送公司查询单号/)
   assert.equal(solution(55, 1), '右足の跡しか残っていない。')

@@ -35,6 +35,8 @@ const room = z.enum(rooms)
 export type Room = z.infer<typeof room>
 const aliases: Record<string, Room> = {
   postmap: 'map',
+  starter: 'kana',
+  check: 'lesson',
   result: 'exam',
   contrast: 'subject',
   'sound-laws': 'subject',

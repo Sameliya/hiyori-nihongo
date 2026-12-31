@@ -63,7 +63,7 @@ function card(item: Glyph, mode: Mode, pairIndex: number) {
       sound,
       answer: sound,
       list: shuffled([a, b]),
-      why: a + ' / ' + b + ' · ' + mean + '。' + hint,
+      why: a + ' / ' + b + '　' + mean + '。' + hint,
     }
   }
   if (mode === '看板') {
@@ -97,7 +97,7 @@ function card(item: Glyph, mode: Mode, pairIndex: number) {
   )
   const prompt =
     mode === '辨形'
-      ? '根据线索找字 · ' + tip
+      ? '字形提示　' + tip
       : romaji === 'wo'
         ? '哪个假名通常用 wo 输入，常作宾语助词？'
         : item.group === '特殊拍'
@@ -111,10 +111,10 @@ function card(item: Glyph, mode: Mode, pairIndex: number) {
       glyph +
       '（' +
       romaji +
-      '）· ' +
+      '）' +
       tip +
       '。' +
-      (kanaByGlyph.has(near) ? near + ' · ' + kanaByGlyph.get(near)!.tip : '留意字形大小和拍数。'),
+      (kanaByGlyph.has(near) ? near + '　' + kanaByGlyph.get(near)!.tip : '留意字形大小和拍数。'),
     sound: item.sound,
   }
 }
@@ -183,10 +183,10 @@ export function KanaPage({ initial, lastKata, progress, choose, record, begin }:
     <div className={'kana-page' + (cat === 3 ? ' rhythm' : '')}>
       <div className="page-title">
         <div>
-          <h1>五十音道场</h1>
+          <h1>五十音</h1>
         </div>
         <button className="btn secondary" onClick={begin}>
-          进入第 01 课 <ArrowRight />
+          去第 01 站 <ArrowRight />
         </button>
       </div>
       <section ref={stage} className="paper kana-work">
@@ -194,7 +194,7 @@ export function KanaPage({ initial, lastKata, progress, choose, record, begin }:
           <div className="row">
             <span className="badge">{item.group}</span>
             <span className="muted small">
-              {item.glyph === 'ー' ? '长音符' : title}　{pos + 1} / {page.length}
+              {item.glyph === 'ー' ? '长音符' : title}　{pos + 1}/{page.length}
             </span>
           </div>
           <div className="row">
@@ -250,11 +250,11 @@ export function KanaPage({ initial, lastKata, progress, choose, record, begin }:
               <div>
                 <span className="eyebrow">字源</span>
                 <strong>
-                  {item.source} → <span lang="ja">{item.glyph}</span>
+                  {item.source.replace(' · ', '，')} → <span lang="ja">{item.glyph}</span>
                 </strong>
               </div>
               <div>
-                <span className="eyebrow">记忆法</span>
+                <span className="eyebrow">记法</span>
                 <p>{item.tip}</p>
               </div>
               <div>
@@ -262,7 +262,7 @@ export function KanaPage({ initial, lastKata, progress, choose, record, begin }:
                 <p>{item.mouth}</p>
               </div>
               <button className="link" onClick={() => change(item, '辨形')}>
-                对比易混字　{item.glyph} / {item.near} <ArrowRight />
+                对比 {item.glyph} 和 {item.near} <ArrowRight />
               </button>
             </div>
           </div>
@@ -287,10 +287,10 @@ export function KanaPage({ initial, lastKata, progress, choose, record, begin }:
           <div className="kana-quiz">
             <small>
               {mode === '看板'
-                ? '走进街巷，选出招牌或对话的意思'
+                ? '选出招牌或对话的意思'
                 : mode === '辨音'
-                  ? `拍数与清浊　${pairIndex + 1} / ${listeningPairs.length}`
-                  : '遮住字卡，凭记忆选一个'}
+                  ? `拍数与清浊（第 ${pairIndex + 1}/${listeningPairs.length} 题）`
+                  : '凭记忆选一个'}
             </small>
             <h2 lang={mode === '看板' ? 'ja' : 'zh'}>{challenge.prompt}</h2>
             <AudioButton text={challenge.sound} label="播放提示" />
@@ -308,7 +308,7 @@ export function KanaPage({ initial, lastKata, progress, choose, record, begin }:
             </div>
             {given && (
               <div className={`feedback ${done ? 'ok' : 'warn'}`} role="status">
-                <b>{done ? '答对了' : '再试一下 · ' + challenge.answer}</b>
+                <b>{done ? '答对了' : '正确答案是「' + challenge.answer + '」'}</b>
                 <p>{challenge.why}</p>
               </div>
             )}
@@ -324,7 +324,7 @@ export function KanaPage({ initial, lastKata, progress, choose, record, begin }:
             <AudioButton icon text={item.use.split('｜')[0]} />
             <div>
               <b lang="ja">{item.use.split('｜')[0]}</b>
-              <p>{item.use.split('｜')[1]}</p>
+              <p>{item.use.split('｜')[1].replace(' · ', '　')}</p>
             </div>
           </div>
         )}
@@ -333,7 +333,7 @@ export function KanaPage({ initial, lastKata, progress, choose, record, begin }:
             <>
               <button className="btn secondary" onClick={() => change(item, '手写')}>
                 <PenLine />
-                动手写
+                练习手写
               </button>
               <button className="btn primary" onClick={() => change(item, '认读', true)}>
                 测测记忆 <ArrowRight />
@@ -359,15 +359,15 @@ export function KanaPage({ initial, lastKata, progress, choose, record, begin }:
         </div>
         {row.length > 1 && row.every((c) => learned(c.glyph)) && mode !== '看板' && (
           <button className="link" onClick={() => change(item, '看板')}>
-            {item.row} 行已练完，去读看板 <ArrowRight />
+            {item.row} 行已完成，去读看板 <ArrowRight />
           </button>
         )}
       </section>
       <aside className="paper kana-index">
         <div className="row split">
-          <h2>假名图鉴</h2>
+          <h2>假名表</h2>
           <span className="muted small">
-            已练 {count} / {kana.length}
+            已练 {count}/{kana.length}
           </span>
         </div>
         <progress value={count} max={kana.length} />
@@ -403,7 +403,7 @@ export function KanaPage({ initial, lastKata, progress, choose, record, begin }:
         </div>
         {attempt && !given && ['认读', '辨形'].includes(mode) ? (
           <div className="feedback ok">
-            <p>先凭记忆选一个，答完就能对照字表。</p>
+            <p>答完即可对照假名表。</p>
             <button className="link" onClick={() => change(item)}>
               查看字卡
             </button>
@@ -464,8 +464,8 @@ function Rhythm({ kat, quiz }: { kat: boolean; quiz: (i: number) => void }) {
       ] as const)
   return (
     <section className="rhythm-sheet">
-      <h3>打着拍子听</h3>
-      <p>一格一拍。边听边轻叩桌面，彩色格也要占满一拍。</p>
+      <h3>听音数拍</h3>
+      <p>一格一拍。听的时候轻叩桌面，彩色格也占一拍。</p>
       {group.map(([word, label, note]) => (
         <div className="rhythm-word" key={word}>
           <div>
@@ -489,7 +489,7 @@ function Rhythm({ kat, quiz }: { kat: boolean; quiz: (i: number) => void }) {
       ))}
       <button className="link" onClick={() => quiz(kat ? 5 : 3)}>
         <Headphones />
-        听辨一拍之差 <ArrowRight />
+        听听一拍之差 <ArrowRight />
       </button>
     </section>
   )

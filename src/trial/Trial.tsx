@@ -49,10 +49,8 @@ import './trial.css'
 const sections = ['语言知识', '阅读', '独立听答']
 const totals = [8, 6, 6]
 const date = new Intl.DateTimeFormat('zh-CN', {
-  month: 'short',
-  day: 'numeric',
-  hour: '2-digit',
-  minute: '2-digit',
+  dateStyle: 'long',
+  timeStyle: 'short',
   hour12: false,
 })
 type Send = (action: Decision) => Promise<boolean>
@@ -70,14 +68,14 @@ function Results({ rounds, hits }: { rounds: Round[]; hits: number[] }) {
   return (
     <>
       <p className="trial-independent">
-        听一遍、没看原文就答对 {hits[2]} / {6 * rounds.length} 题
+        只听一遍、未看原文，答对 {hits[2]}/{6 * rounds.length} 题
       </p>
       <div className="trial-sums">
         {sections.map((name, i) => (
           <div key={name}>
             <small>{name}</small>
             <strong>
-              {hits[i]} / {totals[i] * rounds.length}
+              {hits[i]}/{totals[i] * rounds.length}
             </strong>
             <progress aria-label={name + '答对'} max={totals[i] * rounds.length} value={hits[i]} />
           </div>
@@ -85,9 +83,9 @@ function Results({ rounds, hits }: { rounds: Round[]; hits: number[] }) {
       </div>
       <details className="trial-method">
         <summary>
-          听一遍 {counts.once} · 重听 {counts.replay} · 看稿 {counts.transcript} · 未答 {counts.blank}
+          听一遍 {counts.once}，重听 {counts.replay}，看稿 {counts.transcript}，未答 {counts.blank}
         </summary>
-        <small>听力每题只归一类。没选答案计未答，重听后看过文字稿计看稿。</small>
+        <small>每题只计一次。没选答案计为未答，重听又看了原文计为看稿。</small>
       </details>
     </>
   )
@@ -127,23 +125,23 @@ function TrialList() {
       </nav>
       <header>
         <h1>N1 独立短卷</h1>
-        <p>还有 {fresh} 套新题。每套笔试 18 分钟，另有 6 段听力。首次成绩单独保存。</p>
+        <p>还有 {fresh} 套未做。每套笔试 18 分钟，另有 6 段听力。首次成绩单独保存。</p>
       </header>
       {taken.length > 0 && (
         <section className="trial-recap">
-          <h2>初次作答 · {taken.length} 套</h2>
+          <h2>首次成绩（{taken.length} 套）</h2>
           <Results rounds={taken.map((t) => t.round)} hits={sums} />
           <small>
             {newest - oldest < 86400000
-              ? '暂时没有相隔 24 小时的两套记录。'
-              : '这些记录来自不同日期的首答。'}
-            重做不会改写这组数字。
+              ? '暂时没有两套答卷相隔 24 小时。'
+              : '已有两套答卷相隔至少 24 小时。'}
+            重做不影响首次成绩。
           </small>
         </section>
       )}
       {pending && (
         <button className="btn secondary" onClick={() => go(repairPath(pending.id))}>
-          订正《{pending.name}》· 还剩 {pending.remaining} 题 <ChevronRight />
+          订正《{pending.name}》（剩 {pending.remaining} 题） <ChevronRight />
         </button>
       )}
       <section className="trial-shelf">
@@ -161,24 +159,24 @@ function TrialList() {
                 <strong>{t.name}</strong>
                 <small>
                   {state === null
-                    ? '进度受损，请恢复备份'
+                    ? '记录损坏，请恢复备份'
                     : !state
-                      ? '新材料 · 20 题'
+                      ? '未做（20 题）'
                       : state.current.phase === 'result'
-                        ? '已交卷 ' + state.rounds + ' 次 · ' + date.format(state.current.ended)
-                        : (state.first ? '重练' : '初次') +
-                          ' · 已答 ' +
+                        ? '已交卷 ' + state.rounds + ' 次，' + date.format(state.current.ended)
+                        : (state.first ? '重练' : '首次作答') +
+                          '（已答 ' +
                           state.current.marks.filter((v) => v >= 0).length +
-                          ' / 20'}
+                          '/20 题）'}
                 </small>
               </span>
               <span>
                 {state === null
                   ? ''
                   : !state
-                    ? '说明'
+                    ? '查看'
                     : state.current.phase === 'result'
-                      ? '回顾'
+                      ? '看结果'
                       : '继续'}
                 <ChevronRight size={15} />
               </span>
@@ -186,9 +184,9 @@ function TrialList() {
           )
         })}
       </section>
-      <p className="small muted">成绩取自每套短卷首次交卷。原创练习不能换算成正式考试分数。</p>
+      <p className="small muted">短卷成绩不能换算为正式考试分数。</p>
       <button className="link" onClick={() => go('readiness')}>
-        N1 阶段报告 <ChevronRight />
+        N1 备考记录 <ChevronRight />
       </button>
     </main>
   )
@@ -200,7 +198,7 @@ function TestPacket({ entry }: { entry: (typeof catalog.trials)[number] }) {
     <Downloads
       day={100}
       compact
-      extra={{ file: entry.download, action: '保存本卷和录音', done: '本卷和录音已存好' }}
+      extra={{ file: entry.download, action: '保存试卷和录音', done: '试卷和录音已保存' }}
     />
   )
   const { p, go, locked, confirm } = useApp()
@@ -223,7 +221,7 @@ function TestPacket({ entry }: { entry: (typeof catalog.trials)[number] }) {
     })
     wait(false)
     sending.current = false
-    if (saved && !changed) write('这份答卷已经更新，请按当前进度继续。')
+    if (saved && !changed) write('答卷已更新，请从当前进度继续。')
     else write('')
     return saved && changed
   }
@@ -249,11 +247,7 @@ function TestPacket({ entry }: { entry: (typeof catalog.trials)[number] }) {
           <ArrowLeft />
           {run && phase !== 'result' ? '保存并返回' : '全部短卷'}
         </button>
-        {run && writing ? (
-          <Timer send={send} last={run.begin + duration} />
-        ) : (
-          <span>N1 · {packet.name}</span>
-        )}
+        {run && writing ? <Timer send={send} last={run.begin + duration} /> : <span>N1 独立短卷</span>}
       </nav>
       {notice && (
         <p className="warning" role="alert">
@@ -265,36 +259,36 @@ function TestPacket({ entry }: { entry: (typeof catalog.trials)[number] }) {
       ) : !state ? (
         <section className="trial-sheet stack">
           <h1>{packet.name}</h1>
-          <p>独立短卷共 20 题。交卷后才出现答案和解析，第一次的结果会单独保留。</p>
+          <p>共 20 题，交卷后可查看答案和解析。首次成绩单独保存。</p>
           <div className="trial-part">
             <Clock />
             <div>
-              <h2>笔试 · 18 分钟</h2>
-              <p>8 道语言知识，6 道阅读。可以标记、返回修改。离开后继续计时，到时收卷。</p>
+              <h2>笔试（18 分钟）</h2>
+              <p>语言知识 8 题，阅读 6 题。可标记和修改答案。离开后继续计时，到时自动交卷。</p>
             </div>
           </div>
           <div className="trial-part">
             <Headphones />
             <div>
-              <h2>听力 · 6 段录音</h2>
-              <p>笔试结束后可休息。听力按自己的节奏进行。重听或查看原文会标记为使用辅助。</p>
+              <h2>听力（6 段录音）</h2>
+              <p>笔试后可休息。听力不限时，重听或查看原文计为使用辅助。</p>
             </div>
           </div>
           <button className="btn primary" disabled={blocked} onClick={start}>
-            开始第一次作答 <ArrowRight />
+            开始笔试 <ArrowRight />
           </button>
           {offline}
-          <p className="small muted">含试音和六段分角色合成录音。离线也能交卷和订正。</p>
+          <p className="small muted">含试音和 6 段分角色合成录音。保存后可离线交卷和订正。</p>
         </section>
       ) : phase === 'pause' ? (
         <section className="trial-sheet stack">
           <h1>{run!.timedOut ? '笔试时间到' : '笔试已交卷'}</h1>
           <p>
-            笔试已答 {run!.marks.slice(0, writtenCount).filter((n) => n >= 0).length} / {writtenCount}{' '}
+            笔试已答 {run!.marks.slice(0, writtenCount).filter((n) => n >= 0).length}/{writtenCount}{' '}
             题。接下来是听力，可以先休息。
           </p>
-          <h2>先试一下声音</h2>
-          <p>下面是课内例句。正式开始后，短答题的四个选项也会在录音里读出。</p>
+          <h2>听力试音</h2>
+          <p>试音采用课内例句。正式作答时，短答题的四个选项由录音读出。</p>
           <AudioButton text={trialCheck} label="试音" />
           {offline}
           <button
@@ -320,7 +314,7 @@ function TestPacket({ entry }: { entry: (typeof catalog.trials)[number] }) {
       )}
       {panel === 'list' && run && (
         <Modal title="答题进度" onClose={() => show(null)}>
-          <p>有底色的是已答题，旗子是留待检查的题。</p>
+          <p>底色表示已答，旗标表示待检查。</p>
           <div className="trial-numbers">
             {run.marks.map(
               (v, i) =>
@@ -353,8 +347,8 @@ function TestPacket({ entry }: { entry: (typeof catalog.trials)[number] }) {
         <Modal small title={writing ? '结束笔试' : '提交短卷'} onClose={() => show(null)}>
           <div className="stack">
             <p>
-              {missing ? '有 ' + missing + ' 题没答，留空按未答记录。' : '这个部分已经全部作答。'}
-              {writing ? '交卷后不能再改笔试。' : '提交后查看本次结果与解析。'}
+              {missing ? '还有 ' + missing + ' 题未答，留空会记为未答。' : '本部分已全部作答。'}
+              {writing ? '提交后无法修改笔试答案。' : '提交后可查看成绩和解析。'}
             </p>
             <div className="row wrap split">
               <button className="btn secondary" onClick={() => show(null)}>
@@ -372,9 +366,9 @@ function TestPacket({ entry }: { entry: (typeof catalog.trials)[number] }) {
         </Modal>
       )}
       {panel === 'replay' && phase === 'result' && (
-        <Modal small title="再做这份短卷" onClose={() => show(null)}>
+        <Modal small title="重做短卷" onClose={() => show(null)}>
           <div className="stack">
-            <p>开始后重新计时。保留初次答卷和交卷次数，最近一次答卷会随新一轮更新。</p>
+            <p>开始后重新计时，并更新最近一次答卷。首次答卷和交卷次数会保留。</p>
             <div className="row split">
               <button className="link" onClick={() => show(null)}>
                 取消
@@ -491,7 +485,7 @@ function Answer({
           }}
         >
           <List />
-          {q.part} · 第 {i + 1} / {totalCount} 题
+          {q.part}　第 {i + 1}/{totalCount} 题
         </button>
         {!listening && (
           <button
@@ -507,7 +501,8 @@ function Answer({
       </div>
       <section className="trial-sheet stack">
         <h2 ref={prompt} tabIndex={-1}>
-          {listening ? '听力 · ' + (n + 1) + ' / 6' : '第 ' + (i + 1) + ' 题'}　
+          {listening ? '第 ' + (n + 1) + '/6 段' : '第 ' + (i + 1) + ' 题'}
+          {'　'}
           <span lang="ja">{q.kind}</span>
         </h2>
         {q.passage && (
@@ -528,14 +523,14 @@ function Answer({
             )}
             <p className="small muted" role="status">
               {aided
-                ? '本题已使用辅助。'
+                ? '本题已使用辅助'
                 : r.played[n] && !r.heard[n] && !playing
-                  ? '上次没有听完。再次播放会记作重听。'
+                  ? '上次没听完，再次播放计为重听。'
                   : r.heard[n]
-                    ? '已完整听过一遍。重听会记录为辅助。'
+                    ? '已听完一遍。重听计为使用辅助。'
                     : short
-                      ? '录音包含四句回答。听完后按听到的顺序选编号。'
-                      : '选项可以先看，听完问题再作答。'}
+                      ? '听完四句回答后，按录音顺序选编号。'
+                      : '可先看选项，听完问题再作答。'}
             </p>
             {r.shown[n] ? (
               <Transcript q={q} />
@@ -548,7 +543,7 @@ function Answer({
                 }}
                 disabled={blocked}
               >
-                <CircleHelp /> 看文字稿 · 记作辅助
+                <CircleHelp /> 看文字稿（计为辅助）
               </button>
             )}
           </>
@@ -682,13 +677,13 @@ function TrialResult({
     <>
       <header>
         <p className="letter-meta">
-          {state.rounds === 1 || first ? '第一次交卷' : '第 ' + state.rounds + ' 次交卷'} · {packet.name}
+          {state.rounds === 1 || first ? '首次交卷' : '第 ' + state.rounds + ' 次交卷'}（{packet.name}）
         </p>
         <h1>
-          答对 {total} / {totalCount} 题
+          答对 {total}/{totalCount} 题
         </h1>
         <p>
-          已答 {answered} / {totalCount} · 借助提示答对 {results[2] - independent} 题
+          已答 {answered}/{totalCount} 题，重听或看稿后答对 {results[2] - independent} 题
         </p>
         {state.rounds > 1 && (
           <button
@@ -701,26 +696,26 @@ function TrialResult({
               read(0)
             }}
           >
-            {first ? '查看本次' : '查看第一次'}
+            {first ? '查看本次成绩' : '查看首次成绩'}
           </button>
         )}
       </header>
       <section className="trial-recap stack" aria-label="短卷分项">
         <Results rounds={[r]} hits={[results[0], results[1], independent]} />
         <small>
-          笔试 {mmss(r.writtenAt! - r.begin)}
-          {r.timedOut ? '（到时交卷）' : ''} · 不换算正式考试分数
+          笔试用时 {mmss(r.writtenAt! - r.begin)}
+          {r.timedOut ? '（到时交卷）' : ''}。短卷成绩不能换算为正式考试分数。
         </small>
         {repair &&
           (repair.pending ? (
             <>
               <button className="btn primary" onClick={() => go(repairPath(packet.id))}>
-                首卷订正 · 还剩 {repair.pending} 题 <ArrowRight />
+                订正首次答卷（剩 {repair.pending} 题） <ArrowRight />
               </button>
-              <small>每组最多 3 题，重练首卷中答错、漏答或用过辅助的题。</small>
+              <small>重练首次作答时答错、漏答或用过辅助的题，每组最多 3 题。</small>
             </>
           ) : (
-            <p className="good">首卷 {repair.fixed} 题已订正</p>
+            <p className="good">首次答卷已订正 {repair.fixed} 题</p>
           ))}
         {repair === null && <p className="warning">订正进度无法读取，原记录已保留。</p>}
         <div className="row wrap split">
@@ -729,7 +724,7 @@ function TrialResult({
           </button>
           <button className="link" onClick={again}>
             <RotateCcw />
-            再做一次
+            重做短卷
           </button>
         </div>
       </section>
@@ -776,11 +771,11 @@ function TrialResult({
           <section ref={selected} className="trial-sheet stack">
             <div className="trial-row">
               <h2>
-                第 {index + 1} 题 · {q.part}
+                第 {index + 1} 题（{q.part}）
               </h2>
               {source && (
                 <small>
-                  {oneListen(r, q.group) ? '听过一遍' : assisted(r, q.group) ? '用过辅助' : '未完整试听'}
+                  {oneListen(r, q.group) ? '只听一遍' : assisted(r, q.group) ? '已用辅助' : '未听完'}
                 </small>
               )}
             </div>
@@ -807,19 +802,19 @@ function TrialResult({
                   )}
                 >
                   {q.options[value]}
-                  {value === q.correct && <span lang="zh-CN"> · 正解</span>}
-                  {chosen === value && <span lang="zh-CN"> · 我选的</span>}
+                  {value === q.correct && <span lang="zh-CN">（正确答案）</span>}
+                  {chosen === value && <span lang="zh-CN">（我的选择）</span>}
                 </li>
               ))}
             </ol>
             <div className="feedback">{q.why}</div>
             <button className="link" onClick={bookmark}>
               <Bookmark />
-              {p.items[id] ? '查看收藏' : '摘抄这一题并加入复习'}
+              {p.items[id] ? '查看收藏' : '摘抄并加入复习'}
             </button>
             {visible.indexOf(index) + 1 < visible.length && (
               <button className="btn primary" onClick={() => step(visible[visible.indexOf(index) + 1])}>
-                下一道解析 <ArrowRight />
+                下一题解析 <ArrowRight />
               </button>
             )}
           </section>

@@ -42,6 +42,7 @@ export type Catalog = {
   travelRuby: Record<string, Segment[]>
   directory: {
     day: number
+    topic: string
     title: string
     goal: string
     wordCount: number
@@ -70,6 +71,7 @@ export type Catalog = {
   handbook: string
   art: Record<string, string>
   voice: {
+    takes?: boolean
     duties: (import('../duty/record').DutyLink & { download: DownloadFile })[]
     mailbags: { path: string; count: number; download: DownloadFile }[]
     paths: string[]

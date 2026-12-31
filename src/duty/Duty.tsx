@@ -98,7 +98,7 @@ function Shift({ link }: { link: Link }) {
         accepted = changeDuty(d, q, stage, raw, action)
       }
       const ok = audio ? await confirm(apply) : commit(apply, dutyKey(q.id))
-      if (!audio && ok && !accepted) warn('值班簿刚更新过，再看一眼这一页。')
+      if (!audio && ok && !accepted) warn('值班簿已更新，请核对本页内容。')
       return ok && accepted
     } finally {
       if (!audio) {
@@ -138,7 +138,7 @@ function Shift({ link }: { link: Link }) {
               接班
               <ArrowRight />
             </button>
-            <small>先听留言，再夹两处依据。想安静练可以看稿，首答会留下记录。隔天有一通新电话。</small>
+            <small>先听留言，再选两处依据。也可以看稿作答，首次答案会保留。隔天再接回电。</small>
           </div>
         ) : finished ? (
           <Receipt q={q} r={r} done={status === 'done'} />
@@ -150,7 +150,7 @@ function Shift({ link }: { link: Link }) {
         <Downloads
           compact
           day={q.day}
-          extra={{ file: link.download, action: '存好本班和录音', done: '值班材料已存好' }}
+          extra={{ file: link.download, action: '保存值班材料和录音', done: '值班材料已保存' }}
         />
       )}
     </main>
@@ -199,13 +199,13 @@ function Work({
           <div className="duty-clipbar">
             <span>
               <Paperclip />
-              夹两段依据　{c.proof.length} / 2
+              选两段依据（{c.proof.length}/2）
             </span>
             <button onClick={toChoices}>
               写便签 <ArrowDown />
             </button>
           </div>
-          <div role="group" aria-label="选两条依据">
+          <div role="group" aria-label="选两段依据">
             {q.desk.lines.map((s, n) => {
               const selected = c.proof.includes(n)
               return (
@@ -235,13 +235,13 @@ function Work({
             </b>
             <button className="link" onClick={() => clips.current?.scrollIntoView({ block: 'start' })}>
               {c.proof.length
-                ? '已夹第 ' +
+                ? '已选第 ' +
                   [...c.proof]
                     .sort((a, b) => a - b)
                     .map((k) => k + 1)
                     .join('、') +
                   ' 段'
-                : '回去夹两段'}
+                : '返回选择依据'}
               <CornerUpLeft />
             </button>
           </div>
@@ -252,7 +252,7 @@ function Work({
             {!c.last && (
               <>
                 <label>
-                  <span>填上缺的那一处</span>
+                  <span>补全交接簿</span>
                   <input
                     aria-label="交接簿填空"
                     autoComplete="off"
@@ -296,7 +296,7 @@ function Work({
       {!c.last ? (
         <div ref={bottom} className="duty-submit">
           {i === 1 && c.proof.length < 2 && (
-            <small>还差 {2 - c.proof.length} 段依据。再点一次能取下纸夹。</small>
+            <small>还差 {2 - c.proof.length} 段依据。再点一次可取消选择。</small>
           )}
           <button
             className="post-primary"
@@ -327,7 +327,7 @@ function Work({
               }}
             >
               <RotateCcw />
-              {i === 1 ? '重新核对' : i === 2 ? '再写一次' : '再想想'}
+              {i === 1 ? '重新核对' : i === 2 ? '再写一次' : '重新选择'}
             </button>
           )}
         </div>
@@ -409,14 +409,14 @@ function Listen({
           {playing
             ? '正在播放…'
             : c.shown
-              ? '已看原文，本次记作看稿练习。'
+              ? '已看原文（本次记为看稿练习）'
               : !c.heard
                 ? c.plays
                   ? '上一遍没有听完。再听一遍，或打开原文。'
                   : '听完可以作答。重听和看稿会单独记录。'
                 : c.plays > 1
-                  ? '已重听，可以作答。'
-                  : '听完了，试试自己作答。'}
+                  ? '已重听，可以作答'
+                  : '已听完，可以作答'}
         </small>
       )}
       {c.shown && <Transcript tape={tape} />}
@@ -451,7 +451,7 @@ function Reply({ q, i, c }: { q: Assignment; i: DutyIndex; c: DutyCard }) {
             ? '写好了'
             : '交接无误'
           : i === 1 && correct
-            ? '便签对了，再核两处依据'
+            ? '便签无误，请核对依据'
             : '这一步还要改'}
       </h3>
       {i === 2 ? (
@@ -491,13 +491,13 @@ function Receipt({ q, r, done }: { q: Assignment; r: DutyRecord; done: boolean }
   return (
     <section className="duty-receipt">
       <Picture image={pageArt(q.day)} alt={ch.place + '的值班照片'} />
-      <h2>{done ? '回电收到了' : '今天交班了'}</h2>
+      <h2>{done ? '已接到回电' : '今天已交班'}</h2>
       {done ? (
         <p>{q.end}</p>
       ) : (
         <p className="duty-wait">
           <Clock3 />
-          {dateLabel.format(shiftDue(r))} 后，回来听一通新留言，自己写一行。
+          {dateLabel.format(shiftDue(r))} 后接回电，补全交接簿。
         </p>
       )}
       <div className="duty-record">
@@ -506,19 +506,19 @@ function Receipt({ q, r, done }: { q: Assignment; r: DutyRecord; done: boolean }
             c.closed && (
               <details key={i}>
                 <summary>
-                  <b>{['听留言', '夹证据', '接回电'][i]}</b>
+                  <b>{['听留言', '选依据', '接回电'][i]}</b>
                   <span>
                     {recordLabel(c, i)} {credit(c) ? <Check /> : <ChevronRight />}
                   </span>
                 </summary>
                 {c.first && !c.first.right && (
                   <p>
-                    第一回写的是「
+                    首次作答为「
                     <span lang="ja">
                       {i === 2 ? c.first.text : (i === 0 ? q.call : q.desk).options[c.first.choice!]}
                     </span>
                     」
-                    {i === 1 ? '，夹了第 ' + c.first.proof.map((n) => n + 1).join('、') + ' 段。' : '。'}
+                    {i === 1 ? '，选了第 ' + c.first.proof.map((n) => n + 1).join('、') + ' 段。' : '。'}
                   </p>
                 )}
                 {i === 1 ? (
@@ -557,7 +557,7 @@ function Receipt({ q, r, done }: { q: Assignment; r: DutyRecord; done: boolean }
       </button>
       {ch.end >= 61 && (
         <button className="link" onClick={() => go(ch.end >= 86 ? 'trial' : 'press/' + ch.end)}>
-          {ch.end >= 86 ? '试一份独立短卷' : '替小报校稿'}
+          {ch.end >= 86 ? '试做 N1 独立短卷' : '替小报校稿'}
           <ArrowRight />
         </button>
       )}

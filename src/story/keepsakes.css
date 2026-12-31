@@ -44,6 +44,20 @@
   line-height: 1.5;
 }
 
+.keepsake-shelves {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(156px, 1fr));
+  gap: 0 14px;
+  margin-bottom: 12px;
+  border-block: 1px solid var(--hairline);
+}
+.keepsake-shelves .album-browse {
+  margin-bottom: 0;
+  border: 0;
+}
+.keepsake-shelves .album-browse svg {
+  flex-shrink: 0;
+}
 .album-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(156px, 1fr));

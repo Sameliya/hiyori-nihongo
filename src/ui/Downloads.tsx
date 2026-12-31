@@ -2,8 +2,9 @@ import { useEffect, useRef, useState } from 'react'
 import { Check, Download, Pause } from 'lucide-react'
 import { catalog, manifest, saveResources, cached } from '../lib/resources'
 import { chapters } from '../story/chapters'
-import { region, routes } from '../lib/course'
-import { fullPapers, formName } from '../lib/editions'
+import { stationRange, region, routes } from '../lib/course'
+import { fullPapers } from '../lib/editions'
+import { examName } from '../lib/exam'
 import { useApp } from '../lib/app'
 import './downloads.css'
 import { hasBundledCourse } from '../native/runtime'
@@ -35,22 +36,23 @@ export function Downloads({
       {
         id: 'journey-' + j,
         file: catalog.voice.regions[j].journey,
-        title: r.level + ' · 第 ' + r.start + '–' + r.end + ' 课 · 主线',
+        title: r.level + ' ' + stationRange(r.start, r.end) + '（主线）',
         description:
-          routeNames[j] + '。含课文、范读、地图、委托和来信。值班录音、词袋和活字请选含加练的版本。',
+          routeNames[j] +
+          '。含课文、范读、地图、委托和来信。如需值班录音、词袋和活字房，请选「主线与加练」。',
         action: '下载' + r.zone + '主线',
         saved: r.zone + '主线已存好',
       },
       {
         id: String(j),
         file: catalog.voice.regions[j],
-        title: r.level + ' · 第 ' + r.start + '–' + r.end + ' 课 · 主线与加练',
+        title: r.level + ' ' + stationRange(r.start, r.end) + '（主线与加练）',
         description:
           routeNames[j] +
           '。含主线、值班录音、周测、小邮局、活字房' +
           (r.end >= 61 ? '、沿途小报' : '') +
           (r.level === 'N1' ? '、短卷' : '') +
-          '和配套录音。整卷可单独保存。',
+          '和配套录音。模拟考整卷可单独下载。',
         action: '下载' + r.zone + '课件与音频',
         saved: r.zone + '音频已存好',
       },
@@ -58,15 +60,15 @@ export function Downloads({
     ...fullPapers.map((id, j) => ({
       id: String(10 + j),
       file: catalog.voice.full[j],
-      title: formName(id) + ' · 试题、逐题音频和连续听解',
-      description: '含试音、全部试题、自由练习、限时听解和考后练习。',
-      action: '离线保存 ' + formName(id),
-      saved: formName(id) + '已存好',
+      title: examName(id),
+      description: '含试音、全部试题和录音。可逐题练习、限时听解和考后复习。',
+      action: '下载 ' + examName(id),
+      saved: examName(id) + '已存好',
     })),
     {
       id: '-2',
       file: catalog.printable,
-      title: '全部文字课件与词典，不含音频',
+      title: '文字课件与词典（不含音频）',
       description: '含所有文章、注音、词典、语法、地图与试题。音频会在第一次播放时保存。',
       action: '下载文字课件',
       saved: '文字课件已存好',
@@ -74,8 +76,8 @@ export function Downloads({
     {
       id: '-1',
       file: { path: catalog.all, bytes: catalog.bundleSize },
-      title: '全部课程、词典、专项练习与模考',
-      description: '含五十音、完整词典和整卷听力。建议先确认本机有足够空间。',
+      title: '全部课件（含录音和模拟考）',
+      description: '含五十音、完整词典、专项练习和整卷听力。下载前请确认本机空间充足。',
       action: '下载全部课件',
       saved: '全部课件已存好',
     },
@@ -131,7 +133,7 @@ export function Downloads({
   async function begin() {
     if (active.current) {
       active.current.abort()
-      tell('已暂停，下次会接着下载。')
+      tell('已暂停，可继续下载')
       return
     }
     if (!('caches' in window)) {
@@ -146,7 +148,7 @@ export function Downloads({
       const files = await manifest(file, ac.signal)
       const target = files.reduce((n, [, b]) => n + b, 0)
       if (ac.signal.aborted) {
-        if (active.current === ac) tell('已暂停，下次会接着下载。')
+        if (active.current === ac) tell('已暂停，可继续下载')
         return
       }
       count(target)
@@ -154,14 +156,14 @@ export function Downloads({
         if (!ac.signal.aborted) set(amount)
       })
       if (active.current === ac)
-        tell(ready ? '已存好，断网也能学。' : '文件已保存。首次断网前请保持本页打开，等离线入口就绪。')
+        tell(ready ? '已保存，可离线学习' : '文件已保存。请保持联网并打开本页，等离线入口就绪后再断网。')
     } catch (err) {
       if (active.current !== ac) return
       const message = ac.signal.aborted
-        ? '已暂停，下次会接着下载。'
+        ? '已暂停，可继续下载'
         : err instanceof DOMException && err.name === 'QuotaExceededError'
           ? '空间不足。请腾出一些空间后继续。'
-          : '下载中断。检查网络后可继续，已下载的会保留。'
+          : '下载中断。已下载的文件会保留，请检查网络后继续。'
       ac.abort()
       tell(message)
     } finally {
@@ -172,13 +174,13 @@ export function Downloads({
     }
   }
   const done = total > 0 && saved === total && !running
-  if (hasBundledCourse()) return compact ? null : <p>离线课件已随应用安装。</p>
+  if (hasBundledCourse()) return compact ? null : <p>离线课件已随应用安装</p>
   return (
     <div className={'downloads' + (compact ? ' compact' : '')}>
       {!compact && (
         <>
           <h3>离线学习</h3>
-          <p>浏览过的课程和播放过的范读会留在这台设备上。出发前可以按地区下载，或一次存好所有课件。</p>
+          <p>看过的课程和听过的范读会保存在本机。你可以按地区下载，也可以下载全部课件。</p>
           <label>
             下载范围
             <select
@@ -208,12 +210,12 @@ export function Downloads({
           {running ? '暂停下载' : done ? completedLabel : action}
         </button>
         <span className="small muted">
-          {total ? (running || (!done && saved > 0) ? size(saved) + ' / ' : '') + size(total) : '计算中'}
+          {total ? (running || (!done && saved > 0) ? size(saved) + '/' : '') + size(total) : '计算中'}
         </span>
       </div>
       {compact && !paper && !bag && !extra && (
         <small className="muted">
-          第 {routes[area].start}–{routes[area].end} 课 · {routeNames[area]}
+          {stationRange(routes[area].start, routes[area].end)}（{routeNames[area]}）
         </small>
       )}
       {running && <progress aria-label="下载进度" max={total || 1} value={saved} />}

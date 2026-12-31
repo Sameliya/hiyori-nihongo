@@ -1,5 +1,7 @@
 # 活字房离线范读
 
+> 本页保留汉字练习的旧版底稿和核对方法。当前发布包使用 AivisSpeech，制作和校验见[全站配音](voice.md)。
+
 [12 张字表](../content/typecase/)各有 82 行。每行提供词音和完整例句，共 1968 段，约 78 分 27 秒。词音以 `词头・平假名` 为键，例句以日文原文为键，保留字形与标点。
 
 [增量索引](../public/typecase-voice/index.json)只收录 980 个词音和 984 条例句。值为 `[起点字节, 长度字节]`，从 [data.pack](../public/typecase-voice/data.pack) 截取即可得到独立的 24 kHz 单声道 MP3。「巡回」复用 `kanji`，「老婆」「就職」「麺」复用 `contrast`。重建时脚本会核对 `src/data/voice-*.json` 和其他 `public/*-voice/index.json`，跳过已有键。

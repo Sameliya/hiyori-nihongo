@@ -22,9 +22,9 @@ export function EditionLink() {
     <button type="button" className="edition-link" onClick={() => go('edition')}>
       <Newspaper aria-hidden="true" />
       <span>
-        <b>第二季 · 东京编辑部</b>
+        <b>东京编辑部（第二季）</b>
         <small>
-          N2 → N1　{plan.done ? '已签发 ' + plan.done + ' / ' + menu.length + ' 篇' : '从一篇日文稿开始'}
+          {plan.done ? '已签发 ' + plan.done + '/' + menu.length + ' 篇' : 'N2 到 N1 听读练习'}
         </small>
       </span>
       <ChevronRight aria-hidden="true" />
@@ -38,7 +38,7 @@ export function EditionPage({ id, notation }: { id?: string; notation?: string }
     return (
       <main className="edition narrow stack">
         <h1>东京编辑部</h1>
-        <p>你还有一场限时作答。交卷以后再回来核稿。</p>
+        <p>限时作答还在进行，请交卷后再来核稿。</p>
         <button type="button" className="btn primary" onClick={() => go(assessment.route)}>
           继续作答
         </button>
@@ -48,9 +48,9 @@ export function EditionPage({ id, notation }: { id?: string; notation?: string }
     return (
       <main className="edition narrow stack">
         <h1>东京编辑部</h1>
-        <p>这份课件还没有第二季的稿单。联网更新后再来核稿。</p>
+        <p>课件中还没有第二季稿件，请联网更新。</p>
         <button type="button" className="btn primary" onClick={() => go('readiness')}>
-          回到备考记录
+          回到 N1 备考记录
         </button>
       </main>
     )
@@ -98,10 +98,10 @@ function Index() {
       <nav className="post-nav">
         <button type="button" onClick={() => go('readiness')}>
           <ArrowLeft />
-          备考记录
+          N1 备考记录
         </button>
         <button type="button" onClick={() => go('trial')}>
-          独立短卷
+          N1 独立短卷
           <ChevronRight />
         </button>
       </nav>
@@ -109,7 +109,7 @@ function Index() {
         <p className="eyebrow">第二季　N2 → N1</p>
         <h1>东京编辑部</h1>
         <p className="muted">
-          已出刊 {stamp} / {issues.length} 期　签发 {plan.done} / {plan.all.length} 篇
+          已出刊 {stamp}/{issues.length} 期，已签发 {plan.done}/{plan.all.length} 篇
         </p>
         <progress aria-label="已签发的稿件" value={plan.done} max={plan.all.length || 1} />
       </header>
@@ -126,45 +126,46 @@ function Index() {
         </label>
         <p>{closed ? ending : (note?.text ?? opening)}</p>
         <p className="small muted">
-          本期签发 {ready.length} / {rows.length} 篇
+          本期已签发 {ready.length}/{rows.length} 篇
           {assessed.length > 0 && (
             <>
               <br />
-              {assessed.some((r) => r.mode === 'listen') ? '读听' : '阅读'}首答与引文都独立答对{' '}
-              {straight.length} / {assessed.length} 篇
+              {assessed.some((r) => r.mode === 'listen')
+                ? '听力与阅读'
+                : '阅读'}首次独立答对并选对引文 {straight.length}/{assessed.length} 篇
             </>
           )}
           {ready.length > assessed.length && (
             <>
               <br />
-              另有 {ready.length - assessed.length} 篇听解稿按文字练习完成
+              另有 {ready.length - assessed.length} 篇听力稿按文字练习完成
             </>
           )}
         </p>
         {note && (
           <button type="button" className="link" onClick={() => go(route(note.id))}>
-            翻回这份校样
+            回看校样
             <ChevronRight />
           </button>
         )}
         {next ? (
           <button type="button" className="btn primary" onClick={() => go(route(next.id))}>
-            {plan.entries[next.id] ? '接着核稿' : '领取下一稿'}
+            {plan.entries[next.id] ? '继续核稿' : '领取下一篇'}
             <ArrowRight />
           </button>
         ) : plan.current ? (
           <button type="button" className="btn primary" onClick={() => pickIssue(plan.number)}>
-            查看待编稿件 <ArrowRight />
+            查看待核稿件 <ArrowRight />
           </button>
         ) : (
           <button type="button" className="btn primary" onClick={() => go('trial')}>
-            用陌生材料试一卷 <ArrowRight />
+            试做 N1 独立短卷 <ArrowRight />
           </button>
         )}
       </section>
       {nextItem && nextItem.at <= now && (
         <button type="button" className="ed-review" onClick={() => go(nextItem.path)}>
-          <span>回访词句 · {nextItem.title}</span>
+          <span>复习《{nextItem.title}》的词句</span>
           <ChevronRight />
         </button>
       )}
@@ -184,8 +185,9 @@ function Index() {
                   <span>
                     {entry.title}
                     <small>
-                      {labels[entry.desk]}　
-                      {entry.mode === 'listen' ? (entry.recorded ? '听解' : '听解稿 · 文字练习') : '阅读'}
+                      {labels[entry.desk]}
+                      {'　'}
+                      {entry.mode === 'listen' ? (entry.recorded ? '听力' : '听力文字稿') : '阅读'}
                     </small>
                   </span>
                   {label && <small>{label}</small>}
@@ -197,7 +199,7 @@ function Index() {
         </ol>
       </section>
       <p className="small muted">
-        每篇先判断，再夹出原话。听解稿可看原稿练习，文字作答记为辅助。签发进度与模考成绩分开。
+        先作答，再选出原文依据。听力题看稿作答记为使用辅助。签发进度不计入模拟考成绩。
       </p>
     </main>
   )
@@ -248,7 +250,7 @@ function AssignmentPage({ entry, notation }: { entry: Headline; notation?: strin
             !!entry.recorded,
           )
       })
-      if (!ok) tell('还没存好，请检查设备空间后再试。')
+      if (!ok) tell('保存失败，请检查设备剩余空间后重试。')
       else if (!done) tell('这份稿件已更新，请按最新进度继续。')
       return ok && done
     } finally {
@@ -272,12 +274,12 @@ function AssignmentPage({ entry, notation }: { entry: Headline; notation?: strin
           </button>
         </nav>
         <header className="ed-heading">
-          <small>第 {group + 1} 期 · 回访词句</small>
+          <small>第 {group + 1} 期　词句复习</small>
           <h1>{data.title}</h1>
         </header>
         <Vocabulary data={data} row={row} send={send} blocked={blocked} notation={notation} />
         <button type="button" className="btn secondary" onClick={() => go('today')}>
-          今日回想
+          今日复习
           <ArrowRight />
         </button>
         {notice && (
@@ -295,19 +297,20 @@ function AssignmentPage({ entry, notation }: { entry: Headline; notation?: strin
           回到编辑部
         </button>
         <span>
-          第 {group + 1} 期 · {folio(n + 1)} / {plan.groups[group].length}
+          第 {group + 1} 期　第 {folio(n + 1)}/{plan.groups[group].length} 篇
         </span>
       </nav>
       <article className="paper stack pad">
         <header className="ed-heading">
           <small>
-            {labels[entry.desk]}　
+            {labels[entry.desk]}
+            {'　'}
             {current === 'pick'
               ? entry.mode === 'listen'
                 ? entry.recorded
-                  ? '听取来稿'
-                  : '听解稿 · 文字练习'
-                : '审读来稿'
+                  ? '听力来稿'
+                  : '听力文字稿'
+                : '阅读来稿'
               : current === 'cite'
                 ? '核对引文'
                 : current === 'amend'
@@ -336,7 +339,7 @@ function AssignmentPage({ entry, notation }: { entry: Headline; notation?: strin
               <p>{note.text}</p>
               {note.id !== entry.id && (
                 <button type="button" className="link" onClick={() => go(route(note.id))}>
-                  翻回这份校样
+                  回看校样
                   <ChevronRight />
                 </button>
               )}
@@ -350,7 +353,7 @@ function AssignmentPage({ entry, notation }: { entry: Headline; notation?: strin
           )}
           {nearby ? (
             <button type="button" className="btn primary" onClick={() => go(route(nearby.id))}>
-              下一稿 · {nearby.title}
+              下一篇《{nearby.title}》
               <ArrowRight />
             </button>
           ) : (
@@ -369,7 +372,7 @@ function AssignmentPage({ entry, notation }: { entry: Headline; notation?: strin
           extra={{
             file: entry.download,
             action: entry.mode === 'listen' && entry.recorded ? '保存本稿和录音' : '保存本稿',
-            done: '本稿已存好',
+            done: '稿件已保存',
           }}
         />
       )}

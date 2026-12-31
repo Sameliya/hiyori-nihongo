@@ -7,10 +7,16 @@
   margin-inline: auto;
   max-width: 640px;
 }
+.atlas {
+  --teal: var(--ok);
+  --paper: var(--surface);
+}
 .atlas :is(button, h1, h2) {
   color: inherit;
 }
-.atlas h1,
+.atlas h1 {
+  font: 500 24px/1.4 var(--serif);
+}
 .return-visit h1,
 .objects-book h1 {
   font: 400 32px/1.4 var(--hand);
@@ -41,7 +47,7 @@
 }
 .atlas-heading button b {
   border-radius: 30px;
-  background: #a84432;
+  background: var(--accent);
   color: white;
   min-width: 22px;
   padding-inline: 6px;
@@ -68,14 +74,14 @@
 .atlas-chapters button {
   flex-shrink: 0;
   padding: 0 12px;
-  border: 1px solid #d9c8ac;
-  background: var(--paper-grain), #fffaf0;
-  border-radius: 6px 7px 3px 5px;
+  border: 1px solid var(--hairline-strong);
+  background: var(--surface);
+  border-radius: var(--r-sm);
   display: flex;
   align-items: center;
   gap: 6px;
   scroll-snap-align: center;
-  font: 400 18px/1.2 var(--hand);
+  font: 500 15px/1.2 var(--ui);
 }
 .atlas-chapters button small {
   font-size: 14px;
@@ -83,19 +89,20 @@
   opacity: 0.87;
 }
 .atlas-chapters button[aria-current] {
-  background: var(--paper-grain), #92402d;
+  background: var(--accent);
   color: white;
-  border-color: #92402d;
+  border-color: var(--accent);
 }
 .atlas-section {
   display: grid;
   grid-template-columns: minmax(0, 41%) 1fr;
   gap: 15px;
   align-items: center;
-  background: var(--paper-grain), #fff9eb;
+  background: var(--surface);
+  border: 1px solid var(--hairline);
   border-radius: 9px;
   padding: 14px 12px 15px;
-  box-shadow: 0 1px 3px #52381930;
+  box-shadow: var(--shadow-sm);
 }
 .atlas-photo {
   position: relative;
@@ -124,7 +131,7 @@
   color: var(--note-muted);
 }
 .atlas-info h2 {
-  font: 400 22px/1.45 var(--hand);
+  font: 500 20px/1.45 var(--serif);
   margin: 6px 0;
   text-wrap: balance;
 }
@@ -137,7 +144,7 @@
 .atlas-steps:before {
   content: '';
   position: absolute;
-  border-left: 2px dashed #c7ac85;
+  border-left: 2px dashed var(--hairline-strong);
   left: 28px;
   top: 34px;
   bottom: 33px;
@@ -150,21 +157,20 @@
   gap: 12px;
   align-items: center;
   text-align: left;
-  padding: 10px 9px;
-  min-height: 74px;
+  padding: 12px 9px 2px;
+  min-height: 60px;
 }
 .atlas-steps li.current {
-  background: var(--paper-grain), #fce6cd;
-  border-radius: 5px;
-  box-shadow: inset 3px 0 #ac4934;
+  background: var(--surface);
+  border-radius: var(--r-sm);
+  box-shadow: inset 3px 0 var(--accent);
 }
 .atlas-steps strong {
-  font: 400 19px/1.36 var(--hand);
+  font: 500 15px/1.36 var(--ui);
   display: block;
 }
 .atlas-steps small {
   display: block;
-  margin-top: 2px;
   color: var(--note-muted);
   font: 400 13px/1.55 var(--ja);
 }
@@ -174,25 +180,59 @@
   display: grid;
   place-items: center;
   aspect-ratio: 1;
-  border: 1.5px solid #c7ae89;
+  border: 1.5px solid var(--hairline-strong);
   color: var(--note-muted);
   font-variant-numeric: tabular-nums;
 }
 .current .entry-no {
   color: white;
-  background: #a84432;
-  border-color: #a84432;
-  box-shadow: 0 0 0 3px #e1a17f70;
+  background: var(--accent);
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-soft);
 }
 .visited .entry-no {
-  background: #e0eee0;
+  background: var(--ok-soft);
   color: var(--teal);
   border-color: var(--teal);
 }
+.entry-topic {
+  display: grid;
+  gap: 4px;
+  overflow-wrap: anywhere;
+}
 .entry-visit {
   font-size: 13px;
-  color: var(--teal);
+  color: var(--ink-2);
   gap: 2px;
+  max-width: 92px;
+}
+.current .entry-visit {
+  color: var(--accent);
+}
+.entry-detail {
+  position: relative;
+  margin: 0 9px 0 61px;
+  padding-bottom: 4px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0 8px;
+  color: var(--ink-3);
+  font-size: 13px;
+  min-height: 34px;
+  overflow-wrap: anywhere;
+}
+.entry-detail .entry-task {
+  display: inline-flex;
+  align-items: center;
+  text-align: left;
+  gap: 4px;
+  min-width: 0;
+  color: var(--ink-2);
+}
+.entry-detail .entry-task svg {
+  width: 15px;
 }
 .entry-visit svg {
   width: 15px;
@@ -201,8 +241,8 @@
   width: 100%;
   text-align: left;
   min-height: 60px;
-  background: var(--paper-grain), #f2e6c9;
-  border: 1px dashed #b89867;
+  background: var(--surface);
+  border: 1px dashed var(--hairline-strong);
   padding: 10px 14px;
   gap: 10px;
   font-size: 16px;
@@ -225,10 +265,9 @@
   .atlas-steps:before {
     left: 22px;
   }
-  .atlas-chapters button {
-    font-size: 16px;
+  .entry-detail {
+    margin-inline: 48px 5px;
   }
-  .atlas-steps strong,
   .atlas-info h2 {
     font-size: 17px;
   }

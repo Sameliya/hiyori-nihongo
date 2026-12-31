@@ -76,17 +76,17 @@ test('回环协议替身 · SSE 分片、真实请求上下文、精批模型、
         await click('个人菜单')
         await click('设置与 AI')
       } else await click('设置')
-      await click('连接自己的模型')
+      await click('连接个人模型')
     }
     const openTutor = async () => {
       if (mobile) {
-        await click('工具')
+        await click('更多')
         await page.locator('[aria-controls="tools-study"]').click()
         await page.getByRole('button', { name: /小晴伴学/ }).click()
-      } else await click('伴学讲解')
+      } else await click('请伴学讲解')
     }
     await page.goto('/#lesson/95/1')
-    await expect(page.getByText(/已浏览的课件保存在本机/)).toBeVisible({ timeout: 30000 })
+    await expect(page.getByText(/课件已存到本机/)).toBeVisible({ timeout: 30000 })
     await page.locator('.jp-input textarea').fill('どこかで間違えました。')
     await click('提交听写')
     await expect(page.locator('.unit')).toContainText('匹配度')
@@ -95,7 +95,7 @@ test('回环协议替身 · SSE 分片、真实请求上下文、精批模型、
     await page.getByLabel('服务地址').fill(url)
     await page.getByLabel('服务密钥').fill('fixture-only')
     await page.getByLabel('日常模型').fill('daily-qa')
-    await page.getByLabel('深度批改模型').fill('editor-qa')
+    await page.getByLabel('批改模型').fill('editor-qa')
     await click('测试连接')
     await expect(page.getByText(/连接成功/)).toBeVisible()
     expect(traffic).toHaveLength(1)
@@ -133,7 +133,7 @@ test('回环协议替身 · SSE 分片、真实请求上下文、精批模型、
     await expect.poll(() => traffic.at(-1)?.last).toContain('结束对话')
     await expect(page.getByRole('button', { name: '停止生成' })).toBeVisible()
     await click('停止生成')
-    await expect(page.getByText(/已停止，保留/)).toBeVisible()
+    await expect(page.getByText(/已停止生成，草稿已保留/)).toBeVisible()
     await click('关闭')
     if (mobile) await click('关闭')
     await openSettings()
@@ -154,7 +154,7 @@ test('回环协议替身 · SSE 分片、真实请求上下文、精批模型、
           authorized: t.authorized,
           stream: t.stream,
           temperature: t.temp,
-          lesson: t.context.includes('第 95 课'),
+          lesson: t.context.includes('第 95 站'),
           mistake: t.context.includes('どこかで間違えました'),
           contextLength: t.context.length,
         })),

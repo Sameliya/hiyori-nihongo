@@ -25,6 +25,11 @@ export function journalChange(before: Profile, next: Profile, at = Date.now()): 
   for (const key of activities) if (before[key] !== next[key]) changes.push(key)
   for (const area of domains) if (before.domains?.[area] !== next.domains?.[area]) changes.push(area)
   if (
+    before.onboarding !== next.onboarding ||
+    before.placement !== next.placement ||
+    before.legacyStations !== next.legacyStations ||
+    before.starter !== next.starter ||
+    before.checkpoints !== next.checkpoints ||
     before.finale !== next.finale ||
     before.transfer !== next.transfer ||
     before.steps !== next.steps ||

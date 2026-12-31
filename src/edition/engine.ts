@@ -320,5 +320,5 @@ export function firstLabel(d: Dispatch, row: Assignment) {
   if (!row.first) return ''
   const label =
     d.mode === 'read' ? '阅读' : row.text ? '看稿辅助' : row.listens > 1 ? '重听辅助' : '只听一遍'
-  return label + ' · ' + (row.first.hit ? '首答正确' : '首答有误')
+  return label + '，' + (row.first.hit ? '首答正确' : '首答有误')
 }

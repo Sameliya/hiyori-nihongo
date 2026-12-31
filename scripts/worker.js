@@ -84,10 +84,54 @@ self.addEventListener('activate', (event) => {
   )
 })
 const inflight = new Map()
+
+// A local launcher can switch backends without changing the course hash.
+// Revalidate only a cached loopback catalog, never a new install, CDN asset
+// or voice pack. The worker can use the cached body even if the browser's
+// online flag is briefly stale during an offline cold start.
+async function localCatalog(req, cache, hit) {
+  const url = new URL(req.url)
+  if (
+    !['127.0.0.1', 'localhost', '[::1]'].includes(url.hostname) ||
+    !/\/data\/catalog-[0-9a-f]{16}\.json$/.test(url.pathname) ||
+    self.navigator.onLine === false
+  )
+    return hit
+  const controller = new AbortController()
+  const timer = setTimeout(() => controller.abort(), 1200)
+  try {
+    const meta = await fetch(url, {
+      method: 'HEAD',
+      credentials: 'omit',
+      redirect: 'error',
+      cache: 'no-store',
+      mode: 'same-origin',
+      referrerPolicy: 'no-referrer',
+      signal: controller.signal,
+    })
+    const flag = 'X-Hiyori-Services'
+    const value = meta.headers.get(flag)
+    if (!meta.ok || value === hit.headers.get(flag)) return hit
+    // The cached body is already decoded.
+    const headers = new Headers(hit.headers)
+    headers.delete('content-encoding')
+    headers.delete('content-length')
+    if (value) headers.set(flag, value)
+    else headers.delete(flag)
+    const updated = new Response(hit.body, { headers })
+    await cache.put(req, updated.clone()).catch(() => {})
+    return updated
+  } catch {
+    return hit
+  } finally {
+    clearTimeout(timer)
+  }
+}
+
 async function readOnce(req, name) {
   const cache = await caches.open(name).catch(() => null)
   const hit = await cache?.match(req)
-  if (hit) return hit
+  if (hit) return req.url.includes('/data/catalog-') ? localCatalog(req, cache, hit) : hit
   let loading = inflight.get(req.url)
   if (!loading) {
     loading = (async () => {

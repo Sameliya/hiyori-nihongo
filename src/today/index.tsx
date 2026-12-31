@@ -1,13 +1,17 @@
 import { readRecord } from '../lib/domains'
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import {
   ArrowLeft,
   ArrowRight,
+  BookOpen,
   Check,
   ChevronRight,
   Clock3,
+  Flag,
+  Headphones,
   Inbox,
   List,
+  Mail,
   MailOpen,
   Newspaper,
   PackageOpen,
@@ -17,11 +21,13 @@ import {
 } from 'lucide-react'
 import { cx, dayPath, useApp } from '../lib/app'
 import { stop } from '../lib/voice'
-import { chapters, chapterFor } from '../story/chapters'
+import { chapters } from '../story/chapters'
 import { journalDay } from '../adventure/route'
-import { TransferLink } from '../pilot'
-import { transferPlan } from '../pilot/transfer'
-import { beginToday, resumeToday, todayPlan, type TodayPlan, type TodayRow } from './plan'
+import { checkpointPath } from '../checkpoint/engine'
+import { atZero } from '../station/progress'
+import { stationLabel, stationPlace, stationTitle } from '../station/terminology'
+import { beginToday, resumeToday, type TodayPlan, type TodayRow, type TodayTask } from './plan'
+import { useToday } from './useToday'
 import type { Ticket } from './schema'
 import { Work, useLocalRows } from './Work'
 import { KnowledgePage } from '../knowledge'
@@ -31,13 +37,14 @@ import './today.css'
 export { todayPlan } from './plan'
 
 const clock = new Intl.DateTimeFormat('zh-CN', {
-  month: 'numeric',
+  month: 'long',
   day: 'numeric',
   hour: 'numeric',
   minute: '2-digit',
   hourCycle: 'h23',
 })
 const icons = {
+  checkpoint: Clock3,
   knowledge: Stamp,
   cards: Inbox,
   duty: Phone,
@@ -46,12 +53,14 @@ const icons = {
   typecase: Type,
   office: PackageOpen,
 }
-function label(task: Ticket) {
+function label(task: TodayTask) {
   switch (task.kind) {
+    case 'checkpoint':
+      return stationLabel(task.day) + '（' + (task.phase === 'tomorrow' ? '隔日测' : '七日测') + '）'
     case 'knowledge':
-      return task.more ? '回想 ' + (task.more.length + 1) + ' 个知识点' : '回想一个知识点'
+      return task.more ? '复习 ' + (task.more.length + 1) + ' 个知识点' : '复习一个知识点'
     case 'cards':
-      return '翻看 ' + task.cards.length + ' 张卡'
+      return '复习 ' + task.cards.length + ' 张卡'
     case 'duty':
       return (
         '接' +
@@ -62,101 +71,85 @@ function label(task: Ticket) {
         '的回电'
       )
     case 'typecase':
-      return '写出整词的读音'
+      return '填写单词读音'
     case 'press':
-      return '读小报的回信'
+      return '读小报回信'
     case 'recall':
-      return '回到' + chapterFor(task.day).place.split('·').at(-1)
+      return '回到' + stationPlace(task.day)
     case 'office':
-      return '回投 ' + task.ids.length + ' 个词'
+      return '重练 ' + task.ids.length + ' 个词'
   }
 }
-function hint(task: Ticket) {
+function hint(task: TodayTask) {
   switch (task.kind) {
+    case 'checkpoint':
+      return stationTitle(task.day)
     case 'knowledge':
-      return '再试一次学过的题'
+      return '重做学过的题'
     case 'cards':
-      return '先回想，再翻面'
+      return '想好再翻面'
     case 'duty':
-      return '听一条新留言，补全便签'
+      return '听留言，补全便签'
     case 'typecase':
-      return '第 ' + task.day + ' 站 · 第 ' + (task.index + 1) + ' 盘'
+      return stationLabel(task.day) + '（第 ' + (task.index + 1) + ' 盘）'
     case 'press':
-      return '第 ' + (task.day - 60) + ' 期 · 读者来信'
+      return '第 ' + (task.day - 60) + ' 期读者来信'
     case 'recall':
-      return '第 ' + task.day + ' 站 · ' + (task.index ? '自己补一句' : '换个情境辨意思')
+      return stationLabel(task.day) + (task.index ? '（补全句子）' : '（情境问答）')
     case 'office':
-      return '第 ' + task.day + ' 站 · 先写读音再投信'
+      return stationLabel(task.day) + '（读音练习）'
   }
 }
-
-function useToday() {
-  const { p } = useApp()
-  const [now, tick] = useState(Date.now)
-  const plan = useMemo(() => todayPlan(p, now), [p, now])
-  const letters = useMemo(() => transferPlan(p, now), [p.drafts, p.domains, p.transfer, now])
-  const paused = plan.tasks.some((row) => row.status === 'waiting')
-  useEffect(() => {
-    const refresh = () => tick(Date.now())
-    const midnight = new Date(now)
-    midnight.setHours(24, 0, 0, 0)
-    const next = Math.min(
-      midnight.getTime(),
-      plan.nextAt ?? Infinity,
-      letters.next,
-      paused ? now + 30000 : Infinity,
-    )
-    const timer = window.setTimeout(refresh, Math.max(50, next - Date.now() + 25))
-    window.addEventListener('focus', refresh)
-    window.addEventListener('pageshow', refresh)
-    document.addEventListener('visibilitychange', refresh)
-    return () => {
-      window.clearTimeout(timer)
-      window.removeEventListener('focus', refresh)
-      window.removeEventListener('pageshow', refresh)
-      document.removeEventListener('visibilitychange', refresh)
-    }
-  }, [now, plan.nextAt, letters.next, paused])
-  return { ...plan, letters }
-}
-const cycle = (plan: TodayPlan) => (plan.complete ? '今天已收好' : plan.started ? '接着回想' : '今日回想')
 const upNext = (plan: TodayPlan) => {
-  if (plan.complete) return '收好 ' + plan.done + ' 件 · 明天再来'
-  if (plan.next) return label(plan.next.task) + ' · 共 ' + plan.tasks.length + ' 件'
-  if (plan.nextAt) return clock.format(plan.nextAt) + ' 再来'
+  if (plan.next?.task.kind === 'checkpoint')
+    return plan.next.task.phase === 'tomorrow' ? '换个场景再练' : '一周后再练'
+  if (plan.letters.pending.length) return '有新纸条待回复'
+  if (plan.complete) return '今日复习已完成'
+  if (plan.next)
+    return plan.next.task.kind === 'recall'
+      ? '换段对话再练'
+      : plan.next.task.kind === 'office'
+        ? '听词练读音'
+        : plan.next.task.kind === 'typecase'
+          ? '复习汉字读音'
+          : plan.next.task.kind === 'press'
+            ? '换句子练语法'
+            : hint(plan.next.task)
+  if (plan.nextAt) return '下次复习 ' + clock.format(plan.nextAt)
   if (plan.started) return '查看今天的清单'
-  return '暂时没有到期的练习'
+  return '暂时没有要复习的内容'
 }
 
 export function TodayLink() {
   const { go, assessment } = useApp()
   const plan = useToday()
-  const slip = plan.letters.pending.length > 0
-  const Icon = slip ? MailOpen : plan.complete ? Stamp : plan.next ? icons[plan.next.task.kind] : Inbox
+  const Icon = plan.complete ? Stamp : plan.next ? icons[plan.next.task.kind] : Inbox
   return (
     <button
-      className={cx('today-link', plan.complete && !slip && 'finished')}
+      className={cx('today-link', plan.complete && 'finished')}
       onClick={() => go(assessment?.route ?? 'today')}
     >
       <Icon />
       <span>
-        <b>{assessment ? '继续作答' : '今日回想'}</b>
-        <small>{assessment ? assessment.name : slip ? '七天后的小纸条 · 等你答复' : upNext(plan)}</small>
+        <b>{assessment ? '继续作答' : '今日复习'}</b>
+        <small>{assessment ? assessment.name : upNext(plan)}</small>
       </span>
+      {!assessment && plan.remaining > 0 && (
+        <strong className="today-total">待办 {plan.remaining}</strong>
+      )}
       <ChevronRight />
     </button>
   )
 }
 
 export function TodayReturn() {
-  const { p, go, assessment } = useApp()
-  if (!p.today || assessment) return null
-  const plan = todayPlan(p, Date.now())
-  if (!plan.started || plan.complete) return null
+  const { go, assessment } = useApp()
+  const plan = useToday()
+  if (!plan.started || assessment || !plan.remaining) return null
   return (
     <button className="today-return" onClick={() => go('today')}>
       <ArrowLeft />
-      回到今日回想 · 已收好 {plan.done} / {plan.tasks.length} 件
+      回到今日复习（待办 {plan.remaining}）
     </button>
   )
 }
@@ -166,9 +159,9 @@ function Row({ row, playable, open }: { row: TodayRow; playable: boolean; open?:
   const Icon = icons[task.kind]
   const state =
     status === 'done'
-      ? '已收好'
+      ? '已完成'
       : status === 'missing'
-        ? '记录有变'
+        ? '记录已更新'
         : status === 'waiting'
           ? '稍后再来'
           : playable
@@ -179,7 +172,10 @@ function Row({ row, playable, open }: { row: TodayRow; playable: boolean; open?:
       <Icon />
       <span>
         <b>{label(task)}</b>
-        <small>{hint(task)}</small>
+        <small>
+          {row.arrival ? '（新）' : ''}
+          {hint(task)}
+        </small>
       </span>
       {open ? (
         <ChevronRight />
@@ -194,22 +190,86 @@ function Row({ row, playable, open }: { row: TodayRow; playable: boolean; open?:
     </>
   )
   return (
-    <li className={cx(status === 'done' && 'done')}>
+    <li className={cx(status === 'done' && 'done')} data-task={task.kind}>
       {open ? <button onClick={open}>{body}</button> : <div>{body}</div>}
     </li>
   )
 }
 
-export function TodayPage({ knowledgeId }: { knowledgeId?: string } = {}) {
-  return knowledgeId ? <KnowledgePage key={knowledgeId} id={knowledgeId} /> : <TodayQueue />
+const practices = [
+  ['practice', '听说读写', '按站选练习', Headphones],
+  ['recall', '旅途回访', '换场景补句子', MailOpen],
+  ['office', '车站小邮局', '听词填假名', PackageOpen],
+  ['typecase', '活字房', '汉字与读音', Type],
+  ['press', '沿途小报', '校对进阶句式', Newspaper],
+  ['duty', '替林值班', '核对留言细节', Phone],
+  ['advanced', 'N1 词汇加练', '词义与搭配', BookOpen],
+  ['transfer', '七天后的小纸条', '前两章的短对话', Mail],
+] as const
+function Library({ training }: { training: boolean }) {
+  const { go, open } = useApp()
+  const ref = useRef<HTMLDetailsElement>(null)
+  useEffect(() => {
+    const box = ref.current
+    if (!training || !box) return
+    box.open = true
+    const frame = requestAnimationFrame(() => {
+      box.querySelector('summary')?.focus({ preventScroll: true })
+      box.scrollIntoView({ block: 'start', behavior: 'instant' })
+    })
+    return () => cancelAnimationFrame(frame)
+  }, [training])
+  return (
+    <>
+      <div className="today-tools">
+        <button onClick={() => go('review')}>
+          <Inbox />
+          全部复习卡
+        </button>
+        <button onClick={() => open('错题')}>
+          <Flag />
+          错题本
+        </button>
+      </div>
+      <details className="today-library" ref={ref}>
+        <summary>
+          专项练习 <ChevronRight />
+        </summary>
+        <div>
+          {practices.map(([route, title, note, Icon]) => (
+            <button key={route} onClick={() => go(route)}>
+              <Icon />
+              <span>
+                <b>{title}</b>
+                <small>{note}</small>
+              </span>
+              <ChevronRight />
+            </button>
+          ))}
+        </div>
+      </details>
+    </>
+  )
 }
-function TodayQueue() {
+
+export function TodayPage({
+  knowledgeId,
+  training = false,
+}: { knowledgeId?: string; training?: boolean } = {}) {
+  return knowledgeId ? (
+    <KnowledgePage key={knowledgeId} id={knowledgeId} />
+  ) : (
+    <TodayQueue training={training} />
+  )
+}
+function TodayQueue({ training }: { training: boolean }) {
   const [receipt, report] = useState<ReviewResult>()
   const { p, go, locked, confirm, assessment } = useApp()
   const plan = useToday()
-  const { tasks, next, started, complete } = plan
-  const pending = plan.letters.pending.length > 0
-  const [menu, list] = useState(pending)
+  const { tasks, next, started, complete, remaining } = plan
+  const letter = plan.letters.pending[0]
+  const [menu, list] = useState<boolean>(training || !!letter || next?.task.kind === 'checkpoint')
+  const [expanded, expand] = useState(false)
   const [saving, busy] = useState(false)
   const [warning, warn] = useState('')
   const { available, checking, online, retry } = useLocalRows(
@@ -217,13 +277,22 @@ function TodayQueue() {
     started && !menu && !assessment ? next : undefined,
   )
   const chosen = available.find((r) => r === next) ?? available[0]
-  // A delayed connectivity event must not pull a different exercise on top of
-  // a half-written answer. Hold this task until it is submitted or set aside.
+  // A delayed connectivity event or a newly opened check must not pull
+  // another exercise over a half-written answer.
   const [held, hold] = useState<Ticket['kind']>()
   const current = tasks.find((r) => r.task.kind === held && r.status === 'ready')
   const visible =
     current && (checking || available.includes(current)) ? current : checking ? undefined : chosen
-  const active = started && !menu && !assessment && !receipt ? visible : undefined
+  const active =
+    started &&
+    !menu &&
+    !assessment &&
+    !receipt &&
+    !visible?.arrival &&
+    visible?.task.kind !== 'checkpoint'
+      ? visible
+      : undefined
+  const heldKind = active?.task.kind === 'checkpoint' ? undefined : active?.task.kind
   const journal = 'journal/' + journalDay(p)
   const first =
     !plan.nextAt &&
@@ -231,40 +300,43 @@ function TodayQueue() {
     p.day === 1 &&
     !p.steps[1]?.length &&
     !readRecord(p, 'adventure:v1:1')
-  const canStart = !started && !!next && !!chosen
+  const starter = first && atZero(p)
   useEffect(() => {
-    hold(active?.task.kind)
+    hold(heldKind)
     window.scrollTo({ top: 0, behavior: 'instant' })
     return stop
-  }, [active?.task.kind, menu, plan.date])
+  }, [heldKind, menu, plan.date])
 
   async function open(row: TodayRow) {
-    if (!p.today || saving || locked) return
+    if (saving || locked || assessment) return
+    const task = row.task
+    if (task.kind === 'checkpoint') {
+      go(checkpointPath(task.day, task.phase))
+      return
+    }
     busy(true)
-    const when = p.today.startedAt
+    warn('')
+    let entered = false
     const saved = await confirm((d) => {
-      resumeToday(d, row.task.kind, when, Date.now())
+      if (p.created !== d.created) return
+      entered =
+        started && p.today
+          ? resumeToday(d, task.kind, p.today.startedAt, Date.now(), task)
+          : beginToday(d, Date.now(), task.kind)
     })
     busy(false)
-    if (saved) {
-      hold(row.task.kind)
+    if (!saved) warn('保存失败，请重试。')
+    else if (!entered) warn('清单已更新，请重新选择。')
+    else {
+      hold(task.kind)
       list(false)
-    } else warn('没有存下这一页，请再试一次。')
+    }
   }
-  async function begin() {
-    if (saving || locked || !canStart) return
-    busy(true)
-    const saved = await confirm((d) => {
-      beginToday(d, Date.now())
-    })
-    busy(false)
-    if (!saved) warn('没能保存今天的清单，请再试一次。')
-    else list(false)
-  }
-
+  const lead = chosen?.task.kind === 'checkpoint'
+  const preview = expanded ? tasks : tasks.slice(0, 4)
   return (
     <div className="today-sheet">
-      <nav className="today-nav" aria-label="回想导航">
+      <nav className="today-nav" aria-label="复习导航">
         <button onClick={() => go(journal)}>
           <ArrowLeft />
           回到手帐
@@ -274,14 +346,12 @@ function TodayQueue() {
             <List />
             今日清单
           </button>
-        ) : (
-          <span>今日回想</span>
-        )}
+        ) : null}
       </nav>
       {assessment ? (
         <main className="today-paper stack">
-          <h1>先回考场</h1>
-          <p>正在做{assessment.name}。交卷后，今天的回想还在这里。</p>
+          <h1>有未完成的试卷</h1>
+          <p>请先完成{assessment.name}，交卷后再来复习。</p>
           <button className="btn primary" onClick={() => go(assessment.route)}>
             继续作答 <ArrowRight />
           </button>
@@ -292,9 +362,7 @@ function TodayQueue() {
         <>
           <div className="today-ribbon">
             <b>{label(active.task)}</b>
-            <span aria-live="polite">
-              已收好 {plan.done} / {tasks.length} 件
-            </span>
+            <span aria-live="polite">待办 {remaining}</span>
           </div>
           <Work key={plan.date + '-' + active.task.kind} row={active} onResult={report} />
         </>
@@ -302,65 +370,74 @@ function TodayQueue() {
         <main className="today-paper stack">
           <div className="today-head">
             <div>
-              <small>{plan.date.replaceAll('-', ' · ')}</small>
-              <h1>{pending ? '有新口信' : cycle(plan)}</h1>
+              <small>{plan.date.replace(/^(\d{4})-0?(\d{1,2})-0?(\d{1,2})$/, '$1年$2月$3日')}</small>
+              <h1>{complete ? '今日复习已完成' : '今日复习'}</h1>
             </div>
-            {tasks.length > 0 && (
+            {(remaining > 0 || complete) && (
               <span className={cx('today-count', complete && 'sealed')}>
                 {complete ? (
                   <>
                     <Check />
-                    收讫
+                    完成
                   </>
                 ) : (
                   <>
-                    清单
-                    <br />
-                    {plan.done} / {tasks.length}
+                    待办 <b>{remaining}</b>
                   </>
                 )}
               </span>
             )}
           </div>
-          <TransferLink />
+          <Library training={training} />
+          {letter && (
+            <button className="slip-link" onClick={() => go('transfer/' + letter.slip.day)}>
+              <Mail />
+              <span>
+                <strong>七天后的小纸条</strong>
+                <small>{stationLabel(letter.slip.day)}（情境问答）</small>
+              </span>
+              <ChevronRight />
+            </button>
+          )}
           {!tasks.length ? (
-            <p className="today-empty">
-              {pending
-                ? '纸条可以慢慢读，每一张都会等你回来。'
-                : first
-                  ? '学过的词会寄到这里。第一课从博多站的一句自我介绍开始。'
-                  : plan.nextAt
-                    ? '手头的都练过了。下次回想从这里接着来。'
-                    : '今天的练习都收好了。继续走几站，还会收到新问题。'}
-            </p>
+            <p className="today-empty">{letter ? '打开纸条，凭记忆答一次。' : '暂时没有要复习的内容'}</p>
           ) : (
             <>
-              <p>
+              <p className="today-summary">
                 {complete
-                  ? '今天就到这里。过几站，再试试自己能不能想起来。'
-                  : started
-                    ? '每做完一件，就在这里打个勾。'
-                    : '今天的清单最多三件。开始后就不再添题。'}
+                  ? '暂时没有要复习的内容'
+                  : next?.task.kind === 'checkpoint'
+                    ? '先做检验，再翻卡核对。'
+                    : started
+                      ? '选一项继续练习。'
+                      : '先复习容易忘的内容。'}
               </p>
               <ol className="today-list">
-                {tasks.map((row) => (
+                {preview.map((row) => (
                   <Row
-                    key={row.task.kind}
+                    key={row.task.kind === 'checkpoint' ? row.task.dueId : row.task.kind}
                     row={row}
                     playable={available.includes(row)}
-                    open={started && available.includes(row) ? () => open(row) : undefined}
+                    open={
+                      !saving && !locked && available.includes(row) ? () => void open(row) : undefined
+                    }
                   />
                 ))}
               </ol>
+              {tasks.length > 4 && (
+                <button className="link" aria-expanded={expanded} onClick={() => expand(!expanded)}>
+                  {expanded ? '收起清单' : '展开完整清单'}
+                </button>
+              )}
             </>
           )}
-          {!started && plan.nextAt != null && !tasks.length && (
+          {plan.nextAt != null && !remaining && (
             <p className="today-next">
               <Clock3 />
-              {clock.format(plan.nextAt)} 后再来
+              下次复习 {clock.format(plan.nextAt)}
             </p>
           )}
-          {!pending && plan.letters.done.length > 0 && (
+          {!letter && plan.letters.done.length > 0 && (
             <button className="today-archive" onClick={() => go('transfer')}>
               <MailOpen />
               读过的纸条
@@ -368,41 +445,42 @@ function TodayQueue() {
             </button>
           )}
           {checking ? (
-            <p role="status">正在找已保存的课件…</p>
+            <p role="status">正在检查离线课件…</p>
           ) : (
             <>
               {!online && tasks.some((r) => r.status === 'ready' && !available.includes(r)) && (
-                <p className="today-offline">这次没带全课件。已保存的可以先做，其余等联网再来。</p>
+                <p className="today-offline">部分课件需要联网。可以先做已下载的练习。</p>
               )}
               {retry && (
                 <button className="btn secondary" onClick={retry}>
                   重新加载课件
                 </button>
               )}
-              {canStart ? (
+              {chosen ? (
                 <button
-                  className={pending ? 'btn secondary' : 'btn primary'}
-                  disabled={saving || locked}
-                  onClick={() => void begin()}
-                >
-                  开始回想
-                  <ArrowRight />
-                </button>
-              ) : started && chosen ? (
-                <button
-                  className={pending ? 'btn secondary' : 'btn primary'}
+                  className={letter && !lead ? 'btn secondary' : 'btn primary'}
                   disabled={saving || locked}
                   onClick={() => void open(chosen)}
                 >
-                  接着回想
+                  {chosen.task.kind === 'checkpoint'
+                    ? chosen.task.phase === 'week'
+                      ? '开始七日测'
+                      : '开始隔日测'
+                    : started
+                      ? '继续复习'
+                      : '开始复习'}
                   <ArrowRight />
                 </button>
               ) : (
                 <button
-                  className={pending ? 'btn secondary' : 'btn primary'}
-                  onClick={() => go(first ? dayPath(1) : journal)}
+                  className={letter ? 'btn secondary' : 'btn primary'}
+                  onClick={() => go(starter ? 'starter/0' : first ? dayPath(1) : journal)}
                 >
-                  {first ? '去学第一课' : '继续旅行'}
+                  {starter
+                    ? '继续学五十音'
+                    : first
+                      ? '从第 1 站出发'
+                      : '回到' + stationLabel(journalDay(p))}
                   <ArrowRight />
                 </button>
               )}

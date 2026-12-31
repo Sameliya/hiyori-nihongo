@@ -47,7 +47,7 @@ async function pickFour(page: Page, tray: Tray, firstVisit: boolean) {
   await expect(page.locator('.set-of-four b')).toHaveText(glyphs)
   await tap(page, '开始排字')
   for (let i = 0; i < 4; i++) {
-    await expect(page.locator('.type-line')).toContainText(i + 1 + ' / 4')
+    await expect(page.locator('.type-line')).toContainText('第 ' + (i + 1) + '/4 题')
     await expect(bank).toHaveCount(4)
     expect((await bank.allTextContents()).sort()).toEqual(glyphs.toSorted())
     const prompt = await line.textContent()
@@ -72,10 +72,10 @@ async function pickFour(page: Page, tray: Tray, firstVisit: boolean) {
     }
     await pressBlock(page, glyph)
     await expect(line).toHaveText(word.example)
-    await expect(page.locator('.ink-answer')).toHaveText(i === 0 && firstVisit ? '这次对了' : '正好嵌上')
+    await expect(page.locator('.ink-answer')).toHaveText(i === 0 && firstVisit ? '已订正' : '选字正确')
     await expect(page.locator('.type-pron strong')).toHaveText(word.term)
     if (i === 0 && firstVisit) {
-      await tap(page, '收藏并复习')
+      await tap(page, '收藏并加入复习')
       await expect(button(page, '查看收藏')).toBeVisible()
       const saved = await profile(page)
       const key = 'word:' + word.term + '・' + word.reading
@@ -92,7 +92,7 @@ async function pickFour(page: Page, tray: Tray, firstVisit: boolean) {
     await tap(page, i === 3 ? '印出这一盘' : '下一枚')
   }
   await expect(page.locator('.proof-lines article')).toHaveCount(4)
-  await expect(page.locator('.type-marks')).toContainText('首次排对 ' + (firstVisit ? 3 : 4) + ' / 4 枚')
+  await expect(page.locator('.type-marks')).toContainText('首次排对 ' + (firstVisit ? 3 : 4) + '/4 枚')
   expect(picked.toSorted()).toEqual(glyphs.toSorted())
   const printed = await progress(page, tray)
   expect(printed.completed.map((r) => r.last)).toEqual(picked)
@@ -104,7 +104,7 @@ async function spellFour(page: Page, now: number) {
   const input = page.locator('.type-spell input')
   const words: string[] = []
   for (let i = 0; i < 4; i++) {
-    await expect(page.locator('.type-line')).toContainText(i + 1 + ' / 4')
+    await expect(page.locator('.type-line')).toContainText('第 ' + (i + 1) + '/4 题')
     await expect(input).toHaveValue('')
     await expect(page.locator('.type-aid,.type-space')).toHaveCount(0)
     const term = await page.locator('.type-spell label b').textContent()
@@ -126,7 +126,7 @@ async function spellFour(page: Page, now: number) {
         tries: 1,
       })
     } else if (i === 1) {
-      await tap(page, '看看读音，记为用过提示')
+      await tap(page, '看读音（记为使用提示）')
       await expect(page.locator('.type-aid span')).toHaveText(word.reading)
       await page.reload()
       await expect(page.locator('.type-aid span')).toHaveText(word.reading)
@@ -136,7 +136,7 @@ async function spellFour(page: Page, now: number) {
     const value = term === '毎月' ? 'まいげつ' : word.reading
     await input.fill(value)
     await tap(page, '核对读音')
-    await expect(page.locator('.ink-answer')).toHaveText(i === 0 ? '这次对了' : '读音写对了')
+    await expect(page.locator('.ink-answer')).toHaveText(i === 0 ? '已订正' : '读音正确')
     if (term === '毎月') await expect(page.locator('.word-printed')).toContainText('「まいげつ」也可以')
     await listenForMP3(page, button(page, '听例句'))
     expect((await progress(page)).current).toMatchObject({
@@ -150,8 +150,8 @@ async function spellFour(page: Page, now: number) {
     words.push(word.term)
   }
   expect(words.sort()).toEqual(first.sorts.map((t) => t.word.term).sort())
-  await expect(page.locator('.workbench h1')).toHaveText('四个词都读过了')
-  await expect(page.locator('.type-marks')).toContainText('独立写对 2 / 4 词')
+  await expect(page.locator('.workbench h1')).toHaveText('四个词已练完')
+  await expect(page.locator('.type-marks')).toContainText('独立写对 2/4 个词的读音')
 }
 
 for (const [width, height] of [
@@ -168,9 +168,9 @@ for (const [width, height] of [
       await page.setViewportSize({ width, height })
       await page.goto('/#typecase/1')
       await expect(page.locator('.status-dot.ready')).toBeVisible()
-      await expect(page.locator('.type-title')).toContainText('已排 0 / 2136 字')
+      await expect(page.locator('.type-title')).toContainText('已排 0/2136 字')
       await expect(page.locator('.type-drawer')).toHaveCount(5)
-      await tap(page, '工具')
+      await tap(page, '更多')
       await page.getByRole('button', { name: /离线课件/ }).tap()
       await page.getByLabel('下载范围').selectOption('0')
       await tap(page, '下载九州课件与音频')
@@ -189,7 +189,7 @@ for (const [width, height] of [
         const { cards, items } = await profile(page)
         await context.clock.setFixedTime(tomorrow - 1)
         await page.reload()
-        await expect(page.locator('.type-until')).toContainText('后回来写读音')
+        await expect(page.locator('.type-until')).toContainText('后可写读音')
         await expect(page.locator('.type-spell')).toHaveCount(0)
         await tap(page, '全部字盘')
         const state = page.locator('.type-drawer .drawer-label').first()
@@ -198,23 +198,23 @@ for (const [width, height] of [
         await context.clock.setFixedTime(tomorrow)
         await page.reload()
         await expect(state).toHaveText('写读音')
-        await tap(page, '1 盘可以写读音了')
+        await tap(page, '练习读音（1 盘）')
         await spellFour(page, tomorrow)
         const done = await progress(page)
         expect(done.completed).toHaveLength(8)
         expect(done.completed.slice(0, 4)).toEqual(printed.completed)
         await page.reload()
         await expect(page.locator('.proof-lines article')).toHaveCount(4)
-        await expect(page.locator('.proof-lines')).toContainText('首次写作「あ」')
+        await expect(page.locator('.proof-lines')).toContainText('首次写成「あ」')
         await expect(page.locator('.proof-lines')).toContainText('看过提示')
         await tap(page, '查看收藏')
         await expect(page.locator('dialog .collection-entry')).toHaveCount(1)
         await tap(page, '关闭')
         await tap(page, '全部字盘')
-        await expect(state).toHaveText('已读')
-        await expect(page.locator('.type-title')).toContainText('已排 4 / 2136 字')
+        await expect(state).toHaveText('已完成')
+        await expect(page.locator('.type-title')).toContainText('已排 4/2136 字')
         await expect(page.locator('.type-stats')).toContainText(
-          '首次排对 3 / 4 枚。隔日没有听提示就写对读音 2 / 4 个。',
+          '首次排对 3/4 枚。隔天复习时，独立写对 2/4 个词的读音。',
         )
         expect(await progress(page)).toEqual(done)
         const end = await profile(page)
@@ -247,7 +247,9 @@ test('活字房 · 字形检索映射及 𠮟（U+20B9F）排字、原声和刷�
     for (const text of [alias, glyph]) {
       await search.fill(text)
       await expect(result.locator('b')).toHaveText(glyph)
-      await expect(result).toContainText('在第 ' + tray.day + ' 站 · 第 ' + (tray.index + 1) + ' 盘')
+      await expect(result).toContainText(
+        '在第 ' + String(tray.day).padStart(2, '0') + ' 站第 ' + (tray.index + 1) + ' 盘',
+      )
     }
   }
   await result.tap()

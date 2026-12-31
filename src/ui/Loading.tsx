@@ -18,8 +18,8 @@ class FailedLoad extends Component<Props, { failed: boolean }> {
     const adventure = this.props.route?.startsWith('adventure/') || this.props.route?.startsWith('recall')
     return (
       <section className="paper pad stack load-failure" role="alert">
-        <b>这部分内容暂时打不开</b>
-        <p>若已离线，请先用下载过的课程。联网后可重新打开，学习进度会保留。</p>
+        <b>暂时无法加载</b>
+        <p>离线时可继续学习已下载的内容。联网后再试，进度会保留。</p>
         <div className="row wrap">
           <button
             className="btn primary"
@@ -37,7 +37,7 @@ class FailedLoad extends Component<Props, { failed: boolean }> {
               location.hash = office ? 'journal' : adventure ? 'adventure' : 'map'
             }}
           >
-            {office ? '回到手帐' : adventure ? '返回全部委托' : '回到地图'}
+            {office ? '回到手帐' : adventure ? '返回全部委托' : '回到路线'}
           </button>
         </div>
       </section>

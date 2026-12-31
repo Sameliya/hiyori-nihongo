@@ -126,14 +126,18 @@ export function reviewSentence(a: Analysis, original: string): SentenceReview {
     )
       advise('相邻助词重复。先找名词与谓语，再保留一个关系标记。', t.text + next.text, t.text)
     if (t.text === 'を' && /^です[。!?]?$/.test(right) && noun(prev))
-      advise('判断句用名词加です。を通常要接表示动作的谓语。', prev.text + 'をです', prev.text + 'です')
+      advise(
+        '名词后可直接接「です」。「を」后通常接表示动作的谓语。',
+        prev.text + 'をです',
+        prev.text + 'です',
+      )
   }
   // These closed idioms and auxiliary combinations are independent of subject matter.
   for (const m of text.matchAll(/こん(?:にち|ばん)わ/g)) {
     advise('寒暄语结尾的わ音保留助词写法「は」。', m[0], m[0].slice(0, -1) + 'は')
   }
   if (/でわ(?:ありません|ない|なかった)/.test(text))
-    advise('判断句否定写「では」，口语也常写「じゃ」。', 'でわ', 'では')
+    advise('名词的否定形式用「では」，口语里也常用「じゃ」。', 'でわ', 'では')
   if (/(?:です|ます)です[。!?]?$|ですます/.test(text) && !/ましたです/.test(text))
     advise('一个谓语只需要一次礼貌标记。动词接ます，名词接です。')
   if (

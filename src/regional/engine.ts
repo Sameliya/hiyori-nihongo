@@ -145,9 +145,9 @@ export function lowerBead(value: number, index: number) {
 }
 export function describe(q: Round, slots: number[]) {
   if (q.kind === 'walk') return slots.map((i) => q.labels[i]).join(' → ')
-  if (q.kind === 'frame') return q.labels.filter((_, i) => inFrame(slots[0], i)).join(' · ')
+  if (q.kind === 'frame') return q.labels.filter((_, i) => inFrame(slots[0], i)).join('、')
   if (q.kind === 'trim') return q.labels.slice(slots[0], slots[1] + 1).join(' ／ ')
-  return q.labels.map((n, i) => n + ' ' + (slots[i] < 0 ? '—' : slots[i])).join(' · ')
+  return q.labels.map((n, i) => n + ' ' + (slots[i] < 0 ? '—' : slots[i])).join('、')
 }
 export function advance(m: Mission, s: Shift, a: Action, at = Date.now()): Shift {
   const { slips, current: r, branch } = s

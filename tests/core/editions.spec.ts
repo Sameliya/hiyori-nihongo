@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs'
 import type { Page } from '@playwright/test'
 import { test, expect } from '../observe'
 import { reservePaper } from '../../scripts/reserve'
+import { takeKey } from '../../src/lib/speechKeys'
 import { shuffle } from '../../src/lib/exam'
 import { reviewSeed } from '../../src/lib/reviewOrder'
 import type { Question } from '../../src/lib/course'
@@ -17,19 +18,20 @@ const tap = (page: Page, name: string) => button(page, name).tap()
 const read = (page: Page): Promise<Profile> =>
   page.evaluate(() => JSON.parse(localStorage.getItem('hiyori.v1') || '{}'))
 const nameFor = (id: Reserve) => 'N1 ' + id.slice(-1) + ' 卷'
+const paperTitle = (id: Reserve) => 'N1 模拟考（' + id.slice(-1) + ' 卷）'
 const spoken = (q: Question) => ['概要理解', '即时应答'].includes(q.type)
 async function openPaper(page: Page, id: Reserve) {
   await page.goto('/#exam')
-  const row = page.locator('.exam-row').filter({ hasText: nameFor(id) })
+  const row = page.locator('.exam-row').filter({ hasText: paperTitle(id) })
   await expect(row).toContainText('101 题')
   await row.tap()
   await expect(page).toHaveURL(new RegExp('#exam/' + id + '$'))
-  await expect(page.locator('.main-wrap h1')).toContainText(nameFor(id))
+  await expect(page.locator('.main-wrap h1')).toContainText(paperTitle(id))
 }
 async function checkOptions(page: Page, q: Question, order: number[]) {
   const card = page.locator('.question-card')
   await expect(card.locator('.badge')).toHaveText(q.type)
-  await expect(card.locator('h3')).toHaveText(spoken(q) ? '请听材料和选项，按播放顺序选择。' : q.prompt)
+  await expect(card.locator('h3')).toHaveText(spoken(q) ? '听完题目和选项，按播放顺序选编号' : q.prompt)
   const choices = card.locator('button.answer')
   await expect(choices.locator('span')).toHaveText(
     order.map((i, k) => (spoken(q) ? '第 ' + (k + 1) + ' 个回答' : q.answers[i])),
@@ -55,7 +57,7 @@ async function backup(page: Page, id: Reserve, snapshot: Profile) {
     await tap(restored, '备份与恢复')
     await restored.locator('input[type=file]').setInputFiles(file)
     await tap(restored, '确认恢复')
-    await expect(restored.getByText('已恢复进度与设置。')).toBeVisible()
+    await expect(restored.getByText('已恢复进度与设置')).toBeVisible()
     await restored.reload()
     await expect(restored.locator('.site-header')).toBeVisible()
     const copy = await read(restored)
@@ -97,7 +99,7 @@ for (const id of ['N1B', 'N1C'] as const) {
         if (order.some((n, j) => n !== j)) shuffled++
       }
       if (number === 46 || number === 93) {
-        await tap(page, '标记回看')
+        await tap(page, '标记')
         await page.reload()
         await checkOptions(page, q, order)
         await expect(answer).toHaveAttribute('aria-pressed', 'true')
@@ -109,14 +111,14 @@ for (const id of ['N1B', 'N1C'] as const) {
     expect(shuffled).toBeGreaterThan(55)
     await expect(page.locator('.exam-sheet .numbers .filled')).toHaveCount(101)
     await tap(page, '检查并提交')
-    await expect(page.getByRole('dialog')).toContainText('已答 101 题，尚有 0 题未作答，标记 2 题')
+    await expect(page.getByRole('dialog')).toContainText('已答 101 题，0 题未答，已标记 2 题')
     await tap(page, '确认交卷')
     // 43/45 × 60, 23/26 × 60 and 26/30 × 60, rounded per section.
-    await expect(page.getByTestId('score')).toHaveText('162 / 180')
-    await expect(page.getByText('答对 92 / 101', { exact: false })).toBeVisible()
+    await expect(page.getByTestId('score')).toHaveText('162/180')
+    await expect(page.getByText('答对 92/101 题', { exact: false })).toBeVisible()
     const parts = page.locator('.exam-block')
     await expect(parts.locator('b')).toHaveText(['语言知识', '读解', '听解'])
-    await expect(parts.locator('span')).toHaveText([57, 53, 52].map((n) => n + ' / 60 · 底线 19'))
+    await expect(parts.locator('span')).toHaveText([57, 53, 52].map((n) => n + '/60 分（最低 19 分）'))
     const result = await read(page)
     expect(result.scores).toHaveLength(1)
     expect(result.scores[0]).toMatchObject({
@@ -130,7 +132,7 @@ for (const id of ['N1B', 'N1C'] as const) {
       wrong.map((n) => 'exam:' + id + ':' + id + '-' + n).sort(),
     )
     await page.reload()
-    await expect(page.getByTestId('score')).toHaveText('162 / 180')
+    await expect(page.getByTestId('score')).toHaveText('162/180')
     await expect(page.locator('.numbers button')).toHaveCount(101)
     await expect(page.locator('.numbers button.missed')).toHaveText(wrong.map(String))
     await page.getByLabel('解析筛选').selectOption('错题')
@@ -145,17 +147,22 @@ for (const id of ['N1B', 'N1C'] as const) {
       await expect(page.locator('.answer.correct span')).toHaveText(q.answers[0])
       await expect(page.locator('.answer.incorrect span')).toHaveText(q.answers[1])
     }
-    await tap(page, '试卷与历史成绩')
+    await tap(page, '查看历次成绩')
     const history = page.locator('button.exam-block')
     await expect(history).toHaveCount(1)
-    await expect(history).toContainText('162 / 180')
+    await expect(history).toContainText('162/180')
     await history.tap()
-    await expect(page.getByTestId('score')).toHaveText('162 / 180')
-    await tap(page, '返回考场')
-    await expect(page.locator('.exam-row').filter({ hasText: nameFor(id) })).toContainText('最近 162 分')
+    await expect(page.getByTestId('score')).toHaveText('162/180')
+    await tap(page, '返回试卷列表')
+    await expect(page.locator('.exam-row').filter({ hasText: paperTitle(id) })).toContainText(
+      '最近 162 分',
+    )
     await expect(
-      page.locator('.exam-row').filter({ hasText: id === 'N1B' ? 'N1 C 卷' : 'N1 B 卷' }),
-    ).toContainText('未练过')
+      page
+        .locator('.exam-row')
+        .filter({ hasText: paperTitle(id === 'N1B' ? 'N1C' : 'N1B') })
+        .locator('.exam-status'),
+    ).toHaveText('查看试卷')
     await backup(page, id, result)
   })
 }
@@ -200,7 +207,7 @@ async function monitor(page: Page) {
 }
 
 function expectedClips() {
-  const dir = 'public/vertex-voice/'
+  const dir = 'public/aivis-voice/exam/'
   const bytes = readFileSync(dir + 'data.pack')
   const index: Record<string, [number, number]> = JSON.parse(readFileSync(dir + 'index.json', 'utf8'))
   return (q: Question, order: number[]) => {
@@ -232,12 +239,12 @@ test('N1 B 卷 · 断网重开，按本卷原声核对题干、问题、选项�
   await monitor(page)
   await openPaper(page, 'N1B')
   await expect(page.locator('.status-dot.ready')).toBeVisible()
-  await tap(page, '离线保存 N1 B 卷')
-  await expect(button(page, 'N1 B 卷已存好')).toBeDisabled({ timeout: 30000 })
+  await tap(page, '下载 N1 模拟考（B 卷）')
+  await expect(button(page, 'N1 模拟考（B 卷）已存好')).toBeDisabled({ timeout: 30000 })
   await context.setOffline(true)
   try {
     await page.reload()
-    await expect(button(page, 'N1 B 卷已存好')).toBeDisabled()
+    await expect(button(page, 'N1 模拟考（B 卷）已存好')).toBeDisabled()
     await tap(page, '自由练习')
     await expect(page.locator('.exam-sheet .numbers button')).toHaveCount(101)
     await expect.poll(async () => Boolean((await read(page)).attempts?.N1B)).toBe(true)
@@ -255,9 +262,9 @@ test('N1 B 卷 · 断网重开，按本卷原声核对题干、问题、选项�
       await expect(selection).toHaveAttribute('aria-pressed', 'true')
     }
     await tap(page, '交卷')
-    await expect(page.getByRole('dialog')).toContainText('98 题未作答')
+    await expect(page.getByRole('dialog')).toContainText('98 题未答')
     await tap(page, '确认交卷')
-    await expect(page.getByTestId('score')).toHaveText('0 / 180')
+    await expect(page.getByTestId('score')).toHaveText('0/180')
     const submitted = await read(page)
     expect(submitted.scores[0].sitting.played).toEqual([76, 85, 92])
     await tap(page, '去复习')
@@ -290,3 +297,32 @@ test('N1 B 卷 · 断网重开，按本卷原声核对题干、问题、选项�
     await context.setOffline(false)
   }
 })
+
+for (const [level, n, answerVoice] of [
+  ['N5', 67, 'mao'],
+  ['N4', 82, 'kohaku'],
+] as const) {
+  test(level + ' 第 ' + n + ' 题借用课内原句时，应答者和随机选项顺序保持一致', async ({ page }) => {
+    test.setTimeout(60000)
+    const q: Question = JSON.parse(readFileSync('public/library.json', 'utf8')).papers[level][n - 1]
+    const readMeta = (v: string) =>
+      JSON.parse(readFileSync('public/aivis-voice/' + v + '/manifest.json', 'utf8')).clips
+    const roles = { ...readMeta('course1'), ...readMeta('course2'), ...readMeta('levels') }
+    await monitor(page)
+    await page.goto('/#exam/' + level)
+    await tap(page, '自由练习')
+    await expect.poll(async () => Boolean((await read(page)).attempts?.[level])).toBe(true)
+    const { seed } = (await read(page)).attempts[level]
+    await tap(page, '跳至第 ' + n + ' 题')
+    const order = shuffle(q.answers.length, seed + n - 1)
+    const answers = order.map((i) => {
+      const raw = q.answers[i]
+      const row = roles[takeKey(raw, 1, answerVoice)] ?? roles[raw]
+      expect(row.parts[0].voice).toBe(answerVoice)
+      return row.sha256
+    })
+    expect(roles[q.material].parts[0].voice).not.toBe(answerVoice)
+    await checkOptions(page, q, order)
+    await hear(page, [roles[q.material].sha256, ...answers])
+  })
+}

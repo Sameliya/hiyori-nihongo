@@ -50,7 +50,7 @@ async function start(width, height) {
   await p.goto('/')
   await p.getByRole('main', { name: '旅行手帐' }).waitFor()
   await p.locator('.status-dot.ready').waitFor({ timeout: 35000 })
-  await button(p, '工具').click()
+  await button(p, '更多').click()
   await p.getByRole('button', { name: /离线课件/ }).click()
   await p.getByLabel('下载范围').selectOption('-2')
   await button(p, '下载文字课件').click()
@@ -75,6 +75,7 @@ async function backup(p) {
 }
 try {
   const one = await start(390, 844)
+  await button(one, '本页笔记与词汇').click()
   await button(one, '笔记').click()
   const field = one.getByPlaceholder('写下例句、辨析或疑问…')
   const sizes = []
@@ -97,6 +98,7 @@ try {
   result.clickP95ms = sizes.toSorted((a, b) => a - b)[Math.floor(total * 0.95)]
   assert.equal((await read(one)).compressed, true)
   await one.reload()
+  await button(one, '本页笔记与词汇').click()
   await button(one, '笔记').click()
   await one.locator('dialog .soft.prewrap').first().waitFor()
   const live = await one.locator('dialog .soft.prewrap').allTextContents()
@@ -117,7 +119,7 @@ try {
     .setInputFiles({ name: 'notes.json', mimeType: 'application/json', buffer: archive })
   await button(two, '确认恢复').click()
   await two.locator('dialog').waitFor({ state: 'detached' })
-  await two.getByTitle('回到手帐首页').click()
+  await two.getByTitle('回到手帐').click()
   await two.reload()
   await two.getByRole('main', { name: '旅行手帐' }).waitFor()
   result.import = await read(two)

@@ -1,3 +1,4 @@
+import { dayLabel } from '../lib/course'
 import { useEffect, useRef, useState } from 'react'
 import { ArrowLeft, ArrowRight, Bookmark, Check, RotateCcw } from 'lucide-react'
 import { dayPath, useApp } from '../lib/app'
@@ -95,9 +96,9 @@ export function Advanced({ source }: { source?: number }) {
             独立短卷 <ArrowRight />
           </button>
         </div>
-        <p className="muted">沿着五篇课文练 25 个词，再换六个句子写读音。加练不会改变模考分数。</p>
+        <p className="muted">先练五篇课文里的 25 个词，再用六个新句子练读音。加练不计入模拟考成绩。</p>
         <button className="link" onClick={() => go(source && source >= 61 ? 'press/' + source : 'press')}>
-          想练语法？给沿途小报校稿 <ArrowRight />
+          给沿途小报校稿 <ArrowRight />
         </button>
       </header>
       <select
@@ -107,7 +108,7 @@ export function Advanced({ source }: { source?: number }) {
       >
         {groups.map((b, i) => (
           <option key={b.title} value={i}>
-            {b.day ? '第 ' + b.day + ' 课 · ' : ''}
+            {b.day ? dayLabel(b.day) + '　' : ''}
             {b.title}
           </option>
         ))}
@@ -126,15 +127,15 @@ export function Advanced({ source }: { source?: number }) {
             onClick={() => switchTo(group, i)}
           >
             {i + 1}
-            {s.solved ? <Check size={14} /> : s.first ? '·' : ''}
+            {s.solved ? <Check size={14} /> : s.first ? '△' : ''}
           </button>
         ))}
       </div>
       <article className="paper pad stack">
         <div className="row split wrap">
-          <h2>{reading ? '用假名写出【　】中的读音' : '补全来信中的一句话'}</h2>
+          <h2>{reading ? '用假名标注【　】里的读音' : '补全来信中的句子'}</h2>
           <span className="muted small">
-            {index + 1} / {items.length}
+            第 {index + 1}/{items.length} 题
           </span>
         </div>
         <p lang="ja" className="practice-jp">
@@ -183,22 +184,23 @@ export function Advanced({ source }: { source?: number }) {
               {!response && saved.solved
                 ? saved.repaired
                   ? '已订正'
-                  : '首次答对'
+                  : '首答正确'
                 : right
                   ? saved.repaired
                     ? '已订正'
-                    : '本次答对了'
+                    : '回答正确'
                   : '刚才答的是「' +
                     response +
                     '」。' +
-                    (reading ? '读一遍正确的假名，再关掉提示重写。' : '比较一下例句里的搭配。')}
+                    (reading ? '先核对假名，再点「重新作答」。' : '比较一下例句里的搭配。')}
             </div>
             <div className="row wrap split">
               <div>
                 <strong className="practice-jp" lang="ja">
                   {w.term}
                 </strong>
-                　<span lang="ja">{w.reading}</span>
+                {'　'}
+                <span lang="ja">{w.reading}</span>
                 <AudioButton text={cue.audio} icon label={'听' + w.term} speed={p.speed} />
                 <p>{w.zh}</p>
               </div>
@@ -234,7 +236,7 @@ export function Advanced({ source }: { source?: number }) {
                     className="btn primary"
                     onClick={() => (group === groups.length - 1 ? go('review') : groupStart(group + 1))}
                   >
-                    {reading ? '去复习' : '下一组'}
+                    {reading ? '完成加练，去复习' : '下一组'}
                     <ArrowRight />
                   </button>
                 ))}
@@ -244,8 +246,8 @@ export function Advanced({ source }: { source?: number }) {
       </article>
       <div className="row split wrap muted small">
         <span>
-          本组已答 {tried}　首答正确 {items.filter((s) => s.correct).length}　已订正{' '}
-          {items.filter((s) => s.repaired).length}
+          本组已答 {tried} 题，首答正确 {items.filter((s) => s.correct).length} 题，已订正{' '}
+          {items.filter((s) => s.repaired).length} 题
         </span>
         {!reading && (
           <button className="link" onClick={() => go(dayPath(current.day, 3))}>

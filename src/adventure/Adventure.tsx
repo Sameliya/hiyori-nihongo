@@ -1,3 +1,4 @@
+import { activityLabel } from '../lib/feedbackLabels'
 import { readRecord } from '../lib/domains'
 import { CastFace, cast } from '../cast/CastFace'
 import { firstMark, greeting } from '../cast/replies'
@@ -19,7 +20,11 @@ import {
   Subtitles,
 } from 'lucide-react'
 import { dayPath, useApp } from '../lib/app'
-import { dayLabel, region } from '../lib/course'
+import { region } from '../lib/course'
+import { StationSteps } from '../station/Steps'
+import { StationNext } from '../station/StationNext'
+import { stationLabel, stationTitle, chapterLabel, stationPlace, taskLabel } from '../station/terminology'
+import { stationProgress, atZero } from '../station/progress'
 import { enqueue, grammarCue } from '../lib/profile'
 import { useLesson } from '../lib/resources'
 import { feedback as soundEffect } from '../sound/mix'
@@ -44,7 +49,21 @@ import { Scene } from './Scene'
 import './adventure.css'
 
 export function Adventure({ id, source }: { id?: string; source?: number }) {
+  const { p, go } = useApp()
   const selected = stopFor(Number(id))
+  if (selected?.day === 1 && atZero(p) && !p.steps[1]?.includes('新知'))
+    return (
+      <main className="adventure narrow stack">
+        <h1>{stationLabel(0)} 五十音</h1>
+        <p>先认出林和田中的名字，再去车厢找人。</p>
+        <button className="btn primary" onClick={() => go('starter/0')}>
+          接着学五十音 <ArrowRight />
+        </button>
+        <button className="link" onClick={() => go('journal/1')}>
+          回到手帐
+        </button>
+      </main>
+    )
   return selected ? <Play key={selected.day} station={selected} /> : <Atlas source={source} />
 }
 function Play({ station }: { station: Stop }) {
@@ -159,15 +178,17 @@ function Play({ station }: { station: Stop }) {
       <section className="paper pad stack scene-sheet">
         <div className="row split small muted">
           <span>
-            {chapterFor(station.day).place} · {region(station.day).level}　{dayLabel(station.day)}
+            {chapterLabel(station.day)} {stationLabel(station.day)}（{region(station.day).level}）
           </span>
           <span>
-            {Math.min(beat + 1, station.steps)} / {station.steps}
+            第 {Math.min(beat + 1, station.steps)}/{station.steps} 步
           </span>
         </div>
         <h1 ref={title} tabIndex={-1}>
-          {station.title}
+          {stationTitle(station.day)}
         </h1>
+        <StationSteps day={station.day} />
+        {task && <div className="station-task">{taskLabel(station.day)}</div>}
         {task && (
           <div className="scene-progress" aria-hidden="true">
             {Array.from({ length: 4 }, (_, i) => (
@@ -185,10 +206,10 @@ function Play({ station }: { station: Stop }) {
             {!p.steps[station.day]?.includes('新知') && beat === 0 && !current.solved && (
               <div className="prestudy-cue">
                 <span>
-                  还没学过本课的 <strong lang="ja">{course.grammar.name}</strong> 和新词？
+                  本站句式 <strong lang="ja">{course.grammar.name}</strong>
                 </span>
                 <button className="link" onClick={() => go(dayPath(station.day, 0))}>
-                  先学本课新知 <ArrowRight size={15} />
+                  先学词句 <ArrowRight size={15} />
                 </button>
               </div>
             )}
@@ -196,7 +217,7 @@ function Play({ station }: { station: Stop }) {
             {beat === 0 && !current.solved && <CompanionLine day={station.day} />}
             {course.trip && beat === 0 && (
               <div className="trip-intro">
-                <Picture image={receiptImage} alt={chapterFor(station.day).place + '寄来的明信片'} />
+                <Picture image={receiptImage} alt={stationPlace(station.day) + '寄来的明信片'} />
                 <p>{course.trip.intro}</p>
               </div>
             )}
@@ -211,7 +232,7 @@ function Play({ station }: { station: Stop }) {
                 <div>
                   <small>
                     {cast[actor]}
-                    {listening ? ' · 正在听' : ''}
+                    {listening ? '（正在听）' : ''}
                   </small>
                   <h2>{task.prompt}</h2>
                 </div>
@@ -231,7 +252,7 @@ function Play({ station }: { station: Stop }) {
                             <AudioSequence
                               lines={[line]}
                               rate={p.speed}
-                              label={task.seats![i] + (heard ? ' · 已听' : '')}
+                              label={task.seats![i] + (heard ? '（已听）' : '')}
                               after={() => void dispatch({ type: 'voice', side: i === 0 ? 0 : 1 })}
                             />
                           </div>
@@ -272,9 +293,7 @@ function Play({ station }: { station: Stop }) {
                 {!ready && (
                   <p className="small muted">
                     <Ear size={15} />{' '}
-                    {task.seats
-                      ? '两位都听完再交票，也可以看日文。'
-                      : '听完即可动手。安静时可点「看日文」。'}
+                    {task.seats ? '听完两段介绍再交票，也可以看日文' : '先听录音或看日文'}
                   </p>
                 )}
               </>
@@ -340,7 +359,9 @@ function Play({ station }: { station: Stop }) {
             <div ref={feedback} className="scene-outcome">
               <div role="status" aria-live="polite">
                 {failed && (
-                  <p className="feedback warn">{encounter.reminder ?? task.feedback(current.last!)}</p>
+                  <p className="feedback warn">
+                    {encounter.reminder ?? activityLabel(task.feedback(current.last!))}
+                  </p>
                 )}
                 {current.solved && (
                   <p className="feedback good">
@@ -350,7 +371,7 @@ function Play({ station }: { station: Stop }) {
                         : '店员替林取回了伞。'
                       : task.branch && course.trip
                         ? '你选择了「' + current.last + '」。'
-                        : task.success}
+                        : activityLabel(task.success)}
                   </p>
                 )}
               </div>
@@ -361,7 +382,7 @@ function Play({ station }: { station: Stop }) {
                   <ArrowRight />
                 </button>
               ) : encounter.blocked ? null : current.hint ? (
-                <p className="feedback">{task.hint}</p>
+                <p className="feedback">{activityLabel(task.hint)}</p>
               ) : (
                 <button
                   className="link"
@@ -369,7 +390,7 @@ function Play({ station }: { station: Stop }) {
                   onClick={() => void dispatch({ type: 'help' })}
                 >
                   <Lightbulb />
-                  给我一点提示
+                  看提示
                 </button>
               )}
             </div>
@@ -392,6 +413,7 @@ function Receipt({ station, session, replay }: { station: Stop; session: Session
   const cue = grammarCue(course)
   const history = session.history
   const day = station.day
+  const progress = stationProgress(p, day)
   const next = day === 100 ? null : stopFor(day + 1)
   const { pending } = recalls(p)
   const chapter = chapterFor(day)
@@ -426,18 +448,18 @@ function Receipt({ station, session, replay }: { station: Stop; session: Session
       <h2>
         <Check /> 委托完成
       </h2>
-      {day <= 11 && mark && <span className="route-imprint">初到这站 · {mark}</span>}
+      {day <= 11 && mark && <span className="route-imprint">初访记录（{mark}）</span>}
       {course.trip && route && (
         <div className="order-slip ticket-stub">
           <small>
-            第 {day} 站 · {history[route.at]?.last}
+            {stationLabel(day)} {history[route.at]?.last}
           </small>
           <p>{course.trip.ending}</p>
         </div>
       )}
       {station.day === 1 && (
         <div className="order-slip ticket-stub">
-          <small>博多 · 01　首站票根</small>
+          <small>博多站票根</small>
           <p lang="ja">{history[3].last}</p>
           <p>
             在博多站把票交给了{history[0].last}的旅客，又帮
@@ -448,61 +470,74 @@ function Receipt({ station, session, replay }: { station: Stop; session: Session
       <p>
         {[
           audio.some((a) => a.transcript) ? '看过日文' : '',
-          listens ? '听完 ' + listens + ' 组录音' : '',
+          listens ? '听了 ' + listens + ' 次录音' : '',
           misses ? '改了 ' + misses + ' 次' : '一次完成',
           hints ? '用过提示' : '未看提示',
         ]
           .filter(Boolean)
-          .join(' · ')}
+          .join('，')}
       </p>
       {replayed && (
         <p className="small muted">
-          第一次走这站，{firstMiss ? '改了 ' + firstMiss + ' 次' : '一次完成'}
+          第一次来时，{firstMiss ? '改了 ' + firstMiss + ' 次' : '一次完成'}
           {first.some((h) => h.transcript || h.hint) ? '，看过原文或提示' : ''}。
         </p>
       )}
+      {!progress.cleared ? (
+        <div className="scene-check">
+          <button className="btn primary" onClick={() => go(progress.nextPath)}>
+            {progress.learned ? progress.nextLabel : '先学词句'}
+            <ArrowRight />
+          </button>
+          <button className="link" onClick={() => go(dayPath(day, 1))}>
+            加练听说读写
+            <ChevronRight />
+          </button>
+        </div>
+      ) : (
+        <StationNext day={day} />
+      )}
       <ForwardNote day={day} session={session} />
       <CompanionGift day={day} />
-      <div className="stack route-onward">
-        <FinaleLink day={day} />
-        {arrived && day > 11 && <RegionalLink day={day} />}
-        {arrived && !answered && day !== 100 && (
-          <button
-            className={needsShift ? 'btn secondary' : 'btn primary'}
-            onClick={() => go(letterPath(day))}
-          >
-            翻开本章来信 <ArrowRight />
-          </button>
-        )}
-        <SeasonFork day={day}>
-          {next ? (
-            <button
-              className={arrived && (!answered || needsShift) ? 'btn secondary' : 'btn primary'}
-              onClick={() => go(adventurePath(next))}
-            >
-              下一站 · {next.task} <ArrowRight />
-            </button>
-          ) : (
+      {!progress.learned && (
+        <div className="stack route-onward">
+          <FinaleLink day={day} />
+          {arrived && day > 11 && <RegionalLink day={day} />}
+          {arrived && !answered && day !== 100 && (
             <button
               className={needsShift ? 'btn secondary' : 'btn primary'}
-              onClick={() => go(answered ? 'keepsakes/100' : letterPath(day))}
+              onClick={() => go(letterPath(day))}
             >
-              {answered ? '翻看整本手帐' : '去教室门口迎新'} <ArrowRight />
+              翻开本章来信 <ArrowRight />
             </button>
           )}
-        </SeasonFork>
-        {pending.length > 0 && (
-          <button className="link" onClick={() => go(recallPath(day))}>
-            有 {pending.length} 站可以回访 <ChevronRight />
-          </button>
-        )}
-      </div>
+          <SeasonFork day={day}>
+            {next ? (
+              <button className="link onward-story" onClick={() => go(adventurePath(next))}>
+                下一站 {taskLabel(next.day)} <ArrowRight />
+              </button>
+            ) : (
+              <button
+                className={needsShift ? 'btn secondary' : 'btn primary'}
+                onClick={() => go(answered ? 'keepsakes/100' : letterPath(day))}
+              >
+                {answered ? '翻看整本手帐' : '去教室门口迎新'} <ArrowRight />
+              </button>
+            )}
+          </SeasonFork>
+          {pending.length > 0 && (
+            <button className="link" onClick={() => go(recallPath(day))}>
+              回访（{pending.length} 站） <ChevronRight />
+            </button>
+          )}
+        </div>
+      )}
       <p className="small muted">
-        {misses > 0 ? '这里改过的内容，会在新场景里再见面。' : '隔几站，小晴会带来一道新问题。'}
+        {misses > 0 ? '下次回访，换个场景再练一次。' : '隔几站，小晴会带来一道新问题。'}
       </p>
       <WeekReminder day={day} />
       <section className="receipt-line">
-        <small>带走这句话</small>
+        <small>本站例句</small>
         <div className="row split">
           <Japanese text={course.grammar.example} day={day} />
           <AudioButton icon text={course.grammar.example} label="听这句话" speed={p.speed} />
@@ -515,7 +550,7 @@ function Receipt({ station, session, replay }: { station: Stop; session: Session
         disabled={!!p.cards[cue.id]}
         onClick={() => void confirm((draft) => enqueue(draft, cue))}
       >
-        {p.cards[cue.id] ? '已在复习队列' : '加入复习'} · {course.grammar.name}
+        {p.cards[cue.id] ? '已加入复习' : '加入复习'}（{course.grammar.name}）
       </button>
       {(!arrived || answered) && (
         <button className="link" onClick={() => go(letterPath(station.day))}>
@@ -523,14 +558,14 @@ function Receipt({ station, session, replay }: { station: Stop; session: Session
         </button>
       )}
       <button className="btn secondary" onClick={() => go(dayPath(station.day))}>
-        回到本课新知 <ArrowRight />
+        回看词句 <ArrowRight />
       </button>
       <button className="link" onClick={() => go(dayPath(station.day, 3))}>
-        读这篇课文 <ArrowRight />
+        阅读课文 <ArrowRight />
       </button>
       <button className="link" onClick={() => go('photos/' + day)}>
         <Images />
-        翻看第 {day} 站的照片
+        查看本站照片
         <ChevronRight />
       </button>
       <div className="row split wrap">
@@ -542,7 +577,7 @@ function Receipt({ station, session, replay }: { station: Stop; session: Session
           选下一站 <ChevronRight />
         </button>
       </div>
-      <small className="muted">这里单独记录练习，不代替课内小测或模考。</small>
+      <small className="muted">委托计入本站练习。小测和跨日复习单独记录。</small>
     </div>
   )
 }

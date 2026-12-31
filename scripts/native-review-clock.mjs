@@ -20,7 +20,8 @@ function distribute(values, budget) {
 }
 
 export function trackPlacements(edition, spec, manifest) {
-  const root = 'public/vertex-clock/' + edition + '/'
+  const root =
+    (manifest.provider === 'AivisSpeech' ? 'public/aivis-clock/' : 'public/vertex-clock/') + edition + '/'
   const raw = readFileSync(root + 'timeline.json', 'utf8')
   const time = JSON.parse(raw)
   const audit = JSON.parse(readFileSync(root + 'audit.json', 'utf8'))

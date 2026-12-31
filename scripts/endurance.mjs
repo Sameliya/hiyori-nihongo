@@ -16,6 +16,12 @@ const origin = 'http://127.0.0.1:' + (Number(process.env.HIYORI_PORT) || 5198)
 const folder = process.argv[2] || 'docs/evidence/endurance'
 mkdirSync(folder, { recursive: true })
 const lib = JSON.parse(readFileSync('public/library.json', 'utf8'))
+const path = readFileSync('dist/index.html', 'utf8').match(
+  /content="\.\/(data\/catalog-[a-f0-9]+\.json)"/,
+)?.[1]
+assert(path)
+const { directory } = JSON.parse(readFileSync('dist/' + path, 'utf8'))
+assert.equal(directory.length, 100)
 const b = await chromium.launch({ headless: true })
 const checkpoints = new Set([1, 15, 35, 60, 85, 95, 100])
 const options = {
@@ -131,11 +137,25 @@ async function verifyRelease(p) {
   )
   assert.equal(active, version, 'Server and local build differ')
 }
-const verifyJournal = async () => {
-  await page.locator('.travel-progress progress').waitFor()
-  const cleared = +(await page.locator('.travel-progress progress').getAttribute('value'))
-  assert.equal(cleared, run.days.length)
-  return cleared
+// These sessions complete core study and all five extras without a single
+// field mission. Their stamps must never advance the three-stage station total.
+async function verifyJournal(p = page, stamps = run.days.length) {
+  const count = p.locator('.course-count[data-count]')
+  await count.waitFor({ state: 'attached' })
+  assert.equal(await count.getAttribute('data-count'), String(stamps))
+  const main = p.locator('.travel-progress progress')
+  await main.waitFor({ state: 'attached' })
+  assert.equal(await main.getAttribute('value'), '0')
+  if (new URL(p.url()).hash.startsWith('#map/')) {
+    const summary = p.locator('.journey-notes')
+    await summary.waitFor({ state: 'attached' })
+    assert.match(await summary.innerText(), /已掌握 0 站/)
+  } else {
+    await p
+      .locator('.journal-progress')
+      .getByText('掌握印 0', { exact: true })
+      .waitFor({ state: 'attached' })
+  }
 }
 async function expectQuote(marker, expected) {
   const text = await marker.locator('span:last-child').innerText()
@@ -144,7 +164,9 @@ async function expectQuote(marker, expected) {
 async function pickRight(q) {
   const choices = page.locator('.question-card .answer-grid .answer')
   await choices.first().waitFor()
-  const option = (await choices.locator('span').allTextContents()).findIndex((t) => q.answers[0] === t)
+  const option = (await choices.locator('span').allTextContents()).findIndex(
+    (t) => q.answers[0].replace('请工坊', '请陶艺教室') === t,
+  )
   assert.notEqual(option, -1, q.prompt)
   await activate(choices.nth(option))
   await page.locator('.question-card .feedback.ok').waitFor()
@@ -166,7 +188,7 @@ async function cue(name, text) {
 try {
   await page.goto('/')
   await verifyRelease(page)
-  await click('工具')
+  await click('更多')
   await activate(page.getByRole('button', { name: /离线课件/ }))
   await page.getByLabel('下载范围').selectOption('-1')
   await click('下载全部课件')
@@ -177,9 +199,9 @@ try {
   run.offline = await page.evaluate(() => !navigator.onLine)
   assert.ok(run.offline)
   await verifyJournal()
-  await click('工具')
+  await click('更多')
   await activate(page.locator('[aria-controls="tools-study"]'))
-  await activate(page.locator('#tools-study').getByRole('button', { name: /五十音/ }))
+  await activate(page.locator('#tools-study').getByText('五十音', { exact: true }))
   for (const [kat, total] of [
     [false, 110],
     [true, 109],
@@ -200,7 +222,7 @@ try {
     }
   }
   await page.reload()
-  await page.getByText(/已练 219 \/ 219/).waitFor()
+  await page.getByText(/已练 219\/219/).waitFor()
   await shot('all-kana')
   log()
   await activate(page.locator('.site-header .brand'))
@@ -213,20 +235,20 @@ try {
     if (phones) {
       await page
         .locator('.journal-day')
-        .filter({ hasText: '第 ' + String(d.day).padStart(2, '0') + ' 课' })
+        .filter({ hasText: '第 ' + String(d.day).padStart(2, '0') + ' 站' })
         .waitFor()
       await activate(page.locator('.journal-lesson'))
       await page.waitForURL('/#lesson/' + d.day + '/0')
     } else await page.goto('/#lesson/' + d.day + '/0')
-    await page.locator('h1').filter({ hasText: d.title }).waitFor()
-    await click('看参考思路')
+    const topic = directory[d.day - 1].topic
+    assert.ok(topic)
+    await page.getByRole('heading', { name: topic, exact: true }).waitFor()
+    const core = page.locator('.learn-list .word-card')
+    assert.ok([5, 6].includes(await core.count()), '本站用词 ' + d.day)
+    await activate(page.locator('.lesson-practice > summary'))
+    await activate(page.locator('.lesson-question summary'))
     await check()
-    await activate(
-      page
-        .locator('.unit')
-        .getByRole('button', { name: /学完新知/ })
-        .first(),
-    )
+    await click('学完词句，练听写')
     // Navigation also stops the previous player. Wait until the route change
     // has been dispatched before asking this lesson to start the next clip.
     await page.waitForFunction((day) => window.route === '#lesson/' + day + '/1', d.day)
@@ -245,7 +267,7 @@ try {
     )
     assert.ok(parts.length > 2 && d.japanese.includes(parts.join('')))
     await check()
-    await click('去原文夹一句')
+    await click('去文中选句')
     const marker = page.locator('.clue-fragment').nth(d.clue.correct)
     await expectQuote(marker, d.clue.choices[d.clue.correct])
     await activate(marker)
@@ -264,10 +286,8 @@ try {
       await pickRight(d.quiz[i])
       if (i !== d.quiz.length - 1) await click('下一项')
     }
-    await page.getByText('已获得本课御朱印').waitFor()
-    const done = await page
-      .locator('.lesson-path .ok,.lesson-path button:has(small:text-is("已练"))')
-      .count()
+    await page.getByText('已收下加练御朱印').waitFor()
+    const done = await page.locator('.lesson-path button.ok').count()
     assert.equal(done, 6)
     await check()
     run.days.push({
@@ -288,12 +308,12 @@ try {
     if (checkpoint) {
       await page.locator('.lesson-finish').scrollIntoViewIfNeeded()
       await shot('completion-' + d.day)
-      await click('返回巡礼地图')
+      await click('看路线')
       await page.reload()
       await verifyJournal()
       if (phones) await activate(page.locator('.site-header .brand'))
     } else if (phones) {
-      if (d.day % 7 === 0) await click('本课手帐')
+      if (d.day % 7 === 0) await click('回到手帐')
       else await click('下一站')
     }
     if (phones && d.day < 100) {
@@ -310,6 +330,7 @@ try {
   await verifyJournal()
   await shot('all-days')
   await click('复习')
+  await click('全部复习卡')
   const header = page.locator('.review h1').last()
   await header.waitFor()
   const scheduled = await header.textContent()
@@ -384,7 +405,14 @@ try {
   run.cardCount = Object.keys(saved.cards).length
   run.backupBytes = data.length
   run.events = saved.log.length
-  run.mastered = Object.keys(saved.steps).length
+  run.practiceStamps = Object.keys(saved.steps).length
+  assert.equal(run.practiceStamps, 100)
+  assert.equal(Object.keys(saved.checkpoints ?? {}).length, 0)
+  assert.equal((saved.legacyStations ?? []).length, 0)
+  run.stationPasses = Object.keys(saved.checkpoints ?? {}).length + (saved.legacyStations?.length ?? 0)
+  run.masteryStamps = Object.values(saved.checkpoints ?? {}).filter(
+    (r) => r.week?.latest?.hit || r.week?.first?.hit,
+  ).length
   run.xp = Object.values(saved.awards).reduce((a, b) => a + b, 0)
   await check()
   const second = await b.newContext({
@@ -398,13 +426,13 @@ try {
   const press = (name) => click(name, fresh)
   await fresh.goto('/')
   await verifyRelease(fresh)
-  await press('工具')
+  await press('更多')
   await activate(fresh.getByRole('button', { name: /离线课件/ }))
   await fresh.getByLabel('下载范围').selectOption('-2')
   await press('下载文字课件')
   await fresh.getByRole('button', { name: '文字课件已存好' }).waitFor({ timeout: 20000 })
   await press('关闭')
-  assert.equal(await fresh.locator('.travel-progress progress').getAttribute('value'), '0')
+  await verifyJournal(fresh, 0)
   await second.setOffline(true)
   // Cold boot on the second device, with no network and no existing save.
   // Closing the child download panel alone leaves the tools dialog open.
@@ -420,10 +448,9 @@ try {
   await fresh.getByText(/已验证，确认用这份存档/).waitFor()
   await press('确认恢复')
   await fresh.locator('dialog').waitFor({ state: 'detached' })
-  await fresh.getByText('已恢复进度与设置。').waitFor()
+  await fresh.getByText('已恢复进度与设置').waitFor()
   await fresh.reload()
-  await fresh.locator('.travel-progress progress').waitFor()
-  assert.equal(await fresh.locator('.travel-progress progress').getAttribute('value'), '100')
+  await verifyJournal(fresh, 100)
   await press('备份与恢复')
   const exported = fresh.waitForEvent('download')
   await press('导出完整 JSON')
@@ -447,7 +474,18 @@ try {
   assert.deepEqual(faults, [])
   run.finished = new Date().toISOString()
   run.passed = true
-  console.log('verified', run.mastered, run.kana.length, run.queue)
+  console.log(
+    'verified',
+    run.practiceStamps,
+    'practice stamps,',
+    run.stationPasses,
+    'station passes,',
+    run.masteryStamps,
+    'mastery stamps,',
+    run.kana.length,
+    'kana,',
+    run.queue,
+  )
 } catch (error) {
   run.passed = false
   run.interrupted = page.url()

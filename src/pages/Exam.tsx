@@ -16,7 +16,6 @@ import {
   blockKey,
   changedClock,
   isFull,
-  formName,
   firstPaper,
   playedThrough,
   independentPaper,
@@ -47,7 +46,7 @@ function Directory() {
     <div className="exam-directory stack">
       <div className="page-title">
         <div>
-          <h1>阶段模拟考</h1>
+          <h1>模拟考</h1>
         </div>
         <button className="btn secondary" onClick={() => go('review')}>
           <BookOpen />
@@ -58,14 +57,13 @@ function Directory() {
         <div>
           <strong>N1 独立短卷</strong>
           <span>
-            每套 20 题 · 还剩{' '}
-            {catalog.trials.filter((t) => readRecord(p, trialKey(t.id)) === undefined).length} 套新材料
+            还有 {catalog.trials.filter((t) => readRecord(p, trialKey(t.id)) === undefined).length} 套未做
           </span>
         </div>
         <ChevronRight size={20} />
       </button>
       <button className="link" onClick={() => go('readiness')}>
-        我的 N1 备考记录 <ChevronRight />
+        N1 备考记录 <ChevronRight />
       </button>
       <div className="paper exam-list">
         {routes.map((r) => {
@@ -76,10 +74,8 @@ function Directory() {
             <button className="exam-row" key={id} onClick={() => go('exam/' + id)}>
               <span className="seal">{r.level}</span>
               <div>
-                <h3>{r.level === 'N1' ? 'N1 A 卷 · 完整模拟考' : r.zone + ' · ' + r.name}</h3>
-                <p>
-                  {choiceCounts[id].length} 题　{r.minutes.join(' + ')} 分钟　参考线 {r.pass} / 180
-                </p>
+                <h3>{examName(id)}</h3>
+                <p>共 {choiceCounts[id].length} 题</p>
               </div>
               <span className="exam-status">
                 {attempt ? '继续作答' : last ? '最近 ' + last.score + ' 分' : '查看试卷'}
@@ -95,11 +91,8 @@ function Directory() {
             <button key={id} className="exam-row" onClick={() => go('exam/' + id)}>
               <span className="seal">N1</span>
               <div>
-                <h3>{formName(id)} · 完整模拟考</h3>
-                <p>
-                  {choiceCounts[id].length} 题　110 + 55 分钟　
-                  {score ? '已练过' : attempt ? '作答中' : '未练过'}
-                </p>
+                <h3>{examName(id)}</h3>
+                <p>共 {choiceCounts[id].length} 题</p>
               </div>
               <span className="exam-status">
                 {attempt ? '继续作答' : score ? '最近 ' + score.score + ' 分' : '查看试卷'}
@@ -134,14 +127,12 @@ function Lobby({ id, qs }: { id: string; qs: Question[] }) {
     <div className="narrow stack">
       <button className="link back" onClick={() => go('exam')}>
         <ArrowLeft />
-        所有考卷
+        全部试卷
       </button>
       <section className="paper pad stack">
         <div>
           <span className="eyebrow">
-            {boss
-              ? '七日回顾 · ' + catalog.tests[id].title
-              : '日和原创 · ' + (isFull(id) ? '完整卷' : '阶段精练卷')}
+            {boss ? catalog.tests[id].title : isFull(id) ? '日和原创整卷' : '日和原创精简卷'}
           </span>
           <h1>{examName(id)}</h1>
         </div>
@@ -153,21 +144,21 @@ function Lobby({ id, qs }: { id: string; qs: Question[] }) {
         )}
         <div className="row wrap">
           <span className="badge">{qs.length} 题</span>
-          <span className="badge">满分 {max}</span>
-          <span className="badge">参考线 {estimate.min}</span>
+          <span className="badge">满分 {max} 分</span>
+          <span className="badge">参考线 {estimate.min} 分</span>
         </div>
         {boss &&
           (scores.some((sc) => sc.passed) ? (
             <PinBack key={id} day={Number(id.slice(4))} />
           ) : (
             <p className="muted small">
-              七个新情境，七个学过的词。答齐 14 题、听完两段录音，满 70 分就能收章。
+              7 道情境题，7 道词汇题。全部作答、听完两段录音并达到 70 分，即可获得纪念章。
             </p>
           ))}
         <div className="exam-start-strip">
           <div className="row wrap">
             <AudioButton label="考前试音" text={standard.check} />
-            <span className="muted small">先听一听，确认耳机音量。</span>
+            <span className="muted small">请先确认音量</span>
           </div>
           <div className="row wrap exam-start">
             <button
@@ -178,7 +169,7 @@ function Lobby({ id, qs }: { id: string; qs: Question[] }) {
               }}
             >
               <Clock3 />
-              开始限时考试
+              开始限时作答
             </button>
             <button
               className="btn secondary"
@@ -197,8 +188,8 @@ function Lobby({ id, qs }: { id: string; qs: Question[] }) {
             day={Number(id.slice(4))}
             extra={{
               file: catalog.tests[id].download,
-              action: '保存本周试卷和录音',
-              done: '周测材料已存好',
+              action: '保存周测试卷和录音',
+              done: '周测材料已保存',
             }}
           />
         )}
@@ -206,9 +197,9 @@ function Lobby({ id, qs }: { id: string; qs: Question[] }) {
           <>
             <p className="small muted">
               {scores.length
-                ? '这份卷已做过。再次作答会保留历史分，备考记录只取第一次交卷。'
-                : '自由练习也会留下首次作答记录。限时作答时，站内查词和伴学暂时关闭。'}
-              {id === 'N1' && 'A 卷部分词汇与进阶练习相同。练过这些词，可以选 B 卷或 C 卷。'}
+                ? '重做会保留历次成绩，备考记录只统计首次交卷。'
+                : '自由练习也算首次作答。限时作答期间，查词和伴学暂停使用。'}
+              {id === 'N1' && 'A 卷考查的 25 个词都在「N1 词汇加练」中。练过后可先选 B 卷或 C 卷。'}
             </p>
             <Downloads compact paper={id} day={100} />
           </>
@@ -216,7 +207,7 @@ function Lobby({ id, qs }: { id: string; qs: Question[] }) {
         {blocks.map((b, i) => (
           <div key={i} className="exam-block">
             <b>
-              {i + 1}. {b.name}　{b.minutes} 分钟
+              第 {i + 1} 场　{b.name}（{b.minutes} 分钟）
             </b>
             <p className="muted">
               {[...new Set(qs.filter((q) => b.banks.includes(q.bank)).map((q) => q.type))].join('、')}
@@ -224,29 +215,29 @@ function Lobby({ id, qs }: { id: string; qs: Question[] }) {
           </div>
         ))}
         {boss ? (
-          <p>答错的题会放进错题本。没听完的录音可以在成绩单里单独找出来。</p>
+          <p>错题自动收进错题本。可在成绩单中筛选没听完的题。</p>
         ) : (
           <p>
-            按各分项答对比例折算练习分，每项须达{' '}
+            练习分按各项正确率折算。各项最低分为{' '}
             {estimate.parts.map((t) => t.name + ' ' + t.min + '/' + t.max).join('，')}
-            。正式考试另有计分方式，练习分仅作参考。
+            。正式考试计分方式不同，练习分仅供参考。
           </p>
         )}
         <div className="soft">
-          <b>限时模式</b>
+          <b>限时作答</b>
           <p>
-            各场单独计时，交卷后不能返回。离开或刷新页面仍会计时。
+            每场单独计时，交卷后不能返回。离开或刷新页面仍会计时。
             {isFull(id)
-              ? '听解连续播放 55 分钟，包含预读与答题时间。重开后要点「继续收听」，录音会跟上当前进度。'
-              : '听力材料完整播放一次。'}
+              ? '听解连播 55 分钟，含预读和作答时间。重新打开页面后，点「继续收听」从当前进度播放。'
+              : '每段听力录音只完整播放一次。'}
             {!boss && '场间可休息。'}
-            {!isFull(id) && !boss ? '精练卷题量较少，时限沿用对应级别的科目时长。' : ''}
+            {!isFull(id) && !boss ? '本卷题量较少，时限与同级考试一致。' : ''}
           </p>
-          <b>自由模式</b>
-          <p>不计时，可以反复听、跨科目回看、随时继续。</p>
+          <b>自由练习</b>
+          <p>不限时，可重听录音、回看各科试题，随时继续作答。</p>
         </div>
       </section>
-      {incomplete && <p className="soft">有一份历史答卷不完整，已保留原始记录，暂不能核对答案。</p>}
+      {incomplete && <p className="soft">有一份旧答卷不完整，暂时无法核对答案。原记录已保留。</p>}
       {scores.length > 0 && (
         <section className="paper pad stack">
           <h2>历史成绩</h2>
@@ -257,11 +248,12 @@ function Lobby({ id, qs }: { id: string; qs: Question[] }) {
               onClick={() => go('result/' + id + '/' + sc.at)}
             >
               <span>
-                {new Date(sc.at).toLocaleString('zh-CN')} · {sc.sitting.timed ? '限时' : '自由'}
-                {boss && !sc.sitting.weekly && ' · 旧版'}
+                {new Date(sc.at).toLocaleString('zh-CN', { dateStyle: 'long', timeStyle: 'short' })}（
+                {sc.sitting.timed ? '限时' : '自由练习'}
+                {boss && !sc.sitting.weekly && '，旧版'}）
               </span>
               <b>
-                {sc.score} / {max} <ChevronRight />
+                {sc.score}/{max} <ChevronRight />
               </b>
             </button>
           ))}
@@ -380,11 +372,11 @@ function ExamRun({
   if (a.break)
     return (
       <section className="narrow paper pad stack">
-        <h2>上一场已交卷，休息一下</h2>
+        <h2>场间休息</h2>
         <p>
-          下一场为{block.name}，共 {indices.length} 题。点击开始后计时 {block.minutes} 分钟。
+          上一场已交卷。下一场是{block.name}，共 {indices.length} 题，开始后计时 {block.minutes} 分钟。
         </p>
-        {isFull(a.id) && <p>开始后自动连播并按录音切题。检查声音，留在此页。刷新只会恢复当前时间点。</p>}
+        {isFull(a.id) && <p>请先试音，开始后留在本页。题目随录音自动切换，刷新后只能从当前进度收听。</p>}
         <AudioButton label="考前试音" text={standard.check} />
         <button
           className="btn primary"
@@ -426,7 +418,7 @@ function ExamRun({
           </button>
           <h2>
             {examName(a.id)}　{a.timed ? (a.id.startsWith('boss') ? '限时' : block.name) : '自由练习'}
-            {a.id.startsWith('boss') && !a.weekly && ' · 旧版'}
+            {a.id.startsWith('boss') && !a.weekly && '（旧版）'}
           </h2>
         </div>
         <div className="row">
@@ -445,7 +437,8 @@ function ExamRun({
         <section className="paper pad stack">
           <div className="row split">
             <strong>
-              第 {a.index + 1} 题 <span className="muted">/ {qs.length}</span>
+              第 {a.index + 1}
+              <span className="muted">/{qs.length}</span> 题
             </strong>
             <button
               className="link"
@@ -458,12 +451,12 @@ function ExamRun({
               }
             >
               <Flag />
-              {a.flagged.includes(a.index) ? '取消标记' : '标记回看'}
+              {a.flagged.includes(a.index) ? '取消标记' : '标记'}
             </button>
           </div>
           {changedClock(a, track) && (
             <p className="feedback warn" role="status">
-              听解录音已更新。答案和计时都保留，本次只计练习分。
+              听解录音已更新。答案和计时不变，本次只计练习分。
             </p>
           )}
           {continuous && (
@@ -515,7 +508,7 @@ function ExamRun({
           <div className="row split">
             <b>答题卡</b>
             <span className="muted">
-              {done} / {indices.length}
+              已答 {done}/{indices.length} 题
             </span>
           </div>
           <progress value={done} max={indices.length} />
@@ -535,7 +528,7 @@ function ExamRun({
               </button>
             ))}
           </div>
-          <p className="small muted">绿底已答 · 红角待查 · 随答随存</p>
+          <p className="small muted">绿底表示已答，红角表示已标记。答案自动保存。</p>
         </aside>
       </div>
       {confirm && (
@@ -543,13 +536,13 @@ function ExamRun({
           <div className="stack">
             {missingAudio.length > 0 && (
               <p className="warning">
-                有 {missingAudio.length} 段录音没听完。现在交卷可以看分数，这次不收周测纪念章。
+                还有 {missingAudio.length} 段录音没听完。现在交卷可查看成绩，无法获得本次周测纪念章。
               </p>
             )}
             <p>
-              已答 {done} 题，尚有 <b>{indices.length - done} 题未作答</b>，标记{' '}
+              已答 {done} 题，<b>{indices.length - done} 题未答</b>，已标记{' '}
               {indices.filter((i) => a.flagged.includes(i)).length}{' '}
-              题。未答按错题计分，提交后本场答案无法更改。
+              题。未答按错题计分，提交后无法修改本场答案。
             </p>
             <div className="row wrap">
               <button
@@ -637,17 +630,17 @@ function Result({ id, time, qs }: { id: string; time: number; qs: Question[] }) 
       }}
     >
       <div className="page-title">
-        <h2>{examName(id)} · 成绩单</h2>
+        <h2>{examName(id)} 成绩单</h2>
         <button className="link" onClick={() => go('exam/' + id)}>
-          试卷与历史成绩 <ChevronRight />
+          查看历次成绩 <ChevronRight />
         </button>
       </div>
       <section className="paper pad stack">
         <div className="row split wrap">
           <div>
-            <span className="eyebrow">{a.timed ? '限时' : '自由'} · 练习分</span>
+            <span className="eyebrow">练习分（{a.timed ? '限时' : '自由练习'}）</span>
             <h1 data-testid="score">
-              {g.score} / {g.perfect}
+              {g.score}/{g.perfect}
             </h1>
           </div>
           <div>
@@ -659,11 +652,11 @@ function Result({ id, time, qs }: { id: string; time: number; qs: Question[] }) 
                     ? '限时记录不完整'
                     : '自由练习'
                 : g.passed
-                  ? '达到练习线'
-                  : '继续加练'}
+                  ? '达到参考线'
+                  : '未达参考线'}
             </b>
             <p>
-              答对 {g.right} / {qs.length} · 总线 {g.min}
+              答对 {g.right}/{qs.length} 题，总分参考线 {g.min} 分
             </p>
           </div>
         </div>
@@ -672,7 +665,7 @@ function Result({ id, time, qs }: { id: string; time: number; qs: Question[] }) 
             <div className="row split">
               <b>{part.name}</b>
               <span className={part.passed ? 'good' : 'warning'}>
-                {part.points} / {part.max} · 底线 {part.min}
+                {part.points}/{part.max} 分（最低 {part.min} 分）
               </span>
             </div>
             <progress value={part.points} max={part.max} />
@@ -699,20 +692,20 @@ function Result({ id, time, qs }: { id: string; time: number; qs: Question[] }) 
                         a.answers[i] === 0 &&
                         (q.bank !== '听力' || a.played.includes(i)),
                     ).length
-                  }{' '}
-                  / 7　认读 {qs.filter((q, i) => q.bank === '词汇' && a.answers[i] === 0).length} / 7
+                  }
+                  /7　词汇 {qs.filter((q, i) => q.bank === '词汇' && a.answers[i] === 0).length}/7
                 </p>
                 <p>
-                  听完 {qs.filter((q, i) => q.bank === '听力' && a.played.includes(i)).length} / 2 段
+                  听完 {qs.filter((q, i) => q.bank === '听力' && a.played.includes(i)).length}/2 段
                   {!eligible
-                    ? '。有未答或没听完的题，保留练习分，新情境只统计听完的听力题。'
+                    ? '。有题目未答或录音没听完，本次保留练习分。情境题中的听力须听完才计入答对数。'
                     : sc.passed
-                      ? '。已收下这周的纪念章。'
-                      : '。看看还有哪一句没听明白。'}
+                      ? '。已获得本周纪念章。'
+                      : '。可在下方查看错题解析。'}
                 </p>
               </>
             ) : (
-              <p>旧版周测 · 按当时的题目和结果保留。</p>
+              <p>旧版周测保留原题和成绩。</p>
             )}
             {sc.passed && <PinBack key={id} day={Number(id.slice(4))} />}
             <button className="link" onClick={() => go('exam/weekly')}>
@@ -723,16 +716,14 @@ function Result({ id, time, qs }: { id: string; time: number; qs: Question[] }) 
         {isFull(id) && (
           <>
             <p className="soft">
-              {firstPaper(p, id)?.at === sc.at ? '首次交卷' : '已见材料 · 重做'}
-              {a.timed
-                ? '　已记录完整播放 ' + playedThrough(a) + ' / 30 题。'
-                : '　自由练习，未按限时条件测试。'}
+              {firstPaper(p, id)?.at === sc.at ? '首次交卷' : '再次作答'}
+              {a.timed ? '，听解完整播放 ' + playedThrough(a) + '/30 题。' : '，自由练习不计入限时记录。'}
               {a.trackChanged
-                ? '答题期间听解录音有更新，这次保留练习分，不计入独立限时记录。'
+                ? '作答期间听解录音有更新，本次只计练习分。'
                 : a.timed && playedThrough(a) < 30
-                  ? '跳转、断音或旧记录缺少播放信息，不计入独立限时记录。'
+                  ? '部分录音未完整播放或缺少播放记录，本次不计入限时对比。'
                   : a.timed && !eligible
-                    ? '试卷中有未答题，暂不判定是否达到练习线。'
+                    ? '有题目未答，暂不评定是否达到参考线。'
                     : ''}
             </p>
             <button className="link" onClick={() => go('readiness')}>
@@ -741,16 +732,16 @@ function Result({ id, time, qs }: { id: string; time: number; qs: Question[] }) 
           </>
         )}
         <p className="small muted">
-          这里按各项答对的比例计算练习分。正式考试另有计分方法。
+          练习分按各项正确率折算，正式考试的计分方式不同。
           {isFull(id) &&
             playedThrough(a) < 30 &&
-            '练习分包含未完整播放就答对的题，备考记录里的听力正确数不含这些题。'}
+            '听力题答对就计入练习分，备考记录只统计完整播放且答对的题。'}
         </p>
         {g.right < qs.length ? (
           <div className="feedback warn">
-            <b>优先补强 · {g.byType[0].type}</b>
+            <b>建议练习　{g.byType[0].type.replace(' · ', '　')}</b>
             <p>
-              该题型答对 {g.byType[0].hits} / {g.byType[0].total}。{adviceFor(qs[g.byType[0].indices[0]])}
+              答对 {g.byType[0].hits}/{g.byType[0].total} 题。{adviceFor(qs[g.byType[0].indices[0]])}
             </p>
             <button
               className="link"
@@ -759,12 +750,12 @@ function Result({ id, time, qs }: { id: string; time: number; qs: Question[] }) 
                 review.current?.scrollIntoView()
               }}
             >
-              看这类题的解析 <ChevronRight />
+              查看这类题的解析 <ChevronRight />
             </button>
           </div>
         ) : (
           <p className="good">
-            <Check /> 本卷全部答对。试着脱稿复述听力中最难的一段。
+            <Check /> 全部答对
           </p>
         )}
         <div className="row wrap">
@@ -774,7 +765,7 @@ function Result({ id, time, qs }: { id: string; time: number; qs: Question[] }) 
           </button>
           <button className="btn primary" onClick={() => go('exam')}>
             <Trophy />
-            返回考场
+            返回试卷列表
           </button>
         </div>
       </section>
@@ -784,7 +775,9 @@ function Result({ id, time, qs }: { id: string; time: number; qs: Question[] }) 
           <select aria-label="解析筛选" value={filter} onChange={(e) => change(e.target.value)}>
             {['全部', '错题', ...(unheard.length ? ['没听完'] : []), ...g.byType.map((t) => t.type)].map(
               (t) => (
-                <option key={t}>{t}</option>
+                <option key={t} value={t}>
+                  {t.replace(' · ', '　')}
+                </option>
               ),
             )}
           </select>
@@ -805,7 +798,7 @@ function Result({ id, time, qs }: { id: string; time: number; qs: Question[] }) 
             <QuestionCard q={qs[i]} orderSeed={paperSeed(a, i)} answer={a.answers[i]} reveal />
             {isFull(id) && (
               <button className="btn secondary" onClick={() => go(remedialPath(id, i + 1))}>
-                {i < 45 ? '换句话再练' : i < 71 ? '圈出原文依据' : '重听关键原话'} <ArrowRight />
+                {i < 45 ? '换个例句练习' : i < 71 ? '找出原文依据' : '重听关键句'} <ArrowRight />
               </button>
             )}
             <div className="row split">
@@ -836,8 +829,8 @@ function InvalidPaper() {
   const { go } = useApp()
   return (
     <section className="narrow paper pad stack">
-      <h1>答卷和试题对不上</h1>
-      <p>这份进度已保留。若有之前导出的备份，可以在工具里选择「备份与恢复」。</p>
+      <h1>答卷与试题不匹配</h1>
+      <p>作答进度已保留。如有备份，可在「备份与恢复」中导入。</p>
       <button className="btn secondary" onClick={() => go('exam')}>
         查看其他试卷
       </button>

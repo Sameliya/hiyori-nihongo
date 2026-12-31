@@ -3,6 +3,7 @@
 import { createHash } from 'node:crypto'
 import { uploadSchema, follows } from './pilot-fields.mjs'
 import { summarizeOnline } from './pilot-summary.mjs'
+import { queryPlan } from './sql.mjs'
 
 const minute = 60_000,
   day = 1440 * minute
@@ -11,7 +12,8 @@ const reply = (status, error) => ({ status, body: { error } })
 const ack = (revision) => ({ status: 200, body: { ok: true, revision } })
 const nowValid = (n) => Number.isSafeInteger(n) && n >= 0 && n < 8640000000000000 - 60 * day
 export function createPilotService(db) {
-  db.exec(`
+  if (db.dialect !== 'postgres')
+    db.exec(`
  CREATE TABLE IF NOT EXISTS pilot_records (
    id TEXT PRIMARY KEY, writer TEXT UNIQUE NOT NULL,
    registered INTEGER NOT NULL, anchor INTEGER NOT NULL, expires INTEGER NOT NULL,
@@ -25,7 +27,9 @@ export function createPilotService(db) {
  `)
   const remove = db.prepare('DELETE FROM pilot_records WHERE id=?')
   const revoked = db.prepare('SELECT 1 FROM pilot_erased WHERE id=?')
-  const remember = db.prepare('INSERT OR IGNORE INTO pilot_erased(id,expires) VALUES(?,?)')
+  const remember = db.prepare(
+    'INSERT INTO pilot_erased(id,expires) VALUES(?,?) ON CONFLICT(id) DO NOTHING',
+  )
   const find = db.prepare('SELECT * FROM pilot_records WHERE id=?')
   const writerExists = db.prepare('SELECT 1 FROM pilot_records WHERE writer=?')
   const insert = db.prepare(
@@ -35,30 +39,44 @@ export function createPilotService(db) {
   const live = db.prepare('SELECT anchor,payload FROM pilot_records WHERE registered<=? AND expires>?')
   const expireRows = db.prepare('DELETE FROM pilot_records WHERE expires<=?')
   const expireRevocations = db.prepare('DELETE FROM pilot_erased WHERE expires<=?')
+  function* removeExpired(now) {
+    yield expireRows.run(now)
+    yield expireRevocations.run(now)
+  }
   function purge(now = Date.now()) {
     if (!nowValid(now)) throw Error('无效的清理时间')
-    expireRows.run(now)
-    expireRevocations.run(now)
+    return queryPlan(db, function* () {
+      yield* removeExpired(now)
+    })
   }
   function summary(now = Date.now()) {
     if (!nowValid(now)) throw Error('无效的汇总时间')
-    const rows = live.all(now, now).map(({ anchor, payload }) => ({ anchor, data: JSON.parse(payload) }))
-    return summarizeOnline(rows, now)
+    return queryPlan(
+      db,
+      function* () {
+        const rows = yield live.all(now, now)
+        return summarizeOnline(
+          rows.map(({ anchor, payload }) => ({ anchor, data: JSON.parse(payload) })),
+          now,
+        )
+      },
+      { readOnly: true },
+    )
   }
-  function write(secret, report, now) {
+  function* write(secret, report, now) {
     const id = report.id
     if (secret === id) return reply(403, 'credential')
-    if (revoked.get(id)) return reply(410, 'withdrawn')
-    const old = find.get(id)
+    if (yield revoked.get(id)) return reply(410, 'withdrawn')
+    const old = yield find.get(id)
     if (old && old.writer !== secret) return reply(403, 'credential')
     // Omit the receipt ID from the payload. The anonymous key only exists as
     // a table index, unrelated to the manual export's per-enrollment UUID.
     const { id: _, ...data } = report
     const serialized = JSON.stringify(data)
     if (!old) {
-      if (writerExists.get(secret)) return reply(409, 'duplicate')
+      if (yield writerExists.get(secret)) return reply(409, 'duplicate')
       const anchor = now - data.elapsed * minute
-      insert.run(
+      yield insert.run(
         id,
         secret,
         now,
@@ -78,7 +96,7 @@ export function createPilotService(db) {
       // Rounding a timestamp to minutes accounts for at most one minute.
       if (data.elapsed * minute > now - old.anchor + 2 * minute || !follows(prev, data))
         return reply(409, 'conflict')
-      update.run(data.revision, serialized, id)
+      yield update.run(data.revision, serialized, id)
     }
     return ack(data.revision)
   }
@@ -99,23 +117,17 @@ export function createPilotService(db) {
       (typeof body !== 'object' || Array.isArray(body) || Object.keys(body).length)
     )
       return reply(400, 'record')
-    db.exec('BEGIN IMMEDIATE')
-    try {
-      purge(now)
-      let res
+    return queryPlan(db, function* () {
+      yield* removeExpired(now)
       if (method === 'DELETE') {
         // A late first POST must not recreate a participant after withdrawal.
         // A tombstone stores only the erasure digest and a short expiry.
-        remove.run(secret)
-        remember.run(secret, now + 38 * day)
-        res = { status: 200, body: { ok: true, deleted: true } }
-      } else res = write(secret, report, now)
-      db.exec('COMMIT')
-      return res
-    } catch (e) {
-      db.exec('ROLLBACK')
-      throw e
-    }
+        yield remove.run(secret)
+        yield remember.run(secret, now + 38 * day)
+        return { status: 200, body: { ok: true, deleted: true } }
+      }
+      return yield* write(secret, report, now)
+    })
   }
   return { handle, summary, purge }
 }

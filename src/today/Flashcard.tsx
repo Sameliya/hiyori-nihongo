@@ -9,7 +9,8 @@ import { AudioButton } from '../ui/AudioButton'
 import { AudioSequence } from '../ui/AudioSequence'
 import { listeningPaper, ReviewListening } from '../ui/ReviewListening'
 import type { Ticket } from './schema'
-import { gradeToday } from './plan'
+import { gradeToday, checkForCard, priorityChecks } from './plan'
+import { checkpointPath } from '../checkpoint/engine'
 
 const labels = ['忘记', '困难', '记住', '轻松']
 function interval(card: Flash, score: Grade) {
@@ -22,7 +23,7 @@ function interval(card: Flash, score: Grade) {
       : Math.round(minutes / 1440) + ' 天'
 }
 export function Flashcard({ card, pack }: { card: Flash; pack: Extract<Ticket, { kind: 'cards' }> }) {
-  const { p, open, confirm, locked } = useApp()
+  const { p, go, open, confirm, locked } = useApp()
   const [shown, reveal] = useState(false)
   const [busy, saving] = useState(false)
   const [warning, warn] = useState('')
@@ -43,15 +44,14 @@ export function Flashcard({ card, pack }: { card: Flash; pack: Extract<Ticket, {
     const ok = await confirm((d) => {
       changed = gradeToday(d, pack.cards[index], score, (when - started.current) / 1000, when)
     })
-    if (!ok || !changed)
-      warn(ok ? '这张卡在另一页更新过了。请重新打开今日回想。' : '这次没有保存，请再试一次。')
+    if (!ok || !changed) warn(ok ? '这张卡已在另一页更新，请重新打开今日复习。' : '保存失败，请重试。')
     saving(false)
   }
 
   return (
     <article className="today-flash stack">
       <div className="today-byline">
-        <span>{card.kind}</span>第 {index + 1} / {pack.cards.length} 张
+        <span>{card.kind}</span>第 {index + 1}/{pack.cards.length} 张
       </div>
       {paper && source ? (
         <ReviewListening
@@ -80,12 +80,19 @@ export function Flashcard({ card, pack }: { card: Flash; pack: Extract<Ticket, {
         <>
           <p>
             {card.kind === '单词'
-              ? '读出这个词，再想想它是什么意思。'
+              ? '先想读音和词义。'
               : card.kind === '错题'
-                ? '先自己答一次，翻面再看当时的选择。'
-                : '先在心里答一遍。'}
+                ? '先答一次，再看上次的答案。'
+                : '先想想答案。'}
           </p>
-          <button className="btn primary" onClick={() => reveal(true)}>
+          <button
+            className="btn primary"
+            onClick={() => {
+              const check = checkForCard(priorityChecks(p, Date.now()).pending, card)
+              if (check) go(checkpointPath(check.day, check.phase))
+              else reveal(true)
+            }}
+          >
             <Eye />
             显示答案
           </button>
@@ -99,18 +106,18 @@ export function Flashcard({ card, pack }: { card: Flash; pack: Extract<Ticket, {
             )}
             {source && (
               <>
-                <p>上次写的是「{source.given}」</p>
+                <p>上次作答「{source.given}」</p>
                 {!source.solved && (
                   <button className="link" onClick={() => open('错题', source.id)}>
                     <RotateCcw />
-                    去订正原题
+                    订正原题
                   </button>
                 )}
               </>
             )}
           </div>
           <div>
-            <p className="today-rule">想起来了吗？选一项，约好下次回想的时间。</p>
+            <p className="today-rule">按记忆情况自评，安排下次复习。</p>
             <div className="today-grade">
               {labels.map((label, i) => (
                 <button key={label} disabled={locked || busy} onClick={() => void rate((i + 1) as Grade)}>
@@ -119,7 +126,7 @@ export function Flashcard({ card, pack }: { card: Flash; pack: Extract<Ticket, {
                 </button>
               ))}
             </div>
-            {source && !source.solved && <small>评价只安排复习，原题仍要在错题本里订正。</small>}
+            {source && !source.solved && <small>自评只调整复习时间。请到错题本订正原题。</small>}
           </div>
           {warning && <p role="alert">{warning}</p>}
         </>

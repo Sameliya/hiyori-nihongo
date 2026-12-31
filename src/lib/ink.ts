@@ -156,7 +156,7 @@ export function assessBlindWriting(input: Drawing, expected: Drawing, smallKana 
       best !== i && errors[best] < 9 && errors[best] + 4 < errors[i]
         ? '笔顺可能颠倒了，这一笔更接近范字的第 ' + (best + 1) + ' 笔。'
         : reason
-    return { ok: false, stroke: i, overlay, note: '第 ' + (i + 1) + ' 笔 · ' + comment }
+    return { ok: false, stroke: i, overlay, note: '第 ' + (i + 1) + ' 笔，' + comment }
   }
   // Check how strokes meet after normalisation. In コ the base stops by the
   // first stroke's end; in ユ it continues visibly beyond that junction.
@@ -171,7 +171,7 @@ export function assessBlindWriting(input: Drawing, expected: Drawing, smallKana 
           ok: false,
           stroke: i,
           overlay,
-          note: '第 ' + (i + 1) + ' 笔 · 收笔要靠近第 ' + (j + 1) + ' 笔的末端。',
+          note: '第 ' + (i + 1) + ' 笔，收笔要靠近第 ' + (j + 1) + ' 笔的末端。',
         }
       if (wanted > 20 && observed < 7)
         return {
@@ -181,7 +181,7 @@ export function assessBlindWriting(input: Drawing, expected: Drawing, smallKana 
           note:
             '第 ' +
             (i + 1) +
-            ' 笔 · 收笔和第 ' +
+            ' 笔，收笔和第 ' +
             (j + 1) +
             ' 笔挤在了一起，往' +
             toward(from, end) +

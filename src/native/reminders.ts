@@ -1,7 +1,9 @@
 import { readRecord } from '../lib/domains'
+import { canCheck, checkpointStatus } from '../checkpoint/engine'
+import { latest } from '../checkpoint/schema'
 import { dutyKey, dutyPath, readDuty, shiftDue } from '../duty/record'
-import { flashKey, nodeDue, scheduledCard } from '../knowledge/schedule'
-import type { Profile } from '../lib/profile'
+import { flashKey, nodeDue, scheduledCard, lessonTopic, topicKey } from '../knowledge/schedule'
+import { dateKey, type Profile } from '../lib/profile'
 import { slips } from '../pilot/slips'
 import { transferPlan } from '../pilot/transfer'
 import { chapters } from '../story/chapters'
@@ -13,7 +15,7 @@ export const disabled: Choices = { call: false, note: false, review: false }
 const messages = {
   call: ['有一通回电', '值班时留下的电话，现在可以回了。'],
   note: ['七日纸条', '上次听懂的那句话，换个场景还能听懂吗？'],
-  review: ['今日回想', '有学过的内容到期了，来试着回想一下。'],
+  review: ['今日复习', '有学过的内容到期了，来试着回想一下。'],
 }
 
 // Only allow known, internal study destinations from either notification provider.
@@ -55,17 +57,38 @@ export function planReminders(p: Profile, choices: Choices, now = Date.now(), sl
     }
   if (choices.note)
     for (const { slip, due, row } of transferPlan(p, now).inbox) {
-      if (!row?.first) add('note', due, 'transfer/' + slip.day)
+      if (
+        !row?.first &&
+        (row?.shown != null || p.checkpoints?.[slip.day]?.passedAt == null || !choices.review)
+      )
+        add('note', due, 'transfer/' + slip.day)
     }
   if (choices.review) {
+    const reserved = new Set<string>()
+    const today = dateKey(now)
+    for (const [id, record] of Object.entries(p.checkpoints ?? {})) {
+      if (!canCheck(p, Number(id))) continue
+      const status = checkpointStatus(p, Number(id), now)
+      add('review', status.nextAt, 'today')
+      const previous = latest(record.week) ?? latest(record.tomorrow)
+      const topic = lessonTopic(Number(id))
+      if (topic && (status.due || (previous && previous.at <= now && dateKey(previous.at) === today)))
+        reserved.add(topicKey(topic))
+    }
+    // A missed transfer can set FSRS Again for a minute later. The station
+    // does not offer an immediate retry; don't notify for that hidden card.
+    function dueForReview(key: string | undefined, at: number) {
+      if (!Number.isFinite(at) || (key && reserved.has(key) && dateKey(at) === today)) return
+      add('review', at, 'today')
+    }
     const covered = new Set<string>()
     for (const card of Object.values(p.cards)) {
       const key = flashKey(card)
       if (key) covered.add(key)
-      add('review', Date.parse(scheduledCard(p, card).memory.due), 'today')
+      dueForReview(key, Date.parse(scheduledCard(p, card).memory.due))
     }
     for (const [key, node] of Object.entries(p.knowledge?.nodes ?? {}))
-      if (!covered.has(key)) add('review', nodeDue(node), 'today')
+      if (!covered.has(key)) dueForReview(key, nodeDue(node))
   }
   return [...list.values()].sort((a, b) => a.at - b.at || a.id - b.id).slice(0, 32)
 }

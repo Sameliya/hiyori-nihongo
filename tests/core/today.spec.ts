@@ -31,7 +31,7 @@ const yesterday = now - 86400000
 const read = (page: Page): Promise<Profile> =>
   page.evaluate(() => JSON.parse(localStorage.getItem('hiyori.v1') || '{}'))
 const tap = (page: Page, name: string) => page.getByRole('button', { name, exact: true }).tap()
-const done = (page: Page) => expect(page.getByRole('heading', { name: '今天已收好' })).toBeVisible()
+const done = (page: Page) => expect(page.getByRole('heading', { name: '今日复习已完成' })).toBeVisible()
 const fit = async (page: Page) =>
   expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBe(0)
 
@@ -57,19 +57,23 @@ test('第一课入队后离线翻卡、刷新和收好，今天不再强制添�
   await context.clock.setFixedTime(now)
   await page.goto('/#today')
   await expect(page.locator('.status-dot.ready')).toBeAttached()
-  await tap(page, '去学第一课')
-  await tap(page, '看参考思路')
-  await tap(page, '学完新知，加入复习')
+  await expect(page.locator('.today-head small')).toHaveText(
+    new Date(now).toLocaleDateString('zh-CN', { year: 'numeric', month: 'long', day: 'numeric' }),
+  )
+  await expect(page.locator('.today-empty')).toHaveText('暂时没有要复习的内容')
+  await tap(page, '从第 1 站出发')
+  await page.locator('.learn-continue').tap()
+  await expect(page).toHaveURL(/#adventure\/1$/)
   // The first save is created after the profile lock is granted.
-  await expect.poll(async () => Object.keys((await read(page)).cards ?? {}).length).toBe(14)
+  await expect.poll(async () => Object.keys((await read(page)).cards ?? {}).length).toBe(7)
   await page.goto('/#journal')
   await page.locator('.today-link').tap()
   await expect(page).toHaveURL(/#today$/)
-  await expect(page.locator('.today-list')).toContainText('翻看 3 张卡')
+  await expect(page.locator('.today-list')).toContainText('复习 3 张卡')
   await fit(page)
   expect((await read(page)).today).toBeUndefined()
-  await tap(page, '开始回想')
-  await expect(page.locator('.today-flash')).toContainText('第 1 / 3 张')
+  await tap(page, '开始复习')
+  await expect(page.locator('.today-flash')).toContainText('第 1/3 张')
   const prior = await read(page)
   const task = prior.today!.tasks[0]
   expect(task.kind).toBe('cards')
@@ -100,7 +104,7 @@ test('第一课入队后离线翻卡、刷新和收好，今天不再强制添�
     expect(Object.values(saved.cards).filter((c) => c.memory.reps > 0)).toHaveLength(3)
     await context.clock.setFixedTime(now + 86400000)
     await page.reload()
-    await expect(page.getByRole('button', { name: '开始回想' })).toBeVisible()
+    await expect(page.getByRole('button', { name: '开始复习' })).toBeVisible()
   } finally {
     await context.setOffline(false)
   }
@@ -152,7 +156,7 @@ test('已有清单在断网时跳过未缓存的回电，定点回访不跳相�
     await page.reload()
     const choice = returnsFor(3)[0].accept[0]
     await page.locator('.visit-choices').getByRole('button', { name: choice, exact: true }).tap()
-    await expect(page.locator('.visit-feedback')).toContainText('第一遍就答对了')
+    await expect(page.locator('.visit-feedback')).toContainText('首次答对')
     await page.reload()
     await tap(page, '收进手帐')
     await expect(page.locator('.today-offline')).toBeVisible()
@@ -194,12 +198,12 @@ test('进入今日回投直接从写读音开始，词袋与同一张卡不会�
   enqueue(p, cue, yesterday)
   await load(page, p)
   await expect(page.locator('.today-list li')).toHaveCount(1)
-  await tap(page, '开始回想')
+  await tap(page, '开始复习')
   await expect(page.locator('.address-note strong')).toHaveText(w.term)
   await expect(page.locator('.delivery-preview')).toHaveCount(0)
   await page.getByLabel('填写假名').fill(w.reading)
   await tap(page, '核对')
-  await tap(page, '去听词投递')
+  await tap(page, '开始听词投信')
   // Check that the second pass is committed before restarting the page.
   const words = page.locator('.office-rack button')
   await expect(words).toHaveCount(3)
@@ -243,12 +247,12 @@ test('当天主动换到小报，重载后留在所选页，读完三封后接�
     r = type({ type: 'keep' })
   }
   await load(page, p)
-  await tap(page, '开始回想')
+  await tap(page, '开始复习')
   await expect(page.locator('.today-work #spelling')).toBeVisible()
   await tap(page, '今日清单')
   await page
     .locator('.today-list')
-    .getByRole('button', { name: /读小报的回信/ })
+    .getByRole('button', { name: /读小报回信/ })
     .tap()
   await expect(page.locator('.press-quote')).toContainText(issue.notes[0].news[0])
   await page.reload()
@@ -297,9 +301,12 @@ test('七天纸条排在一般任务前面，读过后能回看且未直接完�
   ).toBe(true)
   await note.tap()
   await tap(page, '打开纸条')
-  await page.locator('.slip-picks').getByText(slip.choices[slip.key], { exact: true }).tap()
+  await page
+    .locator('.slip-picks')
+    .getByText(slip.choices[slip.key].replace(' · ', '，'), { exact: true })
+    .tap()
   await tap(page, '确认答复')
-  await page.locator('.slip-result').getByRole('button', { name: '回到今天' }).tap()
+  await page.locator('.slip-result').getByRole('button', { name: '回到今日复习' }).tap()
   await tap(page, '读过的纸条')
   await expect(page.locator('.slip-book')).toContainText(slip.setting)
   const saved = await read(page)

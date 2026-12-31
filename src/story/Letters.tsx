@@ -14,8 +14,9 @@ import {
   Stamp,
 } from 'lucide-react'
 import { cx, dayPath, useApp } from '../lib/app'
-import { dayDone } from '../lib/profile'
-import { dayLabel, region } from '../lib/course'
+import { stationProgress } from '../station/progress'
+import { chapterLabel, stationPlace, stationTitle } from '../station/terminology'
+import { stationNumber, dayLabel, region } from '../lib/course'
 import { directory } from '../lib/resources'
 import { AudioButton } from '../ui/AudioButton'
 import { stop } from '../lib/voice'
@@ -56,14 +57,14 @@ export function Letters({ day }: { day?: number }) {
         </button>
         <button onClick={() => go('keepsakes')}>
           <Stamp />
-          已回信 {sent.length} / {chapters.length}
+          已回信 {sent.length}/{chapters.length}
           <ChevronRight />
         </button>
       </div>
       <div className="letter-cover">
         <div>
-          <p className="letter-meta">博多旅舍 · 田中老师的委托</p>
-          <h1>沿途来信</h1>
+          <p className="letter-meta">田中老师的委托</p>
+          <h1>旅途信箱</h1>
           <p>
             林在早餐桌上练了好多遍「初めまして」，说完却接不下去了。田中老师递给你们一本旧手帐，扉页上只写着一句话。
           </p>
@@ -72,7 +73,7 @@ export function Letters({ day }: { day?: number }) {
             和林、小晴一起出发。田中老师会把各地朋友的信转给你。把遇到的误会、当地的做法和你想问的话，留给下一位旅人。
           </p>
           <button className="post-primary" onClick={() => go(letterPath(next?.start ?? 100))}>
-            {next ? '拆下一封信' : '重读林的回信'} <ArrowRight />
+            {next ? '拆开下一封信' : '重读林的回信'} <ArrowRight />
           </button>
         </div>
         <Picture image="letter-coast" alt="驶过海边灯塔的列车" />
@@ -86,22 +87,28 @@ export function Letters({ day }: { day?: number }) {
       <div className="letter-list">
         {chapters.map((ch) => {
           const sealed = sent.includes(ch)
-          const count = directory.slice(ch.start - 1, ch.end).filter((c) => dayDone(p, c.day)).length
+          const count = directory
+            .slice(ch.start - 1, ch.end)
+            .filter((c) => stationProgress(p, c.day).cleared).length
           return (
             <button
               key={ch.id}
               onClick={() => go(letterPath(ch.start))}
               className={cx('mail-row', sealed && 'sealed')}
+              aria-description={sealed || count > 0 ? ch.sender : undefined}
             >
               <span className="mail-no">{chapterNumber(ch)}</span>
               <span>
                 <small>
-                  {ch.place}　·　第 {ch.start}–{ch.end} 课
+                  {stationPlace(ch.start)} {stationNumber(ch.start)}–{stationNumber(ch.end)} 站
                 </small>
                 <strong>{ch.title}</strong>
                 <small>
-                  {sealed ? '已收下 · ' + ch.item : ch.sender}
-                  {count > 0 ? '　已学 ' + count + ' 课' : ''}
+                  {sealed
+                    ? ch.item
+                    : count > 0
+                      ? '已通关 ' + count + '/' + (ch.end - ch.start + 1) + ' 站'
+                      : ch.sender}
                 </small>
               </span>
               {sealed ? <Stamp aria-label="已回信" /> : <ChevronRight />}
@@ -114,7 +121,7 @@ export function Letters({ day }: { day?: number }) {
           沿途委托 <ArrowRight />
         </button>
         <button onClick={() => go('advanced')}>
-          N1 词汇练习 <ArrowRight />
+          N1 词汇加练 <ArrowRight />
         </button>
       </div>
     </main>
@@ -176,19 +183,22 @@ function Envelope({ day }: { day: number }) {
           全部来信
         </button>
         <button onClick={() => go('journal/' + day)}>
-          <BookOpen />第 {day} 课手帐
+          <BookOpen />
+          {dayLabel(day)} 手帐
         </button>
       </div>
       <div className="letter-fold">
         <article className="letter-paper">
           <div className="letter-meta">
-            <span>
-              第 {chapterNumber(ch)} 章 · {ch.place}
-            </span>
+            <span>{chapterLabel(day)}</span>
             <span>{region(day).level}</span>
           </div>
           <h1>{ch.title}</h1>
-          <Picture image={'letter-' + ch.id} alt={ch.place + '的来信明信片'} className="letter-art" />
+          <Picture
+            image={'letter-' + ch.id}
+            alt={stationPlace(day) + '寄来的明信片'}
+            className="letter-art"
+          />
           <p>{ch.end === 100 ? handoffNote(p.drafts[handoffKey]) : ch.intro}</p>
           <div className="post-by">
             <MailOpen /> {ch.sender}
@@ -238,18 +248,16 @@ function Envelope({ day }: { day: number }) {
           <p>{ch.task.prompt}</p>
           {kind !== 'select' && !state.sent && (
             <small className="letter-meta">
-              {kind === 'pack'
-                ? '点选或拖入要带的物件，再点一次取回。'
-                : '依次点选。拖动上方的物件能换顺序，点一下取回。'}
+              {kind === 'pack' ? '点选或拖入物件，再点一次取回' : '依次点选，拖动排序，再点一次取回'}
             </small>
           )}
           {callback && (
             <details className="callback">
               <summary>
-                翻回第 {ch.callback} 课 · {directory[ch.callback! - 1].title}
+                回看{dayLabel(ch.callback!)} {stationTitle(ch.callback!)}
               </summary>
               <p>{callback.beats[ch.callback! - callback.start]}</p>
-              {postState(p, callback).sent && <p>随信物件 · {callback.item}</p>}
+              {postState(p, callback).sent && <p>随信附上{callback.item}</p>}
               {p.drafts['note:' + ch.callback] && <p>当时的笔记「{p.drafts['note:' + ch.callback]}」</p>}
               {p.drafts[memoKey(callback)] && <p>你写过「{p.drafts[memoKey(callback)]}」</p>}
               <button className="link" onClick={() => go(letterPath(ch.callback!))}>
@@ -310,22 +318,22 @@ function Envelope({ day }: { day: number }) {
                 <PawStamp play={animate.current} />
                 <button onClick={() => go('keepsakes/' + day)}>
                   <Picture image={'token-' + ch.id} alt="" />
-                  <span>{ch.item} · 已收下</span>
+                  <span>已收下{ch.item}</span>
                 </button>
               </div>
               <p>{ch.task.why}</p>
               <p>{ch.reply}</p>
               <small>
                 {state.failures ? '修改 ' + state.failures + ' 次' : '首次答对'}
-                {state.translation ? ' · 看过译文' : ''}
-                {state.hint ? ' · 用过提示' : ''}
+                {state.translation ? '，看过译文' : ''}
+                {state.hint ? '，用过提示' : ''}
               </small>
               <Postscript chapter={ch} />
               {!remaining && <DutyLink chapter={ch.id} source={day} />}
               <div className="letter-next">
                 {remaining ? (
                   <button className="link" onClick={() => go('adventure/' + remaining.day)}>
-                    去第 {remaining.day} 站 <ArrowRight />
+                    去{dayLabel(remaining.day)} <ArrowRight />
                   </button>
                 ) : (
                   <button className="link" onClick={() => go('keepsakes/' + day)}>
@@ -344,7 +352,7 @@ function Envelope({ day }: { day: number }) {
                 )}
                 {(handoff.underway || (!remaining && !handoff.completed)) && (
                   <button className="link" onClick={() => go(handoff.route)}>
-                    {handoff.underway ? '继续交接单 · 已办 ' + handoff.stage + '/3' : '办本章交接单'}
+                    {handoff.underway ? '继续交接（已办 ' + handoff.stage + '/3 件）' : '开始交接'}
                     <ArrowRight />
                   </button>
                 )}
@@ -371,7 +379,7 @@ function Envelope({ day }: { day: number }) {
                     )
                   }
                 >
-                  {next ? '下一章 · ' + next.place : '给林写一封信'}
+                  {next ? '下一章 ' + stationPlace(next.start) : '给林写一封信'}
                   <ArrowRight />
                 </button>
               </SeasonFork>
@@ -381,32 +389,32 @@ function Envelope({ day }: { day: number }) {
       </div>
       <section className="post-footer">
         <div className="post-heading">
-          <h2>这一章的足迹</h2>
+          <h2>本章足迹</h2>
           <span>
-            {dayLabel(day)} · {directory[day - 1].title}
+            {dayLabel(day)} {stationTitle(day)}
           </span>
         </div>
         <p>{currentBeat}</p>
         <div className="footsteps">
           {directory.slice(ch.start - 1, ch.end).map((l) => (
             <button
-              className={cx(dayDone(p, l.day) && 'sealed')}
+              className={cx(stationProgress(p, l.day).cleared && 'sealed')}
               aria-current={day === l.day ? 'step' : undefined}
               key={l.day}
               onClick={() => go(letterPath(l.day))}
             >
               {l.day}
-              {dayDone(p, l.day) && <Check />}
+              {stationProgress(p, l.day).cleared && <Check />}
             </button>
           ))}
         </div>
         <div className="post-nav">
           <button onClick={() => go(dayPath(day))}>
-            读第 {day} 课 <ArrowRight />
+            重温{dayLabel(day)} <ArrowRight />
           </button>
           {next ? (
             <button onClick={() => go(letterPath(next.start))}>
-              下一章 · {next.place} <ArrowRight />
+              下一封信（{stationPlace(next.start)}） <ArrowRight />
             </button>
           ) : (
             <button onClick={() => go('lesson/100/4/essay')}>
@@ -430,7 +438,7 @@ function Postscript({ chapter }: { chapter: Chapter }) {
       <textarea
         rows={2}
         maxLength={360}
-        placeholder="写下你还想追问的一句…"
+        placeholder="写下还想问的话"
         value={p.drafts[key] ?? ''}
         onChange={(e) => draft(key, e.target.value)}
       />

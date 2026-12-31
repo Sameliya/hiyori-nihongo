@@ -29,7 +29,8 @@ for (const [width, height] of [
       const choices = page.locator('.press-choices button')
       await page.goto('/#lesson/61/0')
       await page.locator('.status-dot.ready').waitFor()
-      await button(page, '沿途小报 · 再校对三句话').tap()
+      await page.locator('.grammar-block .learn-fold > summary').tap()
+      await button(page, '去小报校对三句').tap()
       await expect(page).toHaveURL('/#press/61')
       for (const [i, note] of issue.notes.entries()) {
         await expect(page.locator('.press-quote')).toHaveText(note.proof[0])
@@ -46,8 +47,8 @@ for (const [width, height] of [
         await button(page, note.proof[1]).tap()
         await expect(page.locator('.press-quote')).toHaveText(printed(note))
         if (i === 0) {
-          await button(page, '收藏并复习').tap()
-          await expect(button(page, '已收藏')).toBeVisible()
+          await button(page, '收藏并加入复习').tap()
+          await expect(button(page, '查看收藏')).toBeVisible()
           await expect
             .poll(async () => (await read(page)).cards[articleKey(61, 0)]?.front)
             .toBe(note.proof[0])
@@ -55,7 +56,7 @@ for (const [width, height] of [
         }
         await button(page, i === 2 ? '开印' : '下一段').tap()
       }
-      await expect(page.locator('.press-banner')).toContainText('校稿首答 2 / 3')
+      await expect(page.locator('.press-banner')).toContainText('校稿首答正确 2/3')
       const image = page.locator('.print-film img[src]')
       await expect(image).toBeVisible()
       await expect(image).toHaveClass(width === 320 ? '' : 'paw-film')
@@ -86,15 +87,15 @@ for (const [width, height] of [
         await expect(page.locator('.press-result')).toContainText(note.news[4])
         await button(page, i === 2 ? '收好回信' : '下一封信').tap()
       }
-      await expect(page.locator('.desk-printed')).toContainText('首答 2 / 3')
+      await expect(page.locator('.desk-printed')).toContainText('首答正确 2/3')
       await expect(page.locator('.published-note details')).toHaveCount(3)
       const result = await edition()
       expect(result.news.done.map((a) => a.first)).toEqual([2, 0, 0])
       expect(result.proof).toEqual(first.proof)
       await page.locator('.published-note summary').first().tap()
       await listenForMP3(page, button(page, '听这封来信').first())
-      await button(page, '备考记录').tap()
-      await expect(page.locator('.study-log')).toContainText(/小报回信\s*2 \/ 3/)
+      await button(page, 'N1 备考记录').tap()
+      await expect(page.locator('.study-log')).toContainText(/小报回信\s*2\/3/)
       await context.setOffline(false)
     },
   )

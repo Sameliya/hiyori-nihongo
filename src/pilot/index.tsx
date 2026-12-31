@@ -43,8 +43,8 @@ function Summary({ pilot, service }: { pilot: Pilot; service: boolean }) {
   return (
     <>
       <p>
-        {age >= 30 ? '30 天记录已结束。' : '加入当天算第 0 天，今天是第 ' + age + ' 天。'}已操作{' '}
-        {report.days.filter((d) => d.active).length} 天。
+        {age >= 30 ? '30 天记录期已结束。' : '加入当天为第 0 天，今天是第 ' + age + ' 天。'}共{' '}
+        {report.days.filter((d) => d.active).length} 天有操作。
       </p>
       {pilot.upload ? (
         <section className="pilot-mode">
@@ -53,7 +53,7 @@ function Summary({ pilot, service }: { pilot: Pilot; service: boolean }) {
             {now >= expiresAt(pilot, 7)
               ? '补传期已结束。'
               : !service
-                ? '此处暂时连不上内测服务。'
+                ? '暂时无法连接内测服务。'
                 : pilot.upload.failures >= resendLimit
                   ? '已暂停回传，未送达的记录存在本机。'
                   : pilot.upload.failures
@@ -75,16 +75,16 @@ function Summary({ pilot, service }: { pilot: Pilot; service: boolean }) {
       )}
       <dl className="pilot-numbers">
         <div>
-          <dt>首日第一站</dt>
+          <dt>首站进度（加入当天）</dt>
           <dd>
             {!first.fresh
-              ? '加入前已玩过'
+              ? '加入前已开始'
               : first.independent
                 ? '独立完成'
                 : first.finished
                   ? '已完成'
                   : first.step
-                    ? '到第 ' + first.step + ' 步'
+                    ? '第 ' + first.step + '/4 步'
                     : '未开始'}
           </dd>
         </div>
@@ -93,9 +93,9 @@ function Summary({ pilot, service }: { pilot: Pilot; service: boolean }) {
             <dt>第 {n} 天回访</dt>
             <dd>
               {age < n
-                ? '还没到'
+                ? '未到期'
                 : age === n
-                  ? '今天尚未结束'
+                  ? '统计中'
                   : report.days.some((d) => d.day === n && d.active)
                     ? '有操作'
                     : '没有操作'}
@@ -106,22 +106,22 @@ function Summary({ pilot, service }: { pilot: Pilot; service: boolean }) {
           <dt>七日新题</dt>
           <dd>
             {report.available.length
-              ? '已答 ' + answered.length + ' / ' + report.available.length
-              : '暂无符合条件的题'}
+              ? '已答 ' + answered.length + '/' + report.available.length
+              : '暂无可答题目'}
           </dd>
         </div>
         <div>
           <dt>无提示首答</dt>
           <dd>
             {clean.length
-              ? '答对 ' + clean.filter((a) => a.correct).length + ' / ' + clean.length
+              ? '答对 ' + clean.filter((a) => a.correct).length + '/' + clean.length
               : '暂无记录'}
           </dd>
         </div>
       </dl>
       <p>
-        回访按加入时区的自然日统计，只打开页面不算。七日新题从走完对应站算足 168
-        小时，加入前已开始的站不纳入内测。
+        回访按加入时所在时区的自然日统计，只打开页面不算。每站委托完成满 168
+        小时后，可答该站的七日新题。加入前已开始的站不纳入内测。
       </p>
     </>
   )
@@ -167,7 +167,7 @@ export function PilotSettings() {
         内测记录{' '}
         <span>
           {failed
-            ? '不可读'
+            ? '无法读取'
             : pilot?.upload
               ? '自动回传'
               : pilot
@@ -196,7 +196,7 @@ export function PilotSettings() {
             )}
           </section>
         )}
-        <p>自愿参加，最长 30 天。不参加也能玩全部关卡和七日新题。</p>
+        <p>内测自愿参加，最长 30 天。不参加也能体验全部关卡和七日新题。</p>
         <p>
           记下学习起点、每天到过的页面、最后停留处、有无操作、首站进度和七日新题的首答结果。用随机编号去重。
         </p>
@@ -208,7 +208,7 @@ export function PilotSettings() {
         ) : (
           <>
             <label>
-              目前的学习起点
+              学习起点
               <select value={level} onChange={(e) => choose(e.currentTarget.value as Group)}>
                 <option value="other">其他或暂不填写</option>
                 <option value="beginner">刚开始学日语</option>
@@ -216,7 +216,7 @@ export function PilotSettings() {
               </select>
             </label>
             <section className="pilot-mode">
-              <strong>只留在本机</strong>
+              <strong>仅在本机记录</strong>
               <p>不会自动发送。可以自行导出一份不含日期和时区的文件。</p>
               <button
                 type="button"
@@ -231,7 +231,7 @@ export function PilotSettings() {
         )}
         {(!pilot || pilot.upload) && !failed && !pending && (service || pilot?.upload) && (
           <section className="pilot-mode">
-            <strong>{pilot ? '回传范围' : '也可以选择自动回传'}</strong>
+            <strong>{pilot ? '回传范围' : '自动回传'}</strong>
             <p>
               把上述记录及前两章委托每一步的停留秒数、重听、看稿、提示、尝试次数，分批送到本站内测服务。只传相对时间，不传姓名和作答内容。
             </p>
@@ -275,7 +275,7 @@ export function PilotSettings() {
                   disabled={busy}
                   onClick={() => void update('exit')}
                 >
-                  确认退出并清除
+                  确认退出并清除内测记录
                 </button>
               </div>
             </>
@@ -296,7 +296,7 @@ export function PilotSettings() {
                 }}
               >
                 <Trash2 />
-                退出并清除记录
+                退出并清除内测记录
               </button>
             </>
           ))}

@@ -1,3 +1,4 @@
+import { feedbackLabel, activityLabel } from '../lib/feedbackLabels'
 import { useEffect, useRef, useState } from 'react'
 import {
   ArrowRight,
@@ -45,7 +46,7 @@ export function JapaneseInput({
   const { draft, p } = useApp()
   const value = p.drafts[id] || ''
   function convert(kata: boolean) {
-    if (!value.trim()) return notify('先输入罗马音，例如 watashi。')
+    if (!value.trim()) return notify('先输入罗马音，如 watashi。')
     let v = value.replace(/[a-zA-Z'-]+/g, (s) => (kata ? toKatakana(s) : toHiragana(s.toLowerCase())))
     if (v === value) v = kata ? toKatakana(v) : toHiragana(v)
     draft(id, v.slice(0, max))
@@ -83,7 +84,9 @@ export function JapaneseInput({
 function Clue({ result }: { result: ReturnType<typeof compareText> }) {
   return (
     <div className={'feedback ' + (result.exact ? 'ok' : 'warn')} role="status">
-      <strong>{result.exact ? '拼写正确' : `匹配度 ${result.score}% · ${result.distance} 处差异`}</strong>
+      <strong>
+        {result.exact ? '拼写正确' : `匹配度 ${result.score}%（${result.distance} 处差异）`}
+      </strong>
       {!result.exact && (
         <div>
           参考写法　<span lang="ja">{result.target}</span>
@@ -95,7 +98,7 @@ function Clue({ result }: { result: ReturnType<typeof compareText> }) {
           第 {v.index} 处　<del>{v.given || '漏写'}</del> → <b>{v.want || '删去'}</b>　{v.note}
         </p>
       ))}
-      {result.distance > 10 && <small>先逐一改完前 10 处，再提交看看。</small>}
+      {result.distance > 10 && <small>先改前 10 处，再提交。</small>}
     </div>
   )
 }
@@ -157,7 +160,7 @@ export function Dictation({
       {word && (
         <div className="row split wrap">
           <div>
-            <span className="eyebrow">根据词义或读音默写</span>
+            <span className="eyebrow">按词义或读音默写</span>
             <h2>{clue}</h2>
           </div>
           <AudioButton text={wordId(word)} label="听单词" speed={p.speed} />
@@ -168,14 +171,12 @@ export function Dictation({
           <p className="gap-sentence" lang="ja">
             {fill.prompt}
           </p>
-          <span className="muted small">空白处读 {mora(reading).length} 拍。只写缺少的部分。</span>
+          <span className="muted small">空白处共 {mora(reading).length} 拍，只填缺少的部分</span>
         </div>
       )}
       <JapaneseInput
         id={id}
-        placeholder={
-          word ? '写出单词，可用假名' : gap ? '填入漏掉的词或成分' : '写出你听到的这句话，可用假名'
-        }
+        placeholder={word ? '默写单词，可用假名' : gap ? '填入缺少的部分' : '听写整句，可用假名'}
       />
       <div className="row wrap">
         {result?.exact ? (
@@ -188,7 +189,7 @@ export function Dictation({
             {gap ? '检查填空' : word ? '提交默写' : '提交听写'}
           </button>
         )}
-        <span className="small muted">忽略标点和全半角，保留长短音与清浊。</span>
+        <span className="small muted">标点和全半角不计，注意长短音和清浊</span>
       </div>
       {result && (
         <div data-gap-answer={gap ? target : undefined}>
@@ -205,7 +206,9 @@ export function Dictation({
       {result && !result.exact && (
         <button
           className="link back"
-          onClick={() => open('伴学', '诊断', clue + ' · 我的答案 ' + value + ' · 目标 ' + target, d.day)}
+          onClick={() =>
+            open('伴学', '诊断', clue + '\n我的答案 ' + value + '\n参考答案 ' + target, d.day)
+          }
         >
           <MessageSquareText />
           分析错因
@@ -236,15 +239,15 @@ function WritingReport({ report, revise }: { report: Report; revise: (sentence?:
         <div className="row split wrap">
           <strong className="row">
             <ScanText size={18} />
-            离线结构提示
+            离线检查
           </strong>
           <span className="form-label">{ready ? '已找到结构线索' : '建议修改'}</span>
         </div>
-        <p className="scope-copy">仅检查形式，不代表语义全对。请自行核对人物、意思和语气。</p>
+        <p className="scope-copy">这里只检查形式。人物、意思和语气还要自己核对。</p>
         <div className="form-summary">
           <span>日文 {report.size} 字</span>
           <span>{details.length} 句</span>
-          {marked.length > 0 && <span>{marked.length} 句需再看</span>}
+          {marked.length > 0 && <span>{marked.length} 句待核对</span>}
         </div>
         {warnings.map((w) => (
           <p className="form-warning" key={w}>
@@ -256,19 +259,19 @@ function WritingReport({ report, revise }: { report: Report; revise: (sentence?:
             <b>任务要点</b>
             {evidence.map(({ title, match }) => (
               <div key={title} className="row split wrap">
-                <span>{title}</span>
-                <span>{match ? '见「' + match + '」' : '请核对是否用其他方式表达'}</span>
+                <span>{feedbackLabel(title)}</span>
+                <span>{match ? '见「' + match + '」' : '核对是否换了说法'}</span>
               </div>
             ))}
           </div>
         )}
         {matching && (
           <div className="translation-note">
-            <b>参考译文对照 · {matching.exact ? '与示例一致' : '核对用词和动作方向'}</b>
+            <b>{matching.exact ? '与示例一致' : '核对用词和动作方向'}</b>
             <p>
               {transfer.length
-                ? '两句都用到　' + transfer.join(' / ')
-                : '译法可以不同，先比较谁做了什么、有没有做。'}
+                ? '两句都用到「' + transfer.join('」「') + '」'
+                : '译法可以不同。请核对谁做了什么、有没有做。'}
             </p>
           </div>
         )}
@@ -301,7 +304,7 @@ function WritingReport({ report, revise }: { report: Report; revise: (sentence?:
           ))}
           {edited !== sentence && (
             <p className="edit-sample">
-              可试改为　<span lang="ja">{edited}</span>
+              参考改法　<span lang="ja">{edited}</span>
             </p>
           )}
           <p className="small muted">{highlight}</p>
@@ -310,7 +313,7 @@ function WritingReport({ report, revise }: { report: Report; revise: (sentence?:
       <div className="soft reference-writing">
         <div className="row split">
           <b>参考表达</b>
-          <AudioButton icon text={target} label="朗读参考" />
+          <AudioButton icon text={target} label="听参考表达" />
         </div>
         <Japanese text={target} />
         <p>{guidance}</p>
@@ -422,9 +425,9 @@ export function OutputTask({ d, type, next }: { d: Course; type: Output; next: (
               : type === '作文'
                 ? '主题短文'
                 : '限定语法'}
-          　·　建议 {minimum(d, type)} 字起
+          （建议 {minimum(d, type)} 字起）
         </span>
-        <h3 className="prompt">{task}</h3>
+        <h3 className="prompt">{activityLabel(task)}</h3>
       </div>
       {type === '作文' && (
         <p className="muted">
@@ -445,7 +448,7 @@ export function OutputTask({ d, type, next }: { d: Course; type: Output; next: (
             </p>
           </details>
           <label className="row wrap small">
-            加练指定词
+            指定用词
             <select
               value={p.drafts['require:' + d.day] ?? '-1'}
               onChange={(e) => {
@@ -456,10 +459,10 @@ export function OutputTask({ d, type, next }: { d: Course; type: Output; next: (
                 })
               }}
             >
-              <option value="-1">只限定语法</option>
+              <option value="-1">不限用词</option>
               {d.words.map((w, i) => (
                 <option key={w.term} value={i}>
-                  {w.term} · {w.zh}
+                  {w.term}（{w.zh}）
                 </option>
               ))}
             </select>
@@ -469,7 +472,7 @@ export function OutputTask({ d, type, next }: { d: Course; type: Output; next: (
       <JapaneseInput
         key={id}
         id={id}
-        placeholder={'在这里写下你的' + type}
+        placeholder={'用日语完成' + type}
         multi={type === '作文'}
         max={type === '作文' ? 5000 : 900}
       />
@@ -479,16 +482,15 @@ export function OutputTask({ d, type, next }: { d: Course; type: Output; next: (
             <Feather />
             提交{type}
           </button>
-          <small>离线结构提示，草稿自动保存</small>
+          <small>离线检查，草稿自动保存</small>
         </div>
         <Coach key={key} d={d} text={val} type={type} required={required} locate={locate}>
           <div>
             <button className="btn secondary" disabled={!val.trim()} onClick={tutor}>
-              <MessageSquareText />
-              AI 深度语义批改
+              <MessageSquareText />请 AI 批改
             </button>
             <small>
-              {p.settings.model ? '发送前可核对交给模型的内容' : '需配置模型，未连接时提供离线建议'}
+              {p.settings.model ? '发给模型前可核对内容' : '需配置模型，未连接时可用离线建议'}
             </small>
           </div>
         </Coach>
@@ -496,21 +498,19 @@ export function OutputTask({ d, type, next }: { d: Course; type: Output; next: (
       {report && (
         <>
           <WritingReport report={report} revise={revise} />
-          {checked?.recorded && (
-            <p className="small muted">已收进错题本和智能复习。修改后再写一次，核对后可以订正。</p>
-          )}
+          {checked?.recorded && <p className="small muted">已加入错题本和复习卡。修改后可重新提交。</p>}
           {complete && (
             <p className="self-instruction">
               <NotebookPen size={18} />
               {report.allowSelf
-                ? '如果用了其他说法，请确认已表达题目要求，再记录练习。'
-                : '对照参考表达自查。确认后记录本次练习，语义仍需自行判断。'}
+                ? '用了其他说法？请先核对题目要求，再记录练习。'
+                : '请对照参考表达，自行核对意思后再记录。'}
             </p>
           )}
           <div className="row wrap">
             <button className="btn secondary" onClick={() => revise()}>
               <RotateCcw />
-              回去修改
+              继续修改
             </button>
             {complete && (
               <button className="btn primary" onClick={finish}>

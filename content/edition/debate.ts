@@ -1357,7 +1357,7 @@ export const debate: Dispatch[] = [
   },
   {
     id: 'debate-26',
-    title: '说明会的发言时间',
+    title: '会上的发言时间',
     scene: '议事专栏要刊出两位居民的意见。请核对第二人举例的用意，避免把两人的观点混在一起。',
     mode: 'read',
     passage:

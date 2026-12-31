@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { activityLabel } from '../lib/feedbackLabels'
+import { useEffect, useRef, useState } from 'react'
 import {
   ArrowRight,
   BookMarked,
@@ -15,10 +16,9 @@ import { State, type Grade } from 'ts-fsrs'
 import { scheduledCard, onePerTopic } from '../knowledge/schedule'
 import { repairAnswer, selectAnswer } from '../records/answers'
 import { examSource, sourceOf, remedialPath } from '../study/progress'
-import { recalls, recallPath } from '../adventure/memory'
 import { useApp, cx, dayPath } from '../lib/app'
 import { repairedClue } from '../lib/closeReading'
-import { dayLabel } from '../lib/course'
+import { stationLabel, stationTitle } from '../station/terminology'
 import { useLesson, loadLesson, directory } from '../lib/resources'
 import { workshopName, workshopOrigin } from '../lib/workshops'
 import { Loading } from '../ui/Loading'
@@ -45,6 +45,9 @@ import { nextReviewSeed, reviewSeed } from '../lib/reviewOrder'
 import { AudioSequence } from '../ui/AudioSequence'
 import { listeningPaper, ReviewListening } from '../ui/ReviewListening'
 import { notify } from '../lib/storage'
+import { checkForCard, priorityChecks, type CheckTask } from '../today/plan'
+import { usePriorityChecks } from '../today/useToday'
+import { checkpointPath } from '../checkpoint/engine'
 import { OutputTask } from '../ui/Output'
 function delay(ms: number) {
   const min = Math.max(1, Math.round(ms / 60000))
@@ -57,6 +60,22 @@ function delay(ms: number) {
         : Math.round(min / 43200) + ' 个月'
 }
 const labels = ['忘记', '困难', '记住', '轻松']
+// Filtering and saved workshop identifiers retain the original name.
+const workshopTitle = (name: string) => (name === '同形异义' ? '中日同形词' : name)
+function PriorityCheck({ task }: { task: CheckTask }) {
+  const { go } = useApp()
+  const what = task.phase === 'week' ? '七日测' : '隔日测'
+  return (
+    <section className="soft review-priority">
+      <p>
+        {stationLabel(task.day)}的{what}已开放。独立作答后，相关卡片会重新显示。
+      </p>
+      <button className="link" onClick={() => go(checkpointPath(task.day, task.phase))}>
+        先做{what} <ArrowRight />
+      </button>
+    </section>
+  )
+}
 export function ReviewPage({ book = false, subject }: { book?: boolean; subject?: string }) {
   const { p, go, open, commit, confirm, draft } = useApp()
   const todayLesson = directory[p.day - 1]
@@ -64,7 +83,6 @@ export function ReviewPage({ book = false, subject }: { book?: boolean; subject?
     subject === 'sound' ? '汉字音读' : subject === 'meaning' ? '同形异义' : '全部',
   )
   const [now, setTime] = useState(Date.now())
-  const returns = useMemo(() => recalls(p, now), [p, now])
   const [deck, setDeck] = useState<{ id: string; reps: number; due: string }[]>([])
   const [index, at] = useState(0)
   const [visible, flip] = useState(false)
@@ -78,6 +96,7 @@ export function ReviewPage({ book = false, subject }: { book?: boolean; subject?
     const timer = setInterval(() => setTime(Date.now()), 15000)
     return () => clearInterval(timer)
   }, [])
+  const pending = usePriorityChecks()
   const pool = Object.values(p.cards).map((c) => scheduledCard(p, c))
   const [tag, setTag] = useState('')
   const tags = [...new Set(Object.values(p.items).flatMap((i) => i.tags))]
@@ -94,7 +113,16 @@ export function ReviewPage({ book = false, subject }: { book?: boolean; subject?
       [item.front, item.back, ...item.tags].some((s) => s.toLowerCase().includes(search.toLowerCase()))
     )
   }
-  const filtered = pool.filter(category).sort((a, b) => a.memory.due.localeCompare(b.memory.due))
+  const eligible = pool.filter(category)
+  let reserved: CheckTask | undefined
+  const filtered = eligible
+    .filter((card) => {
+      const check = checkForCard(pending, card)
+      if (!check) return true
+      if (!reserved || check.at < reserved.at) reserved = check
+      return false
+    })
+    .sort((a, b) => a.memory.due.localeCompare(b.memory.due))
   // Filter before de-duplicating. A hidden error-card alias must never hide
   // a due grammar card when a learner explicitly chose the grammar tab.
   const dueNow = onePerTopic(
@@ -114,16 +142,16 @@ export function ReviewPage({ book = false, subject }: { book?: boolean; subject?
   const groupSize = Math.min(tip.load, filtered.length)
   const advice = origin
     ? '先订正' +
-      origin.label +
+      workshopTitle(origin.label) +
       '里的「' +
       origin.term +
       '」。' +
-      (groupSize > 1 ? '这组可先练 ' + groupSize + ' 张卡。' : '听完范读，再自己说一次。')
+      (groupSize > 1 ? '先练 ' + groupSize + ' 张卡。' : '听完范读，再自己说一次。')
     : topic
       ? filtered.length
-        ? '先看题目，想好答案再翻面。遇到不确定的词，回到原例句再听一遍。'
-        : '先从这个专项里挑几个词，点击「加入复习」。'
-      : tip.advice
+        ? '想好答案再翻面。不确定时，可以重听例句。'
+        : '在专项练习里选词，点「加入复习」。'
+      : tip.advice.replaceAll('同形异义', '中日同形词')
   const goBack = () => {
     if (origin) {
       draft(origin.setting, origin.term)
@@ -138,6 +166,7 @@ export function ReviewPage({ book = false, subject }: { book?: boolean; subject?
   }
   const raw = p.cards[deck[index]?.id]
   const current = raw && scheduledCard(p, raw)
+  const held = current && checkForCard(pending, current)
   const updatedElsewhere =
     !!deck[index] &&
     (!current || current.memory.reps !== deck[index].reps || current.memory.due !== deck[index].due)
@@ -181,12 +210,15 @@ export function ReviewPage({ book = false, subject }: { book?: boolean; subject?
     const when = Date.now()
     const seconds = Math.max(0, (when - start.current) / 1000)
     let accepted = false
+    let expired: CheckTask | undefined
     // Compare again while holding the shared save lock. Another tab may
     // have just submitted the same word in a different exercise.
     const ok = await confirm((s) => {
       const persisted = s.cards[current.id]
       const memory = persisted && scheduledCard(s, persisted).memory
       if (!memory || memory.reps !== deck[index].reps || memory.due !== deck[index].due) return
+      expired = checkForCard(priorityChecks(s, Date.now()).pending, persisted)
+      if (expired) return
       if (free)
         logEvent(s, 'drill:' + current.id, current.skill, g > 1, 0, current.day, '温习', seconds, when)
       else reviewCard(s, current.id, g, seconds, when)
@@ -197,19 +229,25 @@ export function ReviewPage({ book = false, subject }: { book?: boolean; subject?
       rated.current = ''
       return
     }
+    if (expired) {
+      rated.current = ''
+      reset()
+      notify('先完成本站检验，再复习这张卡。')
+      return
+    }
     advance(accepted && g > 1)
   }
   async function seed() {
     const d = await loadLesson(p.day).catch(() => null)
     if (!d) {
-      notify('当前课还未下载。联网后再添加词卡。')
+      notify('本站内容尚未下载。请联网后添加词卡。')
       return
     }
     const cues = d.words.slice(0, tip.load).map((w) => wordCue(w, d.day))
     commit((s) => cues.forEach((c) => enqueue(s, c)))
     setFilter('全部')
     setTime(Date.now())
-    notify('已加入 ' + d.title + ' 的 ' + cues.length + ' 张词卡。')
+    notify('已添加「' + stationTitle(d.day) + '」的 ' + cues.length + ' 张词卡。')
   }
   function reset() {
     setTime(Date.now())
@@ -220,12 +258,12 @@ export function ReviewPage({ book = false, subject }: { book?: boolean; subject?
     <div className="review stack narrow">
       <div className="page-title">
         <div>
-          <h1>智能复习</h1>
+          <h1>全部复习卡</h1>
         </div>
         <div className="row wrap">
           <button className="btn secondary" onClick={() => open('错题')}>
             <Flag />
-            错题本{errors(p).length > 0 ? ' · ' + errors(p).length : ''}
+            错题本{errors(p).length > 0 ? '（' + errors(p).length + '）' : ''}
           </button>
           <button className="btn secondary" onClick={() => open('收藏')}>
             <BookMarked />
@@ -233,28 +271,33 @@ export function ReviewPage({ book = false, subject }: { book?: boolean; subject?
           </button>
         </div>
       </div>
-      {!hasDeck && returns.count > 0 && (
-        <button className="link visit-shortcut" onClick={() => go(recallPath())}>
-          <History size={18} /> 旅途回访 ·{' '}
-          {returns.pending.length ? '有 ' + returns.pending.length + ' 站可以再试' : '查看下次安排'}
-          <ChevronRight />
+      {!hasDeck && (
+        <button className="link visit-shortcut" onClick={() => go('today')}>
+          回到今日复习 <ChevronRight />
         </button>
       )}
       {finished ? (
         <div className="paper pad stack">
-          <h2>本组练完了</h2>
+          <h2>本组已完成</h2>
           <p>
-            回忆起 {hits} / {deck.length} 项，
-            {free ? '这组自由加练未改变排期。' : '已按回忆难度安排下次复习。'}
+            想起 {hits}/{deck.length} 张。
+            {free ? '加练不影响复习时间。' : '已根据自评安排下次复习。'}
           </p>
           <div className="row wrap">
             <button className="btn primary" onClick={reset}>
-              返回队列
+              返回复习卡
             </button>
             <button className="link" onClick={() => go('map')}>
-              回到地图 <ArrowRight />
+              回到路线 <ArrowRight />
             </button>
           </div>
+        </div>
+      ) : hasDeck && held ? (
+        <div className="paper pad stack">
+          <PriorityCheck task={held} />
+          <button className="link" onClick={reset}>
+            返回复习卡
+          </button>
         </div>
       ) : hasDeck && current ? (
         <article className="paper pad stack review-card" key={current.id}>
@@ -264,12 +307,15 @@ export function ReviewPage({ book = false, subject }: { book?: boolean; subject?
                 <span className="station-no">{String(current.day).padStart(2, '0')}</span>
               )}
               <span>
-                {current.kind}　
-                {originExam?.label || workshopName(current.id) || directory[current.day - 1].title}
+                {current.kind}
+                {'　'}
+                {originExam?.label ||
+                  workshopTitle(workshopName(current.id)) ||
+                  stationTitle(current.day)}
               </span>
             </div>
             <small className="muted">
-              {index + 1} / {deck.length}　{free ? '自由加练' : '到期复习'}
+              第 {index + 1}/{deck.length} 张（{free ? '加练' : '到期复习'}）
             </small>
             <button className="link" disabled={submitting} onClick={reset}>
               结束本组
@@ -279,12 +325,12 @@ export function ReviewPage({ book = false, subject }: { book?: boolean; subject?
           <div className="review-face">
             <small>
               {current.kind === '单词'
-                ? '先说出读音和含义，再翻面。'
+                ? '先想读音和词义，再翻面。'
                 : current.kind === '错题'
                   ? source?.solved
-                    ? '上次已订正。这次能自己想起来吗？'
-                    : '先自己答一遍，再去错题本订正。'
-                  : '先回想一下，再翻面。'}
+                    ? '上次已订正。这次试着独立作答。'
+                    : '先自己答，再去错题本订正。'
+                  : '想好答案再翻面。'}
             </small>
             {paper && source ? (
               <Loading>
@@ -324,7 +370,14 @@ export function ReviewPage({ book = false, subject }: { book?: boolean; subject?
               )}
           </div>
           {!visible ? (
-            <button className="btn primary" onClick={() => flip(true)}>
+            <button
+              className="btn primary"
+              onClick={() => {
+                const check = checkForCard(priorityChecks(p, Date.now()).pending, current)
+                if (check) go(checkpointPath(check.day, check.phase))
+                else flip(true)
+              }}
+            >
               <Eye />
               显示答案
             </button>
@@ -357,7 +410,7 @@ export function ReviewPage({ book = false, subject }: { book?: boolean; subject?
                 </div>
               )}
               <p className="muted small">
-                完全没想起来请选择“忘记”。{free ? '自由加练不改变排期。' : '按自己的实际回忆情况评价。'}
+                想不起来就选「忘记」。{free ? '加练不影响复习时间。' : '自评会调整复习时间。'}
               </p>
             </>
           )}
@@ -369,18 +422,18 @@ export function ReviewPage({ book = false, subject }: { book?: boolean; subject?
               {pool.length || topic ? (
                 <>
                   <div>
-                    <span className="eyebrow">今天要复习的卡片</span>
+                    <span className="eyebrow">到期卡片</span>
                     <h1>{dueNow.length} 张</h1>
                   </div>
                   <div className="small muted">
-                    共 {filtered.length} 张，学过 {filtered.filter((c) => c.memory.reps > 0).length} 张
+                    共 {eligible.length} 张，学过 {eligible.filter((c) => c.memory.reps > 0).length} 张
                   </div>
                 </>
               ) : (
                 <>
-                  <h2>先选几张词卡</h2>
+                  <h2>暂时没有要复习的内容</h2>
                   <span className="small muted">
-                    {dayLabel(p.day)}　{todayLesson.title}
+                    {stationLabel(p.day)}　{stationTitle(p.day)}
                   </span>
                 </>
               )}
@@ -407,18 +460,17 @@ export function ReviewPage({ book = false, subject }: { book?: boolean; subject?
                     setTime(Date.now())
                   }}
                 >
-                  {k}
+                  {workshopTitle(k)}
                 </button>
               ))}
             </div>
             {book ? (
               <div className="row split wrap soft">
                 <b>
-                  收藏 · {p.drafts['queue:kind']}
-                  {search ? ' / ' + search : ''}
+                  收藏（{p.drafts['queue:kind']}）{search ? '「' + search + '」' : ''}
                 </b>
                 <button className="link" onClick={() => go('review')}>
-                  清除范围，复习全部
+                  查看全部复习卡
                 </button>
               </div>
             ) : (
@@ -434,37 +486,39 @@ export function ReviewPage({ book = false, subject }: { book?: boolean; subject?
                 </label>
               )
             )}
+            {reserved && <PriorityCheck task={reserved} />}
             {dueNow.length ? (
               <div className="row wrap">
                 <button className="btn primary" onClick={() => begin(dueNow.slice(0, tip.load))}>
                   <History />
-                  开始复习 · {Math.min(tip.load, dueNow.length)} 张
+                  开始复习（{Math.min(tip.load, dueNow.length)} 张）
                 </button>
                 {dueNow.length > tip.load && (
                   <button className="btn secondary" onClick={() => begin(dueNow)}>
-                    全部到期卡
+                    复习全部到期卡
                   </button>
                 )}
               </div>
             ) : filtered.length ? (
-              <p>这组暂时不用复习。下一张约 {delay(Date.parse(next.memory.due) - Date.now())}后复习。</p>
-            ) : (
+              <p>暂时没有要复习的内容。约 {delay(Date.parse(next.memory.due) - Date.now())}后再来。</p>
+            ) : reserved ? null : (
               <div className="soft">
                 <p>
                   {topic
-                    ? '你还没添加' + filter + '词卡。'
+                    ? '还没有添加「' + workshopTitle(filter) + '」词卡。'
                     : pool.length
-                      ? '这类卡片还是空的。'
-                      : '学过的假名、收藏的词和做错的题都会出现在这里。也可以先从这课选一组词。'}
+                      ? '暂无此类卡片。'
+                      : '可以先添加本站的词卡。'}
                 </p>
                 <div className="row wrap">
                   {topic ? (
                     <button className="btn primary" onClick={goBack}>
-                      回到{filter}
+                      回到{workshopTitle(filter)}
                     </button>
                   ) : !pool.length ? (
                     <button className="btn primary" onClick={seed}>
-                      加入当前课的 {Math.min(tip.load, todayLesson.wordCount)} 张词卡 <ChevronRight />
+                      添加{stationLabel(p.day)}词卡（{Math.min(tip.load, todayLesson.wordCount)} 张）{' '}
+                      <ChevronRight />
                     </button>
                   ) : (
                     <button className="link" onClick={() => setFilter('全部')}>
@@ -481,14 +535,14 @@ export function ReviewPage({ book = false, subject }: { book?: boolean; subject?
             {filtered.length > 0 && (
               <button className="link back" onClick={() => begin(filtered.slice(0, 12), true)}>
                 <RotateCcw />
-                提前练一组，保留原排期
+                提前加练（不改复习时间）
               </button>
             )}
           </section>
           <div className="review-advice stack">
             <h3 className="row">
               <MessageCircleQuestion />
-              下次怎么练
+              复习建议
             </h3>
             <p>{advice}</p>
             {issue && (
@@ -497,17 +551,17 @@ export function ReviewPage({ book = false, subject }: { book?: boolean; subject?
                   重做高频错题
                 </button>
                 <button className="link" onClick={goBack}>
-                  {origin ? '回到「' + origin.term + '」' : '回到原课'}
+                  {origin ? '回到「' + origin.term + '」' : '回到本站'}
                 </button>
               </div>
             )}
             {!issue && topic && filtered.length ? (
               <button className="link back" onClick={goBack}>
-                回到{filter} <ChevronRight />
+                回到{workshopTitle(filter)} <ChevronRight />
               </button>
             ) : (
               <button className="link back" onClick={() => open('伴学', '顾问')}>
-                请小晴安排 15 分钟练习 <ChevronRight />
+                请小晴安排练习（15 分钟） <ChevronRight />
               </button>
             )}
           </div>
@@ -535,14 +589,14 @@ function Schedule({ rows, now }: { rows: Flash[]; now: number }) {
             <span className="badge">{c.kind}</span>
             <b>
               {c.skill === '听力' && c.id.startsWith('err:exam:N')
-                ? c.id.split(':').at(-1) + ' · 听力'
+                ? c.id.split(':').at(-1) + '（听力）'
                 : c.front}
             </b>
             <p className="small muted">
               {c.memory.reps
                 ? c.kind === '错题' && c.memory.state !== State.Review
-                  ? `尝试回忆 ${c.memory.reps} 次 · 待复查`
-                  : `尝试回忆 ${c.memory.reps} 次 · 稳定度 ${c.memory.stability.toFixed(1)} 天 · 预计可回想 ${Math.round(recall(c, now) * 100)}%`
+                  ? `复习 ${c.memory.reps} 次（待复查）`
+                  : `复习 ${c.memory.reps} 次，稳定度 ${c.memory.stability.toFixed(1)} 天，回忆概率约 ${Math.round(recall(c, now) * 100)}%`
                 : '首次学习'}
             </p>
           </div>
@@ -550,7 +604,7 @@ function Schedule({ rows, now }: { rows: Flash[]; now: number }) {
             {Date.parse(c.memory.due) <= now
               ? '已到期'
               : new Date(c.memory.due).toLocaleString('zh-CN', {
-                  month: 'numeric',
+                  month: 'long',
                   day: 'numeric',
                   hour: '2-digit',
                   minute: '2-digit',
@@ -574,16 +628,33 @@ export function ErrorBook({ query }: { query?: string }) {
   const all = Object.values(p.mistakes)
   const rows = solved ? all.filter((m) => m.solved).sort((a, b) => b.at - a.at) : errors(p)
   const chosen = all.find((t) => t.id === pick)
+  const pending = usePriorityChecks()
+  const blocked = (id: string) => {
+    const card = p.cards['err:' + id]
+    return card && checkForCard(pending, card)
+  }
+  const held = chosen && blocked(chosen.id)
   const show = rows.filter((m) =>
-    [
-      m.id,
-      m.prompt,
-      m.answer,
-      m.skill,
-      m.why,
-      examSource(m)?.label || workshopName(m.id) || dayLabel(m.day),
-    ].some((t) => t.includes(term)),
+    blocked(m.id)
+      ? !term || stationLabel(m.day).includes(term)
+      : [
+          m.id,
+          m.prompt,
+          m.answer,
+          m.skill,
+          m.why,
+          examSource(m)?.label || workshopName(m.id) || stationLabel(m.day),
+        ].some((t) => t.includes(term)),
   )
+  if (held)
+    return (
+      <div className="stack">
+        <PriorityCheck task={held} />
+        <button className="link" onClick={() => setPick(undefined)}>
+          全部错题
+        </button>
+      </div>
+    )
   if (chosen)
     return (
       <Loading>
@@ -594,35 +665,38 @@ export function ErrorBook({ query }: { query?: string }) {
     <div className="stack">
       <div className="segments">
         <button aria-pressed={!solved} onClick={() => setSolved(false)}>
-          待订正 · {errors(p).length}
+          待订正（{errors(p).length}）
         </button>
         <button aria-pressed={solved} onClick={() => setSolved(true)}>
-          已订正 · {all.filter((m) => m.solved).length}
+          已订正（{all.filter((m) => m.solved).length}）
         </button>
       </div>
       <input
         aria-label="筛选错题"
-        placeholder="搜题目、答案、专项或课号"
+        placeholder="搜题目、答案、专项或站号"
         value={term}
         onChange={(e) => setTerm(e.target.value)}
       />
       {show.length === 0 && (
         <div className="soft">
           <p>
-            {term
-              ? '没有匹配的题目。'
-              : solved
-                ? '订正后会留下记录。'
-                : '现在没有待订正的错题。完成练习后，错题会自动归档并排入复习。'}
+            {term ? '没有找到匹配的题目。' : solved ? '暂无已订正的题目。' : '暂时没有待订正的错题。'}
           </p>
         </div>
       )}
       {show.map((m) => (
         <button className="error-item" key={m.id} onClick={() => setPick(m.id)}>
           <span>
-            {examSource(m)?.label || workshopName(m.id) || dayLabel(m.day)} · {m.skill}　错 {m.count} 次
+            {examSource(m)?.label || workshopTitle(workshopName(m.id)) || stationLabel(m.day)}（{m.skill}
+            ，错 {m.count} 次）
           </span>
-          <b>{listeningPaper(m) ? m.id.split(':').at(-1) + ' · 听力' : m.prompt}</b>
+          <b>
+            {blocked(m.id)
+              ? '先完成本站检验'
+              : listeningPaper(m)
+                ? m.id.split(':').at(-1) + '（听力）'
+                : activityLabel(m.prompt)}
+          </b>
           <span>
             {m.solved ? '回看' : '重新作答'} <ChevronRight />
           </span>
@@ -686,7 +760,7 @@ function Retry({ item: m, back }: { item: Mistake; back: () => void }) {
       } else mistake(s, { ...m, given: value })
     })
     setShow(true)
-    setResult(ok ? '已订正，约一分钟后再复习。' : '这次还没有答对，读完提示再试试。')
+    setResult(ok ? '已订正，约 1 分钟后复习。' : '这次没答对，看提示后再试。')
   }
   return (
     <div className="stack">
@@ -695,7 +769,8 @@ function Retry({ item: m, back }: { item: Mistake; back: () => void }) {
           ‹ 全部错题
         </button>
         <span>
-          {examSource(m)?.label || workshopName(m.id) || dayLabel(m.day)} · {m.skill} · 错 {m.count} 次
+          {examSource(m)?.label || workshopTitle(workshopName(m.id)) || stationLabel(m.day)}（{m.skill}
+          ，错 {m.count} 次）
         </span>
       </div>
       {paper ? (
@@ -728,7 +803,7 @@ function Retry({ item: m, back }: { item: Mistake; back: () => void }) {
               <AudioButton text={m.audio} label="听提示" />
             )
           )}
-          <h3>{m.prompt}</h3>
+          <h3>{activityLabel(m.prompt)}</h3>
           {!m.solved &&
             (!output ? (
               m.options ? (
@@ -741,7 +816,7 @@ function Retry({ item: m, back }: { item: Mistake; back: () => void }) {
                       onClick={() => answer(m.options![i])}
                     >
                       <b>{j + 1}</b>
-                      {m.options![i]}
+                      {activityLabel(m.options![i])}
                     </button>
                   ))}
                 </div>
@@ -751,7 +826,7 @@ function Retry({ item: m, back }: { item: Mistake; back: () => void }) {
                     value={v}
                     maxLength={500}
                     aria-label="重做答案"
-                    placeholder="重新写出答案"
+                    placeholder="重新输入答案"
                     onChange={(e) => setValue(e.target.value)}
                   />
                   <button className="btn primary" disabled={!v.trim()} onClick={() => answer(v)}>
@@ -776,10 +851,10 @@ function Retry({ item: m, back }: { item: Mistake; back: () => void }) {
       )}
       {(show || m.solved) && (
         <div className="soft">
-          <p>上次作答　{m.given}</p>
+          <p>上次作答　{m.options ? activityLabel(m.given) : m.given}</p>
           {!paper && (
             <>
-              <p>参考答案　{m.answer}</p>
+              <p>参考答案　{activityLabel(m.answer)}</p>
               <p>{m.why}</p>
               {!m.solved && m.options && (
                 <button className="btn primary" onClick={restart}>
@@ -796,10 +871,10 @@ function Retry({ item: m, back }: { item: Mistake; back: () => void }) {
           onClick={() => go(remedialPath(followup.id, followup.question))}
         >
           {followup.question <= 45
-            ? '换一个语境再答'
+            ? '换个场景再答'
             : followup.question <= 71
               ? '找原文依据'
-              : '重听关键原话'}
+              : '重听关键句'}
           <ChevronRight />
         </button>
       )}

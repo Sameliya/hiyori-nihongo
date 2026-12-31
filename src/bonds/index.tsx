@@ -1,3 +1,4 @@
+import { dayLabel, stationNumber } from '../lib/course'
 import { useEffect, useMemo, useState } from 'react'
 import { ArrowRight, Check, ChevronRight, Gift, MailOpen, Undo2 } from 'lucide-react'
 import { type Actor, CastFace, cast } from '../cast/CastFace'
@@ -67,9 +68,9 @@ function Dialogue({ actor }: { actor: Actor }) {
   const story = stories[actor]
   return (
     <div className="bond-tape">
-      <AudioSequence lines={story.lines} rate={p.speed} label="听当时的对话" />
+      <AudioSequence lines={story.lines} rate={p.speed} label="重听对话" />
       <details className="bond-pages">
-        <summary>看当时的日文</summary>
+        <summary>查看对话原文</summary>
         {story.lines.map((line) => (
           <p key={line}>
             <Japanese text={line} day={story.source} interactive={false} />
@@ -196,7 +197,7 @@ function Parcel({ actor, entry, gift }: { actor: Actor; entry: Journey; gift: Gi
           <div className="bond-unwrapped row" role="status">
             <Present cell={present.cell} />
             <div>
-              <small className="muted">{cast[actor]}送来的</small>
+              <small className="muted">来自{cast[actor]}</small>
               <h3>{present.name}</h3>
             </div>
           </div>
@@ -231,7 +232,7 @@ function Parcel({ actor, entry, gift }: { actor: Actor; entry: Journey; gift: Gi
       )}
       {error && (
         <p role="alert" className="warning">
-          这页有了变化，请重新打开看看。
+          本页进度未能更新，请重新打开。
         </p>
       )}
     </>
@@ -241,7 +242,7 @@ function Parcel({ actor, entry, gift }: { actor: Actor; entry: Journey; gift: Gi
 function CompanionPage({ actor, entry, close }: { actor: Actor; entry?: Journey; close: () => void }) {
   const { go } = useApp()
   const missing = errands[actor].filter((d) => remembered(entry, d) === undefined)
-  const title = cast[actor] + (entry?.gift ? '的回礼' : '的旅伴手记')
+  const title = cast[actor] + (entry?.gift ? '的回礼' : '的手记')
   return (
     <Modal title={title} onClose={close} small>
       <div className="stack bond-page">
@@ -252,7 +253,8 @@ function CompanionPage({ actor, entry, close }: { actor: Actor; entry?: Journey;
             <div className="row">
               <CastFace actor={actor} mood="normal" size={65} />
               <p>
-                和{cast[actor]}走完第 {errands[actor].join('、')} 站，就能拆开一份回礼。
+                和{cast[actor]}走完第 {errands[actor].map(stationNumber).join('、')}{' '}
+                站，就能拆开一份回礼。
               </p>
             </div>
             {missing.map((day) => (
@@ -264,7 +266,7 @@ function CompanionPage({ actor, entry, close }: { actor: Actor; entry?: Journey;
                   go('adventure/' + day)
                 }}
               >
-                去第 {day} 站 <ArrowRight />
+                去{dayLabel(day)} <ArrowRight />
               </button>
             ))}
           </>
@@ -275,7 +277,7 @@ function CompanionPage({ actor, entry, close }: { actor: Actor; entry?: Journey;
             <ol>
               {entry.memories.map((m) => (
                 <li key={m.day}>
-                  <small className="muted">第 {m.day} 站</small>
+                  <small className="muted">{dayLabel(m.day)}</small>
                   <span>{memoryLabel(m)}</span>
                 </li>
               ))}
@@ -291,7 +293,7 @@ function Farewell({ book }: { book?: Bonds }) {
   const notes = finalNotes(book)
   return notes.length ? (
     <details className="bond-pages bond-farewell">
-      <summary>旅伴留在封底的话</summary>
+      <summary>旅伴的封底留言</summary>
       {notes.map(({ actor, text }) => (
         <div className="bond-line" key={actor}>
           <CastFace actor={actor} size={42} mood="happy" />
@@ -336,7 +338,7 @@ export function BondsBook() {
             ? gift.opened === undefined
               ? '待拆开'
               : gift.reply === undefined
-                ? '等回信'
+                ? '待回复'
                 : '已收下'
             : entry
               ? '有手记'
@@ -346,7 +348,7 @@ export function BondsBook() {
               key={a}
               className="bond-face"
               data-actor={a}
-              aria-label={cast[a] + ' ' + status + '，打开旅伴手记'}
+              aria-label={cast[a] + '，' + status + '，查看旅伴手记'}
               onClick={() => set(a)}
             >
               <CastFace actor={a} mood={gift ? 'happy' : 'normal'} size={54} />

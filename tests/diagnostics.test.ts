@@ -20,6 +20,7 @@ import {
 } from '../src/lib/profile'
 import { newSitting, questionError, updateExam } from '../src/lib/seats'
 import { listenScript } from '../src/ui/Question'
+import { takeKey } from '../src/lib/speechKeys'
 import { listeningPaper } from '../src/ui/ReviewListening'
 
 const lib = readSources()
@@ -133,6 +134,15 @@ test('五卷听力错题均能按原题型重播，口述选项与打乱后的�
       .filter((f) => f.startsWith('voice-'))
       .flatMap((f) => Object.keys(JSON.parse(readFileSync('src/data/' + f, 'utf8')))),
   )
+  const voices = new Map<string, string>()
+  for (const volume of readdirSync('public/aivis-voice', { withFileTypes: true }).filter((f) =>
+    f.isDirectory(),
+  )) {
+    const root = 'public/aivis-voice/' + volume.name + '/'
+    const index = JSON.parse(readFileSync(root + 'index.json', 'utf8'))
+    const clips = JSON.parse(readFileSync(root + 'manifest.json', 'utf8')).clips
+    for (const key of Object.keys(index)) voices.set(key, clips[key].parts[0].voice)
+  }
   let hidden = 0
   for (const [level, qs] of Object.entries(lib.papers)) {
     for (const q of qs.filter((q) => q.bank === '听力')) {
@@ -148,8 +158,17 @@ test('五卷听力错题均能按原题型重播，口述选项与打乱后的�
         if (level === 'N1') hidden++
         expected.push(...order.map((i) => q.answers[i]))
       }
-      assert.deepEqual(lines, expected)
-      for (const line of lines) assert.ok(sounds.has(line), q.id + ' ' + line)
+      const count = q.material.split('\n').length
+      assert.deepEqual(
+        lines,
+        expected.map((text, i) => (q.id === 'N5-67' && i >= count ? takeKey(text, 1, 'mao') : text)),
+      )
+      for (const [i, line] of lines.entries()) {
+        assert.ok(sounds.has(expected[i]), q.id)
+        const voice = voices.get(line) ?? (line !== expected[i] ? voices.get(expected[i]) : undefined)
+        assert.ok(voice, q.id)
+        if (q.id === 'N5-67' && i >= count) assert.equal(voice, 'mao')
+      }
     }
   }
   assert.equal(hidden, 16)

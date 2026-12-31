@@ -46,7 +46,7 @@ test('未同意不记内测，完成首站后满七天才有新题，导出不�
   await tap(page, '同意并开始本机记录')
   await expect.poll(async () => (await stored(page))?.group).toBe('beginner')
   await page.reload()
-  await tap(page, '送出车票', '看日文')
+  await tap(page, '从第 1 站出发 已经认识假名', '回到手帐', '开始', '看日文')
   const windowSeat = (await page.locator('.scene-script p').first().innerText()).includes('リンさん')
   const teacher = (await page.locator('.scene-step h2').innerText()).includes('田中')
   await tap(
@@ -88,8 +88,8 @@ test('未同意不记内测，完成首站后满七天才有新题，导出不�
     .toEqual({ correct: true, assisted: false })
   await expect(page.locator('.slip-again')).not.toContainText('私は留学生です。')
   expect((await progress(page)).cards['snapshot:reply:1']).toBeUndefined()
-  await tap(page, '把这句加入复习')
-  await expect(page.getByRole('button', { name: '这句已加入复习' })).toBeDisabled()
+  await tap(page, '加入复习')
+  await expect(page.getByRole('button', { name: '已加入复习' })).toBeDisabled()
   const cue = (await progress(page)).cards['snapshot:reply:1']
   expect(cue.audio).toEqual('私は留学生です。')
   expect(cue.memory.reps).toBe(0)
@@ -97,8 +97,8 @@ test('未同意不记内测，完成首站后满七天才有新题，导出不�
   await expect(page.locator('.photo-return .photo-ink')).toContainText('借助原文或提示')
   await page.locator('.photo-return button').filter({ hasText: '独立答对' }).tap()
   await expect(page).toHaveURL(/#transfer\/1$/)
-  await expect(page.getByRole('button', { name: '这句已加入复习' })).toBeDisabled()
-  await page.locator('.slip-result').getByRole('button', { name: '回到今天', exact: true }).tap()
+  await expect(page.getByRole('button', { name: '已加入复习' })).toBeDisabled()
+  await page.locator('.slip-result').getByRole('button', { name: '回到今日复习', exact: true }).tap()
   await at(336)
   await page.goto('/#journal')
   await expect(page.locator('.journal-start')).toBeVisible()
@@ -117,7 +117,7 @@ test('未同意不记内测，完成首站后满七天才有新题，导出不�
   expect(raw).not.toMatch(
     /山口|留学生|2027-|timezone|joined|Asia\/|hiyori\.v1|nickname|recording|answers/u,
   )
-  await tap(page, '退出并清除记录', '确认退出并清除')
+  await tap(page, '退出并清除内测记录', '确认退出并清除内测记录')
   await expect.poll(() => stored(page)).toBeNull()
   await page.reload()
   await expect(page.locator('.journal-start')).toBeVisible()
@@ -178,19 +178,19 @@ test('同源内测服务须单独同意，断网只保留一份快照，退出�
     await page.reload()
     const local = await settings(page)
     expect(observed.length).toBe(0)
-    await tap(page, '退出并清除记录', '确认退出并清除')
+    await tap(page, '退出并清除内测记录', '确认退出并清除内测记录')
     await expect(local.locator('summary')).toContainText('未加入')
     expect(deletes).toBe(0)
     await tap(page, '加入并自动回传')
     await expect.poll(() => observed.length).toBeGreaterThan(0)
     await expect(local.locator('summary')).toContainText('自动回传')
     await page.reload()
-    await tap(page, '送出车票', '看日文')
+    await tap(page, '从第 1 站出发 已经认识假名', '回到手帐', '开始', '看日文')
     await expect.poll(() => observed.some((x) => x.read), { timeout: 12000 }).toBe(true)
     await context.setOffline(true)
     try {
       await expect.poll(() => page.evaluate(() => navigator.onLine)).toBe(false)
-      await tap(page, '给我一点提示')
+      await tap(page, '看提示')
       await expect
         .poll(() =>
           page.evaluate(() => {
@@ -209,7 +209,7 @@ test('同源内测服务须单独同意，断网只保留一份快照，退出�
     await context.setOffline(true)
     try {
       await expect.poll(() => page.evaluate(() => navigator.onLine)).toBe(false)
-      await tap(page, '退出并清除记录', '确认退出并清除')
+      await tap(page, '退出并清除内测记录', '确认退出并清除内测记录')
       await expect(quit).toContainText('等待服务器确认删除')
       const retained = await page.evaluate(() => ({
         active: !!localStorage.getItem('hiyori-pilot:v1:/'),

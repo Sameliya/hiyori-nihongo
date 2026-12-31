@@ -1,3 +1,4 @@
+import { stationLabel, stationPlace, stationTitle, taskLabel } from '../station/terminology'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import {
   ArrowLeft,
@@ -18,17 +19,17 @@ import { firstMark } from '../cast/replies'
 import { useClock } from '../pilot/journal'
 import { transferPlan } from '../pilot/transfer'
 import { passport, heardAgain, recallFor, recallPath } from '../adventure/memory'
-import { journalDay, stopFor } from '../adventure/route'
+import { journalDay } from '../adventure/route'
 import { afterword } from '../adventure/afterword'
 import type { Session } from '../adventure/session'
 import { Picture, Loading } from '../ui/Loading'
 import { AudioButton } from '../ui/AudioButton'
 import { Japanese } from '../ui/Japanese'
-import { chapterFor, pageArt } from './chapters'
+import { pageArt } from './chapters'
 import { umbrellaCaption } from './snapshots'
 import './photos.css'
 
-const date = new Intl.DateTimeFormat('zh-CN', { month: 'long', day: 'numeric' })
+const date = new Intl.DateTimeFormat('zh-CN', { year: 'numeric', month: 'long', day: 'numeric' })
 const code = (n: number) => String(n).padStart(2, '0')
 
 function Later({ day, entry }: { day: number; entry: Session }) {
@@ -49,18 +50,12 @@ function Later({ day, entry }: { day: number; entry: Session }) {
         <button type="button" onClick={() => go('transfer/' + day)}>
           <span>七天后</span>
           <b>
-            {independent
-              ? '独立答对'
-              : result
-                ? note.row?.hint
-                  ? '借助提示'
-                  : '再看一次'
-                : '有封新口信'}
+            {independent ? '独立答对' : result ? (note.row?.hint ? '借助提示' : '再看一次') : '有新口信'}
           </b>
           <ChevronRight size={17} />
         </button>
       ) : note.due ? (
-        <p>满七天，小晴会带一张新纸条来。</p>
+        <p>七天后，小晴会带来一张新纸条。</p>
       ) : null}
     </aside>
   )
@@ -123,11 +118,12 @@ function Caption({ day, entry, count }: { day: number; entry: Session; count: nu
         <p>{afterword(d, entry)}</p>
         {day <= 11 && <Later day={day} entry={entry} />}
         <aside className="photo-memory">
-          <div>初到这站　{firstTripNote(entry)}</div>
+          <div>初访记录 {firstTripNote(entry)}</div>
           {visit?.stamps.map((s, i) => (
             <div key={i}>
-              {heardAgain(s, visit.firstAt) ? '隔天' : '当时'}
-              {i ? '填写' : '辨意'}　
+              {heardAgain(s, visit.firstAt) ? '隔日' : '提前'}
+              {i ? '填空' : '选择'}
+              {'　'}
               {s.firstHit
                 ? '首次答对'
                 : s.hit
@@ -139,20 +135,16 @@ function Caption({ day, entry, count }: { day: number; entry: Session; count: nu
           ))}
           {visit && (visit.stage === 'report' || visit.stage === 'pending') && (
             <button onClick={() => go(recallPath(day) + '/photo')}>
-              {visit.stage === 'report'
-                ? '看上次反馈'
-                : visit.index
-                  ? '回访 · 这次自己写'
-                  : '回访这张照片'}
+              {visit.stage === 'report' ? '看上次反馈' : visit.index ? '回访并填空' : '回访这张照片'}
               <ChevronRight />
             </button>
           )}
         </aside>
         {note && <blockquote>{note}</blockquote>}
         <div className="row split wrap">
-          <button onClick={() => open('笔记', '', d.title, day)}>
+          <button onClick={() => open('笔记', '', stationTitle(day), day)}>
             <NotebookPen />
-            {note ? '写笔记' : '在这里写一句'}
+            {note ? '写笔记' : '写一句话'}
           </button>
           <button onClick={() => go('adventure/' + day)}>
             查看回执
@@ -189,19 +181,19 @@ export function Photos({ source }: { source?: number }) {
         </button>
         <button onClick={() => go('keepsakes/' + day)}>
           <Images />
-          旅途收藏
+          旅途纪念
         </button>
       </nav>
       <div className="photo-stats">
         <h1>沿途相册</h1>
-        <span>已收下 {entries.length} / 100 张</span>
+        <span>已收下 {entries.length}/100 张</span>
       </div>
       {!entry ? (
         <section className="photo-blank stack">
           <Picture image="letter-haru" alt="小晴" />
-          <p>每走完一站，小晴就把一张照片和一句日语夹进这里。</p>
+          <p>每完成一站的委托，小晴就会在这里夹一张照片，写下一句日语。</p>
           <button className="btn primary" onClick={() => go('adventure/' + selection)}>
-            {stopFor(selection)?.task}
+            {taskLabel(selection)}
             <ArrowRight />
           </button>
         </section>
@@ -218,7 +210,7 @@ export function Photos({ source }: { source?: number }) {
             >
               {entries.map(([n]) => (
                 <option value={n} key={n}>
-                  第 {code(n)} 站 · {stopFor(n)?.title}
+                  {stationLabel(n)} {stationTitle(n)}
                 </option>
               ))}
             </select>
@@ -250,16 +242,16 @@ export function Photos({ source }: { source?: number }) {
                   target(dx > 0 ? -1 : 1)
               }}
             >
-              <Picture image={pageArt(day)} alt={stopFor(day)?.title ?? '旅途照片'} draggable={false} />
+              <Picture image={pageArt(day)} alt={stationTitle(day)} draggable={false} />
               <span>{code(day)}</span>
             </div>
             <header>
-              <strong>{chapterFor(day).place}</strong>
+              <strong>{stationPlace(day)}</strong>
               <span>
                 {entry.firstAt && entry.firstAt < 8.64e15 ? date.format(entry.firstAt) : '已走过'}
               </span>
             </header>
-            <Loading route={'photos/' + day} label="在找这页手帐…">
+            <Loading route={'photos/' + day} label="正在翻开手帐">
               <Caption count={entries.length} day={day} entry={entry} />
             </Loading>
           </article>

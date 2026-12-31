@@ -68,7 +68,7 @@ async function scan(width, height, checks) {
       await settled(page)
     }
     if (label === 'clipping') {
-      await page.getByRole('button', { name: '夹一句原文', exact: true }).tap()
+      await page.getByRole('button', { name: '选原句', exact: true }).tap()
       await page.locator('.clue-fragment').nth(1).tap()
       await settled(page)
     }
@@ -91,7 +91,7 @@ async function scan(width, height, checks) {
       await settled(page)
     }
     if (label === 'tools') {
-      const button = page.getByRole('button', { name: '工具', exact: true }).first()
+      const button = page.getByRole('button', { name: '更多', exact: true }).first()
       if (touch) await button.tap()
       else await button.click()
       await page.locator('dialog[open] .tool-groups').waitFor()

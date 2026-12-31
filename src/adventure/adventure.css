@@ -662,3 +662,38 @@
     font-size: 12px;
   }
 }
+
+.scene-check {
+  display: grid;
+  gap: 2px;
+}
+.scene-check .link,
+.route-onward .onward-story {
+  min-height: 44px;
+  justify-content: center;
+}
+.scene-sheet .station-task {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--ink-2);
+  line-height: 1.45;
+}
+.scene-sheet .station-steps {
+  margin-block: 2px;
+}
+
+@media (max-height: 680px) and (max-width: 480px) {
+  .adventure .scene-step .first-sound-choice {
+    order: 1;
+  }
+  .adventure .scene-sheet {
+    gap: 6px;
+  }
+  .adventure .scene-sheet .station-steps {
+    margin: 0;
+  }
+  .adventure .scene-step .prestudy-cue {
+    min-height: 38px;
+    gap: 2px 4px;
+  }
+}

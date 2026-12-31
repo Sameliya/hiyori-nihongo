@@ -124,14 +124,14 @@ export function TimedPlayer({ sitting, startHere, elapsed, following, follow }: 
       <div className="row split wrap">
         <span className="row">
           <Headphones size={18} />
-          听解连播 · {review ? '全卷' : `第 ${mark.index + 1} 题`}
+          听解连播（{review ? '全卷' : `第 ${mark.index + 1} 题`}）
         </span>
         <b>
           {label}　{mmss(remaining * 1000)}
         </b>
       </div>
       <progress value={elapsed} max={timeline.total} />
-      {status === 'loading' && <small>正在载入本地录音…</small>}
+      {status === 'loading' && <small>正在加载录音…</small>}
       {status === 'blocked' && (
         <button className="btn secondary" onClick={() => void begin()}>
           <Play />
@@ -146,19 +146,19 @@ export function TimedPlayer({ sitting, startHere, elapsed, following, follow }: 
             retry(version + 1)
           }}
         >
-          音频读取失败，重新载入
+          录音加载失败，点击重试
         </button>
       )}
       {!following && !review && (
         <button className="link" onClick={follow}>
           <LocateFixed />
-          跟随正在播放的题号
+          回到当前听力题
         </button>
       )}
       <small>
         {sitting.index >= 99
-          ? '第 100、101 题共用一段材料，留意双方的意见和条件。'
-          : '选项按录音顺序标号。查看其他题不影响音轨，离开后计时继续。'}
+          ? '第 100、101 题共用一段录音，请留意双方的意见和条件。'
+          : '选项按录音顺序编号。查看其他题时录音继续播放，离开页面后继续计时。'}
       </small>
     </div>
   )

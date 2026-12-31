@@ -32,7 +32,7 @@ export function TransferLink() {
       <Mail />
       <span>
         <strong>七天后的小纸条</strong>
-        <small>换个地方试一句 · 还有 {pending.length} 张</small>
+        <small>还有 {pending.length} 张待答</small>
       </span>
       <ChevronRight />
     </button>
@@ -104,12 +104,12 @@ function Note({ item, next, turn }: { item: Row; next?: Row; turn: (row: Row) =>
         <span>
           {row ? <MailOpen /> : <Mail />} 第 {two(day)} 站
         </span>
-        <span>{first ? '已读' : '新口信'}</span>
+        <span>{first ? '已答复' : '待答复'}</span>
       </div>
       <h2>{slip.setting}</h2>
       {!row ? (
         <>
-          <p>这张纸条只记第一次的选择。先试着自己读，卡住时可以拆开提示。</p>
+          <p>先读纸条，再选合适的答复。</p>
           <button
             type="button"
             className="btn primary"
@@ -123,7 +123,7 @@ function Note({ item, next, turn }: { item: Row; next?: Row; turn: (row: Row) =>
         <>
           <blockquote lang="ja">{slip.note}</blockquote>
           <p>{slip.ask}</p>
-          <div className="slip-picks" role="group" aria-label="给纸条的答复">
+          <div className="slip-picks" role="group" aria-label="选择答复">
             {order.map((i, n) => {
               const selected = (first?.pick ?? choice) === i
               return (
@@ -135,7 +135,9 @@ function Note({ item, next, turn }: { item: Row; next?: Row; turn: (row: Row) =>
                   onClick={() => select(i)}
                 >
                   <span>{String.fromCharCode(65 + n)}</span>
-                  <span lang={slip.japanese ? 'ja' : 'zh-CN'}>{slip.choices[i]}</span>
+                  <span lang={slip.japanese ? 'ja' : 'zh-CN'}>
+                    {slip.choices[i].replace(' · ', '，')}
+                  </span>
                   {selected && <Check aria-label={first ? '首答' : '已选'} />}
                 </button>
               )
@@ -144,10 +146,13 @@ function Note({ item, next, turn }: { item: Row; next?: Row; turn: (row: Row) =>
           {first ? (
             <div className="slip-result" ref={feedback} role="status">
               <b>
-                {row.hint ? '用过提示' : '未用提示'} · {hit ? '第一次就对了' : '换个角度再看'}
+                {hit ? '首答正确' : '首答有误'}（{row.hint ? '用过提示' : '未用提示'}）
               </b>
               <p>
-                正确答复　<span lang={slip.japanese ? 'ja' : 'zh-CN'}>{slip.choices[key]}</span>
+                正确答案　
+                <span lang={slip.japanese ? 'ja' : 'zh-CN'}>
+                  {slip.choices[key].replace(' · ', '，')}
+                </span>
               </p>
               <p>{slip.why}</p>
               <div className="slip-again">
@@ -160,16 +165,16 @@ function Note({ item, next, turn }: { item: Row; next?: Row; turn: (row: Row) =>
                   onClick={() => void keep()}
                 >
                   {kept ? <Check /> : <BookmarkPlus />}
-                  {kept ? '这句已加入复习' : '把这句加入复习'}
+                  {kept ? '已加入复习' : '加入复习'}
                 </button>
               </div>
               {next ? (
                 <button type="button" className="btn primary" onClick={() => turn(next)}>
-                  下一张纸条 <ArrowRight />
+                  看下一张 <ArrowRight />
                 </button>
               ) : (
                 <button type="button" className="btn primary" onClick={() => go('today')}>
-                  回到今天 <ArrowRight />
+                  回到今日复习 <ArrowRight />
                 </button>
               )}
             </div>
@@ -187,7 +192,7 @@ function Note({ item, next, turn }: { item: Row; next?: Row; turn: (row: Row) =>
                   onClick={() => void write({ type: 'hint' })}
                 >
                   <Lightbulb />
-                  拆开提示
+                  看提示
                 </button>
               )}
               <button
@@ -204,7 +209,7 @@ function Note({ item, next, turn }: { item: Row; next?: Row; turn: (row: Row) =>
       )}
       {failure && (
         <p className="warning" role="alert">
-          暂时没能保存，检查本机存储后再试。
+          保存失败，请检查本机存储后重试。
         </p>
       )}
     </section>
@@ -227,13 +232,14 @@ export function TransferPage({ source }: { source?: number }) {
     window.scrollTo({ top: 0, behavior: 'instant' })
   }
   const waiting = Math.ceil((next - now) / 3600000)
-  const readyIn = waiting > 24 ? '还要约 ' + Math.ceil(waiting / 24) + ' 天' : waiting + ' 小时内送到'
+  const readyIn =
+    waiting > 24 ? '约 ' + Math.ceil(waiting / 24) + ' 天后送到' : '将在 ' + waiting + ' 小时内送到'
   return (
     <main className="slips narrow stack">
       <nav className="post-nav">
         <button onClick={() => go('today')}>
           <ArrowLeft />
-          回到今天
+          今日复习
         </button>
         <button onClick={() => go('journal')}>
           手帐 <ChevronRight />
@@ -243,7 +249,7 @@ export function TransferPage({ source }: { source?: number }) {
         <h1 tabIndex={-1} ref={anchor}>
           七天后的小纸条
         </h1>
-        <p>走完前两章的任一站，满七天会收到一张。可以看提示，首答单独记下。</p>
+        <p>前两章每完成一站的委托，七天后会收到一张纸条。可以看提示，只记录首次答复。</p>
       </div>
       {chosen ? (
         <Note
@@ -254,9 +260,9 @@ export function TransferPage({ source }: { source?: number }) {
         />
       ) : (
         <section className="slip-paper">
-          <h2>{done.length ? '纸条都读完了' : '等小晴捎来口信'}</h2>
+          <h2>{done.length ? '纸条都答完了' : '等小晴捎来纸条'}</h2>
           {Number.isFinite(next) ? (
-            <p>下一张{readyIn}。</p>
+            <p>下一张纸条{readyIn}。</p>
           ) : done.length === 11 ? (
             <p>博多和云仙的十一张纸条都收齐了。</p>
           ) : (
@@ -268,7 +274,7 @@ export function TransferPage({ source }: { source?: number }) {
       )}
       {done.length > 0 && (
         <section className="slip-book">
-          <h2>读过的纸条 · {done.length} / 11</h2>
+          <h2>已答复的纸条（{done.length}/11）</h2>
           {done.map((item) => {
             const { slip, row } = item
             return (
@@ -282,7 +288,7 @@ export function TransferPage({ source }: { source?: number }) {
                   {two(slip.day)}　{slip.setting}
                 </span>
                 <small>
-                  {row?.hint ? '有提示' : row?.first?.pick === slip.key ? '独立答对' : '首答有误'}
+                  {row?.hint ? '用过提示' : row?.first?.pick === slip.key ? '独立答对' : '首答有误'}
                 </small>
               </button>
             )

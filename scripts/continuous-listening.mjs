@@ -60,7 +60,7 @@ report.catalog = read('index.html').match(
 )[1]
 report.version = read('sw.js').match(/version="(hiyori-[a-f0-9]+)"/)[1]
 const catalog = JSON.parse(read(report.catalog))
-const baseTimeline = JSON.parse(readFileSync(join(root, 'public/vertex-clock/N1/timeline.json'), 'utf8'))
+const baseTimeline = JSON.parse(readFileSync(join(root, 'public/aivis-clock/N1/timeline.json'), 'utf8'))
 
 // Reserve an unused loopback port and launch only the temporary copy of the local server.
 const probe = createServer().listen(0, '127.0.0.1')
@@ -190,15 +190,15 @@ async function run(id) {
       )
     const version = await page.goto(base + '#exam/' + id)
     assert.equal(version.headers()['x-hiyori-entry'], '/open.html?v=' + report.version)
-    await page.getByRole('button', { name: '开始限时考试' }).waitFor()
+    await page.getByRole('button', { name: '开始限时作答' }).waitFor()
     assert.ok(loaded.has(base + result.paper))
     if (whole && id === 'N1C') {
       await page.locator('.status-dot.ready').waitFor()
-      await tap('离线保存 N1 C 卷')
-      await page.getByRole('button', { name: 'N1 C 卷已存好' }).waitFor({ timeout: 60000 })
+      await tap('下载 N1 模拟考（C 卷）')
+      await page.getByRole('button', { name: 'N1 模拟考（C 卷）已存好' }).waitFor({ timeout: 60000 })
       await context.setOffline(true)
       await page.reload()
-      await page.getByRole('button', { name: 'N1 C 卷已存好' }).waitFor()
+      await page.getByRole('button', { name: 'N1 模拟考（C 卷）已存好' }).waitFor()
       result.offline = true
     }
     const initial = await profile()
@@ -206,7 +206,7 @@ async function run(id) {
     assert.equal(initial.scores?.length ?? 0, 0)
     result.state = 'written'
     save()
-    await tap('开始限时考试')
+    await tap('开始限时作答')
     const choices = page.locator('.answer-grid button')
     await choices.first().waitFor()
     assert.equal(await page.locator('.numbers button').count(), 71)
@@ -374,7 +374,7 @@ async function run(id) {
     if (whole) {
       await tap('查看备考记录')
       const row = page.locator('.study-paper').nth(editions.indexOf(id))
-      await row.getByText('首卷 · 完整限时', { exact: true }).waitFor()
+      await row.getByText('首次作答（限时记录完整）', { exact: true }).waitFor()
       result.final.completeEvidence = true
     }
     assert.equal(snapshot.scores.length, 1)

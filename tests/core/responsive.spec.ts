@@ -20,7 +20,7 @@ test('地图放大后可用键盘返回站点，小屏画板整笔可达', async
     expect(button!.width / ticket!.width).toBeGreaterThan(0.82)
     const original = await page.locator('.landscape').evaluate((el) => getComputedStyle(el).filter)
     await icon('下一段路线').click()
-    await expect(page.locator('.ticket-ordinal')).toContainText('第 08 课')
+    await expect(page.locator('.ticket-ordinal')).toContainText('第 08 站')
     expect(await page.locator('.landscape').evaluate((el) => getComputedStyle(el).filter)).not.toBe(
       original,
     )
@@ -109,7 +109,7 @@ test('模考记录根据两次真实作答重算分项，缺样本不外推', as
   for (let i = 0; i < 2; i++)
     for (const [j, part] of parts[i].entries())
       await expect(records.nth(i).locator('.past-part').nth(j).locator('b')).toHaveText(
-        part.points + ' / ' + part.max,
+        part.points + '/' + part.max,
       )
   expect(await records.first().locator('.past-part').first().innerText()).toContain(
     '+' + (parts[0][0].points - parts[1][0].points),
@@ -119,7 +119,7 @@ test('模考记录根据两次真实作答重算分项，缺样本不外推', as
     .last()
     .getByRole('button', { name: /看解析/ })
     .click()
-  await expect(page.getByTestId('score')).toHaveText(scores[1].score + ' / 180')
+  await expect(page.getByTestId('score')).toHaveText(scores[1].score + '/180')
   writeFileSync(
     artifact('growth-parts.json'),
     JSON.stringify({ answers: scores.map((s) => s.right), parts }, null, 2),

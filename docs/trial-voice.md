@@ -1,6 +1,6 @@
 # N1 独立短卷的听力合成
 
-> 本页保留六套短卷的旧版生成对照。当前正式短卷使用 Vertex AI 分角色配音，单卷可独立下载。见[当前配音范围与静音复核](voice.md)。
+> 本页保留六套短卷的旧版底稿和核对方法。当前发布包使用 AivisSpeech，制作和校验见[全站配音](voice.md)。
 
 [合成脚本](../scripts/voice-trial.py)直接读取 [短卷原稿](../content/trial) 的 `packet.listening`。素材由本项目编写，使用 pyopenjtalk-plus 自带的 Open JTalk 词典和 HTS Voice Mei 在本机合成，相关许可见 [credits.txt](../public/credits.txt)。无需联网调用语音服务。
 

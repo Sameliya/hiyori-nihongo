@@ -189,9 +189,9 @@ test('左右邮筒可来回分信，刷新后投递草稿仍能继续', async ({
   }
   await expect(letter).toHaveAttribute('aria-pressed', 'false')
   await card(page, '一封普通信').tap()
-  await expect(target(page, 'in')).toContainText('左边 · 1')
+  await expect(target(page, 'in')).toContainText('左边（1）')
   await page.reload()
-  await expect(target(page, 'back')).toContainText('右边 · 4')
+  await expect(target(page, 'back')).toContainText('右边（4）')
   await checkWidth(page)
   await card(page, '林给妈妈的明信片').tap()
   await card(page, '你给千代的明信片').tap()

@@ -105,8 +105,8 @@ try {
         'true',
       )
       assert.equal(sounds.size, 0)
-      await controls.getByRole('button', { name: /保存旅途声音/ }).tap()
-      await expect(controls.getByRole('button', { name: /旅途声音已存好/ })).toBeDisabled({
+      await controls.getByRole('button', { name: /下载旅途声音/ }).tap()
+      await expect(controls.getByRole('button', { name: /旅途声音已下载/ })).toBeDisabled({
         timeout: 20000,
       })
       assert.equal(sounds.size, 8)
@@ -122,8 +122,8 @@ try {
       await open('exam/weekly', '.week-piece img[src]')
       await expect(p.locator('.week-piece img[src]')).toHaveCount(14)
       await p.locator('.week-piece').first().tap()
-      await tap('保存本周试卷和录音')
-      await expect(p.getByText('周测材料已存好')).toBeDisabled({ timeout: 20000 })
+      await tap('保存周测试卷和录音')
+      await expect(p.getByText('周测材料已保存')).toBeDisabled({ timeout: 20000 })
       await ctx.setOffline(true)
       await p.reload()
       await tap('自由练习')
@@ -149,7 +149,7 @@ try {
       await p.getByRole('button', { name: '确认交卷', exact: true }).click({ clickCount: 8, delay: 5 })
       await expect(p.getByTestId('score')).toBeVisible()
       await expect(p.locator('.pin-back')).toHaveCount(0)
-      await tap('试卷与历史成绩')
+      await tap('查看历次成绩')
       await expect(p.locator('button.exam-block')).toHaveCount(1)
       await p.reload()
       await expect(p.locator('button.exam-block')).toHaveCount(1)
@@ -165,7 +165,7 @@ try {
       await expect(p.locator('.scene-outcome .good')).toBeVisible()
       await open('finale/15', '.region-photo[src]')
       await tap('看日文')
-      await tap('去看便签')
+      await tap('查看便签')
       await expect(p.locator('.region-work')).toBeVisible()
       await open('edition/society-01', '.ed-options')
       await p.reload()
@@ -186,7 +186,7 @@ try {
       await tap('个人菜单')
       await tap('设置与 AI')
       await controls.locator('summary').tap()
-      await expect(controls.getByRole('button', { name: /旅途声音已存好/ })).toBeDisabled()
+      await expect(controls.getByRole('button', { name: /旅途声音已下载/ })).toBeDisabled()
       await expect(controls.getByRole('button', { name: '关闭', exact: true })).toHaveAttribute(
         'aria-pressed',
         'true',

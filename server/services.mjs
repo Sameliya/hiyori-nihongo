@@ -1,4 +1,4 @@
-import { DatabaseSync } from 'node:sqlite'
+import { createRequire } from 'node:module'
 import { resolve, relative, isAbsolute, dirname, sep } from 'node:path'
 import { mkdirSync, realpathSync, existsSync } from 'node:fs'
 import { createPilotService } from './pilot.mjs'
@@ -19,6 +19,7 @@ const maxima = {
   'push/device': 6 * 1024,
   'coach/writing': 32 * 1024,
   'pronunciation/assess': 2 * 1024 * 1024,
+  'speech/clip': 512,
 }
 const rate = (threshold, period = 60000) => {
   const counts = new Map()
@@ -58,6 +59,7 @@ export function createServices(db, options = {}) {
     coach: paid && coach.enabled,
     pronunciation: paid && pronunciation.enabled,
     push: cloud && env.HIYORI_PUSH === '1',
+    speech: !!options.speech,
   }
   const capabilities = Object.keys(features)
     .filter((k) => features[k])
@@ -67,8 +69,9 @@ export function createServices(db, options = {}) {
     limitAI = rate(4),
     limitSave = rate(30)
   function purge(now = Date.now()) {
-    pilot.purge(now)
-    accounts.purge(now)
+    const a = pilot.purge(now)
+    const b = accounts.purge(now)
+    if (db.dialect === 'postgres') return Promise.all([a, b])
   }
   let nextPurge = 0
   async function handle({ path, method, body, authorization, now = Date.now(), source = 'local' }) {
@@ -78,19 +81,20 @@ export function createServices(db, options = {}) {
     if (!features[feature]) return fail(503, 'disabled')
     if (!allow(source, now)) return fail(429, 'rate')
     if (now >= nextPurge) {
-      purge(now)
+      await purge(now)
       nextPurge = now + 3600000
     }
+    if (group === 'speech') return options.speech.handle({ method, body, authorization })
     if (group === 'pilot') return pilot.handle({ method, path, body, authorization, now })
     if (group === 'account' && method === 'POST' && !signup(source, now)) return fail(429, 'rate')
     if (group === 'save' && method === 'PUT' && !limitSave(source, now)) return fail(429, 'rate')
     if (group === 'coach' || group === 'pronunciation') {
       if (method !== 'POST') return fail(405, 'method')
-      const access = accounts.identify(authorization, now)
+      const access = await accounts.identify(authorization, now)
       if (!access) return fail(401, 'login')
       if (
         !limitAI(access.owner, now) ||
-        !accounts.reserve(access.owner, group, now, limits.personal, limits.global)
+        !(await accounts.reserve(access.owner, group, now, limits.personal, limits.global))
       )
         return fail(429, 'quota')
       return (group === 'coach' ? coach : pronunciation).handle({ method, path, body })
@@ -168,6 +172,18 @@ export function apiHandler(services, { origin, proxy = false, native = false } =
         authorization: headers.authorization,
         source,
       })
+      if (path === 'speech/clip' && result.status === 200 && Buffer.isBuffer(result.body)) {
+        if (res.destroyed || res.writableEnded) return
+        res.writeHead(200, {
+          'Content-Type': 'audio/wav',
+          'Content-Length': result.body.length,
+          'Cache-Control': 'private, no-store',
+          'X-Content-Type-Options': 'nosniff',
+          'X-Hiyori-Speech-Cache': result.cached ? 'hit' : 'miss',
+        })
+        res.end(result.body)
+        return
+      }
       reply(res, result.status, result.body)
     } catch {
       return refuse(500, 'service')
@@ -196,6 +212,7 @@ export function openServiceFile(file = process.env.HIYORI_DB) {
   )
   const mask = process.umask(0o077)
   try {
+    const { DatabaseSync } = createRequire(import.meta.url)('node:sqlite')
     const db = new DatabaseSync(path)
     db.exec(
       'PRAGMA journal_mode=WAL;PRAGMA synchronous=FULL;PRAGMA secure_delete=ON;PRAGMA foreign_keys=ON;PRAGMA busy_timeout=5000;',

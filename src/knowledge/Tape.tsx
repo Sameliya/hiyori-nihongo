@@ -26,7 +26,7 @@ export function Tape({
     const saved = await confirm((d) => {
       changed = recordHearing(d, item, step, Date.now())
     })
-    if (!saved || !changed) setError('这次听辨没能记下，请重新打开。')
+    if (!saved || !changed) setError('听力记录未保存，请重新打开。')
     return saved && changed
   }
   // Like a duty call, only an explicit tap may request playback. The
@@ -64,7 +64,7 @@ export function Tape({
           ) : (
             <>
               <Volume2 />
-              {current?.plays ? '再听一遍' : '听原录音'}
+              {current?.plays ? '再听一遍' : '听录音'}
             </>
           )}
         </button>
@@ -92,8 +92,8 @@ export function Tape({
       )}
       <small>
         {current?.shown || (current?.plays ?? 0) > 1
-          ? '这次用了原文或重听，答对后保留补练记录。'
-          : '听完一次再答。看原文或重听后，答对不计独立听辨。'}
+          ? '本次看过原文或重听过录音，答对不计独立听辨。'
+          : '请先听完录音。看原文或重听后答对，不计独立听辨。'}
       </small>
     </div>
   )

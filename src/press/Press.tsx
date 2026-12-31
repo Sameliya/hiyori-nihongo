@@ -13,7 +13,7 @@ import {
 } from 'lucide-react'
 import type { Issue, PressNote } from '../../content/press/types'
 import { useApp, cx, dayPath } from '../lib/app'
-import { region } from '../lib/course'
+import { dayLabel, region } from '../lib/course'
 import { useIssue } from '../lib/resources'
 import { stop } from '../lib/voice'
 import { chapterFor, pageArt } from '../story/chapters'
@@ -39,6 +39,7 @@ import {
 import './press.css'
 
 const releaseTime = new Intl.DateTimeFormat('zh-CN', {
+  year: 'numeric',
   month: 'long',
   day: 'numeric',
   hour: '2-digit',
@@ -72,13 +73,13 @@ export function Press({ source, replies = false }: { source?: number; replies?: 
           回到手帐
         </button>
         <button onClick={() => go('readiness')}>
-          备考记录 <ChevronRight />
+          N1 备考记录 <ChevronRight />
         </button>
       </nav>
       <header className="press-mast">
         <div>
           <h1>沿途小报</h1>
-          <span>已出刊 {book.printed} / 40 期</span>
+          <span>已出刊 {book.printed}/40 期</span>
         </div>
         <select
           aria-label="选择小报期数"
@@ -87,15 +88,15 @@ export function Press({ source, replies = false }: { source?: number; replies?: 
         >
           {book.list.map((b) => (
             <option key={b.day} value={b.day}>
-              第 {number(b.day)} 期 · {chapterFor(b.day).place} · {stopFor(b.day)?.title}
+              第 {number(b.day)} 期　{chapterFor(b.day).place}《{stopFor(b.day)?.title}》
               {b.complete
-                ? '　已回访'
+                ? '（回信已读）'
                 : b.available
-                  ? '　有新回信'
+                  ? '（有新回信）'
                   : b.s.published !== undefined
-                    ? '　已出刊'
+                    ? '（已出刊）'
                     : b.n || b.page.active
-                      ? '　校稿中'
+                      ? '（校稿中）'
                       : ''}
             </option>
           ))}
@@ -103,10 +104,10 @@ export function Press({ source, replies = false }: { source?: number; replies?: 
       </header>
       <div className="press-headline">
         <span>
-          {address.place} · {region(day).level}　第 {day} 站
+          {address.place}（{region(day).level}）　{dayLabel(day)}
         </span>
         <button onClick={() => go(dayPath(day, 0))}>
-          读本课 <ArrowRight />
+          查看本课 <ArrowRight />
         </button>
       </div>
       <Loading route={issuePath(day)}>
@@ -121,14 +122,16 @@ export function Press({ source, replies = false }: { source?: number; replies?: 
       </Loading>
       <section className="desk-footer">
         <h2 className="wash-title">校对手记</h2>
-        <p>每期挑三句合适的日语，校完就能出刊。24 小时后，再读三封用到这些句式的新来信。</p>
+        <p>每期校完三句话就能出刊。24 小时后，在三封回信里重温这些句式。</p>
         <p>
-          校稿首答 {book.firstHits} / {book.answerCount}　回信首答 {book.freshHits} / {book.freshCount}
+          校稿首答正确 {book.firstHits}/{book.answerCount}，回信首答正确 {book.freshHits}/
+          {book.freshCount}
         </p>
         {book.due.length > 0 && (
           <button className="link" onClick={() => go(issuePath(book.due[0].day) + '/reply')}>
             <MailOpen />
-            {book.due.length} 期有回信，先读第 {number(book.due[0].day)} 期<ChevronRight />
+            读第 {number(book.due[0].day)} 期回信（待阅 {book.due.length} 期）
+            <ChevronRight />
           </button>
         )}
         <button className="link" onClick={() => go('typecase/' + day)}>
@@ -173,7 +176,7 @@ function EditionPage({ day, now, replies, nextDay, nextReply }: PageProps) {
     })
     wait(false)
     if (saved && accepted && action.type === 'advance' && n === 2 && !received) print(true)
-    warn(saved && !accepted ? '校样刚更新过，请看当前这一句。' : '')
+    warn(saved && !accepted ? '校样已更新，请核对当前这句。' : '')
   }
   if (showPaper)
     return (
@@ -181,9 +184,9 @@ function EditionPage({ day, now, replies, nextDay, nextReply }: PageProps) {
         <section className="press-paper">
           <div className="press-banner">
             <div>
-              <small>第 {number(day)} 期 · 已出刊</small>
+              <small>第 {number(day)} 期（已出刊）</small>
               <h2>{stopFor(day)?.title}</h2>
-              <span>校稿首答 {edition.proof.done.filter((a) => a.first === 0).length} / 3</span>
+              <span>校稿首答正确 {edition.proof.done.filter((a) => a.first === 0).length}/3</span>
             </div>
             <Flipbook
               play={printing}
@@ -198,7 +201,7 @@ function EditionPage({ day, now, replies, nextDay, nextReply }: PageProps) {
           {complete ? (
             <p className="desk-printed">
               <Check />
-              三封回信都读完了。首答 {edition.news.done.filter((a) => a.first === 0).length} / 3
+              回信已读完，首答正确 {edition.news.done.filter((a) => a.first === 0).length}/3
             </p>
           ) : available ? (
             <button className="btn primary" onClick={() => go(issuePath(day) + '/reply')}>
@@ -221,7 +224,9 @@ function EditionPage({ day, now, replies, nextDay, nextReply }: PageProps) {
               <Explanation issue={issue} note={a} n={i} />
               {complete && (
                 <details>
-                  <summary>读者来信 · {edition.news.done[i].first === 0 ? '首答正确' : '已订正'}</summary>
+                  <summary>
+                    读者来信（{edition.news.done[i].first === 0 ? '首答正确' : '已订正'}）
+                  </summary>
                   <p lang="ja">{a.news[0]}</p>
                   <p>{a.news[4]}</p>
                   <AudioButton text={a.news[0]} label="听这封来信" speed={p.speed} />
@@ -233,7 +238,7 @@ function EditionPage({ day, now, replies, nextDay, nextReply }: PageProps) {
             className="btn secondary"
             onClick={() => go(nextDay ? issuePath(nextDay) + (nextReply ? '/reply' : '') : 'readiness')}
           >
-            {nextDay ? (nextReply ? '读下一期的回信' : '再校一期') : '查看备考记录'}
+            {nextDay ? (nextReply ? '读下一期的回信' : '再校一期') : '查看 N1 备考记录'}
             <ArrowRight />
           </button>
         </section>
@@ -247,7 +252,7 @@ function EditionPage({ day, now, replies, nextDay, nextReply }: PageProps) {
       <div className="press-strip">
         <span>
           {received ? <MailOpen /> : <PenLine />}
-          {received ? '读者来信' : '校稿'} · {n + 1} / 3
+          {received ? '读者来信' : '校稿'}（{n + 1}/3）
         </span>
         <span aria-hidden="true">
           {[0, 1, 2].map((i) => (
@@ -300,11 +305,11 @@ function EditionPage({ day, now, replies, nextDay, nextReply }: PageProps) {
               {right
                 ? mark!.first === 0
                   ? received
-                    ? '读懂了'
+                    ? '答对了'
                     : '可以付印'
                   : '改好了'
                 : received
-                  ? '换个角度读'
+                  ? '再读一遍'
                   : '这句还要改'}
             </strong>
             <p>{why}</p>
@@ -369,7 +374,7 @@ function Explanation({ issue, note, n }: { issue: Issue; note: PressNote; n: num
           }}
         >
           {p.items[id] ? <Check /> : <Bookmark />}
-          {p.items[id] ? '已收藏' : '收藏并复习'}
+          {p.items[id] ? '查看收藏' : '收藏并加入复习'}
         </button>
       </div>
     </div>

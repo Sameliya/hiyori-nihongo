@@ -430,3 +430,53 @@ test('某个来源已不存在时，不假装这一项已完成，也不锁死�
   assert.equal(resumeToday(p, 'duty', now, now), false)
   assert.equal(plan.complete, false)
 })
+
+test('当日清单中途有新回电，预览不改原卡，主动接听才占用空位且过期快照不能抢写', async () => {
+  const p = book()
+  handoff(p)
+  enqueue(p, wordCue(bag.words[0], 1), now - 1000)
+  assert(beginToday(p, now - 500))
+  const prior = structuredClone(p.today!)
+  const waiting = todayPlan(p, now - 1)
+  assert.equal(waiting.nextAt, now)
+  assert.equal(waiting.remaining, 1)
+  const plan = todayPlan(p, now)
+  assert.equal(plan.remaining, 2)
+  assert.equal(plan.next?.task.kind, 'cards')
+  const callback = plan.tasks[1]
+  assert.equal(callback.task.kind, 'duty')
+  assert.equal(callback.arrival, true)
+  assert.deepEqual(p.today, prior)
+  assert(!resumeToday(p, 'duty', prior.startedAt, now, { ...callback.task, due: now + 1 }))
+  assert.deepEqual(p.today, prior)
+  assert(resumeToday(p, 'duty', prior.startedAt, now, callback.task))
+  assert.equal(p.today!.tasks.length, 2)
+  assert(todaySchema.safeParse(p.today).success)
+  assert.deepEqual(p.today!.tasks[0], prior.tasks[0])
+  const restored = await restore(await backup(p, ''), '')
+  assert.equal(todayPlan(restored, now).next?.task.kind, 'duty')
+  assert.equal(todayPlan(restored, now).tasks[1].arrival, undefined)
+  act(
+    restored,
+    2,
+    now,
+    { kind: 'transcript' },
+    { kind: 'submit', text: shift.later.accept[0] },
+    { kind: 'close' },
+  )
+  assert.equal(todayPlan(restored, now).remaining, 1)
+  const task = prior.tasks[0]
+  assert.equal(task.kind, 'cards')
+  assert(gradeToday(restored, task.cards[0], 3, 2, now + 1))
+  assert(todayPlan(restored, now + 1).complete)
+})
+test('已有短组的同一知识点不再以刚到期的照片重复出现', () => {
+  const p = book()
+  visited(p)
+  enqueue(p, grammarCue(course), now - 1000)
+  assert(beginToday(p, now - 500))
+  const after = todayPlan(p, now)
+  assert.equal(after.remaining, 1)
+  assert.deepEqual(kinds(p), ['cards'])
+  assert.equal(after.next?.card?.id, 'grammar:3')
+})

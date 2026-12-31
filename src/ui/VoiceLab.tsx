@@ -1,6 +1,9 @@
 import { useEffect, useRef, useState } from 'react'
 import { Mic, MicOff, Play, Square, AudioLines, RotateCcw } from 'lucide-react'
-import { play, stop, useAudio, referenceAudio } from '../lib/voice'
+import { play, stop, useAudio, referenceAudio, type HeardSample } from '../lib/voice'
+import type { SpeechSpeed, SpeechVoice } from '../services/api'
+import { catalog } from '../lib/resources'
+import { useLessonSpeech } from './AudioButton'
 import { useApp } from '../lib/app'
 import { analyseAudio, makeTrace, PitchProbe, type PitchFrame, type PitchTrace } from '../lib/speechPitch'
 import { PitchPlot } from './PitchPlot'
@@ -34,16 +37,22 @@ export function Speed() {
 type Status = 'idle' | 'permission' | 'recording' | 'encoding' | 'playing'
 type Take = { blob: Blob; url: string; silent: boolean }
 
-function useReference(standard: string) {
+function useReference(standard: string, speech: boolean, heard?: Blob) {
   const [sample, setSample] = useState<PitchTrace | null>()
   useEffect(() => {
+    // Online lessons only analyse what the learner has actually played.
+    // Mounting the recorder or changing the selection must not fetch a clip.
+    if (speech && !heard) {
+      setSample(null)
+      return
+    }
     const controller = new AbortController()
     const signal = controller.signal
     setSample(undefined)
     // Text in the pronunciation toolbox can change with every keystroke.
     const timer = setTimeout(async () => {
       try {
-        const blob = await referenceAudio(standard)
+        const blob = heard ?? (await referenceAudio(standard))
         if (signal.aborted) return
         const trace = blob ? await analyseAudio(blob, signal) : null
         if (!signal.aborted) setSample(trace?.voiced ? trace : null)
@@ -55,18 +64,18 @@ function useReference(standard: string) {
       clearTimeout(timer)
       controller.abort()
     }
-  }, [standard])
+  }, [standard, speech, heard])
   return sample
 }
 
-type RecorderProps = { standard: string; onListen?: () => void }
+type RecorderProps = { standard: string; onListen?: () => void; bundled?: boolean }
 
 export function Recorder(props: RecorderProps) {
   // A recording belongs to exactly one reference, even in editable exercises.
   return <Recording key={props.standard} {...props} />
 }
 
-function Recording({ standard, onListen }: RecorderProps) {
+function Recording({ standard, onListen, bundled }: RecorderProps) {
   const { p } = useApp()
   const [status, setStatus] = useState<Status>('idle')
   const [error, setError] = useState('')
@@ -75,7 +84,13 @@ function Recording({ standard, onListen }: RecorderProps) {
   const [liveHz, setLiveHz] = useState<number | null>(null)
   const [cursor, setCursor] = useState<number | null>(null)
   const [elapsed, setElapsed] = useState(0)
-  const reference = useReference(standard)
+  const online = useLessonSpeech(standard)
+  const speech = online || !!(bundled && catalog.voice.takes)
+  const [speaker, setSpeaker] = useState<SpeechVoice | ''>('')
+  const [rate, setRate] = useState<SpeechSpeed>(1)
+  const [heard, setHeard] = useState<HeardSample>()
+  const waitForTake = online || !!speaker || rate !== 1
+  const reference = useReference(standard, waitForTake, heard?.blob)
   const voice = useAudio()
   const media = useRef<MediaRecorder | null>(null)
   const generation = useRef(0)
@@ -205,7 +220,7 @@ function Recording({ standard, onListen }: RecorderProps) {
     media.current = null
     if (!blob.size) {
       setStatus('idle')
-      setError('录音太短，请至少说一句再停止。')
+      setError('录音太短。请读完一句再停止。')
       return
     }
     const controller = new AbortController()
@@ -217,12 +232,12 @@ function Recording({ standard, onListen }: RecorderProps) {
       // remove syllables from the final comparison.
       trace = await analyseAudio(blob, controller.signal)
     } catch {
-      if (!controller.signal.aborted && !trace) setError('当前浏览器无法提取音高，仍可回放录音。')
+      if (!controller.signal.aborted && !trace) setError('浏览器无法提取音高，仍可回放录音。')
     }
     if (id !== generation.current || controller.signal.aborted) return
     setPitch(trace)
     const silent = trace !== null && trace.frames.every((f) => f.rms < 0.0028)
-    if (silent) setError('没有录到清晰的声音。请靠近麦克风或检查输入设备后重录。')
+    if (silent) setError('录音不清晰。请靠近麦克风，或检查输入设备后重录。')
     setClip({ blob, url: URL.createObjectURL(blob), silent })
     setStatus('idle')
   }
@@ -285,15 +300,15 @@ function Recording({ standard, onListen }: RecorderProps) {
       setStatus('recording')
       void listenLive(stream, id).catch(() => {
         if (id === generation.current && stream === track.current)
-          setError('当前设备暂时不能显示实时音高。录音结束后可回放。')
+          setError('设备无法显示实时音高，录完仍可回放。')
       })
     } catch (e) {
       if (generation.current !== id) return
       releaseMic()
       setError(
         (e as Error).name === 'NotAllowedError'
-          ? '麦克风权限被拒绝。可以在地址栏重新允许，或继续使用文字复述。'
-          : '麦克风不可用。你仍可听范读并用文字复述。',
+          ? '未获麦克风权限。请在浏览器或系统设置中允许访问，也可以改用文字复述。'
+          : '麦克风不可用。仍可听范读或用文字复述。',
       )
       setStatus('idle')
     } finally {
@@ -325,30 +340,75 @@ function Recording({ standard, onListen }: RecorderProps) {
     } catch (e) {
       if (id !== generation.current || (e as Error).name === 'AbortError') return
       setStatus('idle')
-      setError('当前浏览器无法回放这段录音，请重录。')
+      setError('浏览器无法回放这段录音，请重录。')
     }
   }
   const busy = status === 'permission' || status === 'encoding',
     recording = status === 'recording'
+  function changeReading(next: SpeechVoice | '', speed: SpeechSpeed) {
+    stop()
+    setSpeaker(next)
+    setRate(speed)
+    setHeard(undefined)
+  }
+  const chart = (
+    <PitchPlot
+      reference={reference}
+      mine={pitch}
+      liveHz={liveHz}
+      recording={recording}
+      speed={speech ? (heard?.rate ?? 1) : p.speed}
+      cursor={cursor}
+      elapsed={elapsed}
+      encoding={status === 'encoding'}
+    />
+  )
   return (
     <div className="recorder stack">
       <div className="row split wrap">
         <b className="row">
           <AudioLines />
-          跟读对比
+          跟读对照
         </b>
-        <Speed />
+        {!speech && <Speed />}
       </div>
-      <PitchPlot
-        reference={reference}
-        mine={pitch}
-        liveHz={liveHz}
-        recording={recording}
-        speed={p.speed}
-        cursor={cursor}
-        elapsed={elapsed}
-        encoding={status === 'encoding'}
-      />
+      {speech && (
+        <div className="row split wrap">
+          <label className="speed row">
+            音色
+            <select
+              aria-label="范读音色"
+              disabled={recording || busy}
+              value={speaker}
+              onChange={(e) => changeReading(e.target.value as SpeechVoice | '', rate)}
+            >
+              <option value="">自动</option>
+              <option value="nise" lang="ja">
+                にせ
+              </option>
+              <option value="kohaku" lang="ja">
+                コハク
+              </option>
+              <option value="mao" lang="ja">
+                まお
+              </option>
+            </select>
+          </label>
+          <label className="speed row">
+            语速
+            <select
+              aria-label="范读语速"
+              disabled={recording || busy}
+              value={rate}
+              onChange={(e) => changeReading(speaker, e.target.value === '0.8' ? 0.8 : 1)}
+            >
+              <option value={1}>常速</option>
+              <option value={0.8}>慢速</option>
+            </select>
+          </label>
+        </div>
+      )}
+      {!speech && chart}
       <div className="row wrap">
         <button
           className="btn secondary"
@@ -357,11 +417,16 @@ function Recording({ standard, onListen }: RecorderProps) {
             pause()
             setStatus('idle')
             if (voice === standard) stop()
-            else void play(standard, { speed: p.speed })
+            else if (speech) {
+              void play(standard, {
+                speed: rate,
+                speech: { voice: speaker || undefined, heard: setHeard, localOnly: !online },
+              })
+            } else void play(standard, { speed: p.speed })
           }}
         >
           {voice === standard ? <Square /> : <Play />}
-          {voice === standard ? '停止范读' : '标准范读'}
+          {voice === standard ? '停止范读' : '听范读'}
         </button>
         <button
           className="btn primary"
@@ -372,7 +437,7 @@ function Recording({ standard, onListen }: RecorderProps) {
           {recording
             ? '停止录音'
             : status === 'permission'
-              ? '等待授权…'
+              ? '等待麦克风授权…'
               : busy
                 ? '整理录音…'
                 : clip
@@ -400,6 +465,20 @@ function Recording({ standard, onListen }: RecorderProps) {
           </button>
         )}
       </div>
+      {/* Keep controls in place when a requested waveform arrives. */}
+      {speech &&
+        (waitForTake && !heard && !clip && !recording && !pitch ? (
+          <p className="muted small" role="status">
+            {voice === standard ? '正在准备范读…' : '点「听范读」查看音高曲线。'}
+          </p>
+        ) : (
+          chart
+        ))}
+      {heard?.fallback && (
+        <p className="muted small" role="status">
+          已改用默认范读
+        </p>
+      )}
       {clip && (
         <audio
           ref={player}
@@ -419,7 +498,7 @@ function Recording({ standard, onListen }: RecorderProps) {
           <MicOff size={16} /> {error}
         </p>
       )}
-      <p className="muted small">录音默认留在本页。先听范读，再录下自己的声音，对照起伏和停顿。</p>
+      <p className="muted small">录音默认只留在本页。听完范读再录音，对照音高和停顿。</p>
       {clip && !busy && !recording && (
         <>
           {!clip.silent && (

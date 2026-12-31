@@ -96,9 +96,10 @@ try {
   const nav = await p.goto(base, { waitUntil: 'domcontentloaded' })
   assert(nav?.ok())
   report.status = nav.status()
-  await p.locator('.journal-start').waitFor()
+  await p.locator('.journal-action').waitFor()
   await p.locator('.journal-photo img[src]').waitFor()
-  await p.locator('.today-link').waitFor()
+  for (const choice of ['zero', 'known', 'placed'])
+    await p.locator('.starter-strip .start-' + choice).waitFor()
   await p.evaluate(async () => {
     await document.fonts.ready
     await Promise.all([...document.images].map((i) => i.decode()))
@@ -147,7 +148,13 @@ try {
       }
     }),
   )
-  await p.screenshot({ path: out + '/pages-guest-390.png', scale: 'css', animations: 'disabled' })
+  await p.screenshot({
+    path: out + '/pages-guest-390.jpg',
+    type: 'jpeg',
+    quality: 68,
+    scale: 'css',
+    animations: 'disabled',
+  })
   report.cdpPage = [...pageBytes.values()]
   report.cdpBytes = report.cdpPage.reduce((n, e) => n + e.bytes, 0)
   assert.equal(report.initialCookies, 0)

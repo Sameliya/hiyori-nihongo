@@ -74,28 +74,28 @@ export function Vocabulary({ data, row, send, blocked, notation }: Props) {
   const last = record?.latest ?? record?.first
   const confusion = last && !last.hit && last.choice !== null ? entry?.choices[last.choice] : undefined
   const card = entry?.card
-  const showLabel = entry?.reverse ? '从释义找回日语' : '选出这处的意思'
+  const showLabel = entry?.reverse ? '看释义选日语' : '选出对应释义'
   const kind = card?.type === 'word' ? '词语' : '语法'
   return (
     <section className="paper pad stack ed-words">
       <h2 ref={title} tabIndex={-1}>
-        {card ? kind + ' · ' + (quiz ? showLabel : '校注') : '稿边词句'}
+        {card ? (quiz ? showLabel + '（' + kind + '）' : kind + '注释') : '本稿词句'}
       </h2>
       {!entry || !card ? (
         <>
           <p className="muted small">
-            本稿练过 {work} / {list.length}{' '}
-            处。选一处回想，也可以直接看注释。复习时间和旅途中的同一词句共用。
+            已练 {work}/{list.length} 处。可以先做题，也可以直接看注释。同一词句在各处共用复习时间。
           </p>
           {needs.length > 0 && (
             <button type="button" className="btn secondary" onClick={() => choose(needs[0].card.ref)}>
-              回访到期词句 · {needs.length} 处<ChevronRight />
+              复习到期词句（{needs.length} 处）
+              <ChevronRight />
             </button>
           )}
           <ul>
             {list.map((item) => {
               const { card, ready, reverse, due } = item
-              const hint = ready ? (due === null ? '试一题' : '到期回访') : '看校注'
+              const hint = ready ? (due === null ? '练一题' : '去复习') : '看注释'
               return (
                 <li key={card.ref}>
                   <button type="button" data-notation={card.ref} onClick={() => choose(card.ref)}>
@@ -148,19 +148,19 @@ export function Vocabulary({ data, row, send, blocked, notation }: Props) {
                 核对词句
               </button>
               <button type="button" className="link" disabled={blocked} onClick={() => answer(null)}>
-                想不起来，看注释
+                直接看注释
               </button>
             </>
           ) : entry.ready ? (
             <>
-              <p>这处的复习时间有变动，请重新打开题目。</p>
+              <p>复习时间已变，请重新打开本题。</p>
               <button
                 type="button"
                 className="btn primary"
                 disabled={blocked}
                 onClick={() => choose(card.ref)}
               >
-                继续回想
+                重新打开
               </button>
             </>
           ) : (
@@ -197,12 +197,12 @@ export function Vocabulary({ data, row, send, blocked, notation }: Props) {
               )}
               {entry.due !== null && (
                 <p className="small muted">
-                  {record ? '下次回访' : '已在别处练过，下次回访'}　{formatDue(entry.due, now)}
+                  {record ? '下次复习' : '已在别处练过，下次复习'}　{formatDue(entry.due, now)}
                 </p>
               )}
               {needs[0] && (
                 <button type="button" className="btn secondary" onClick={() => choose(needs[0].card.ref)}>
-                  下一处到期词句
+                  复习下一处
                   <ChevronRight />
                 </button>
               )}

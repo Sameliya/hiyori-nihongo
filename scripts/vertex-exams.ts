@@ -348,8 +348,16 @@ function build() {
   assert.equal(tapes.size, 664)
   return { tapes: Array.from(tapes.values()), schedule }
 }
-export function examLines(): Tape[] {
-  return build().tapes
+export function examLines(provider: 'legacy' | 'aivis' = 'legacy'): Tape[] {
+  const tapes = build().tapes
+  if (provider === 'aivis') {
+    // Preserve the caption and lookup key. The kana take made the first
+    // question in each section sound like 一万 in 11 of 15 ASR contexts.
+    const first = tapes.find((t) => t.key === 'いちばん。')
+    assert(first && first.parts.length === 1 && first.parts[0].role === 'reporter')
+    first.parts[0].spoken = 'イチバン。'
+  }
+  return tapes
 }
 export function examSchedule(): Record<Edition, Schedule> {
   return build().schedule

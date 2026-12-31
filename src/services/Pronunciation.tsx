@@ -37,9 +37,9 @@ const metrics = [
 const formatScore = (score: number) => String(Math.round(score * 10) / 10)
 
 function advice(word: WordAssessment) {
-  if (word.error === 'Omission') return '先对照原句，看看有没有略过这一处。'
-  if (word.error === 'Insertion') return '回放这一段，听听有没有比原句多说几个音。'
-  return '先慢读这个词，再把它放回整句读一次。'
+  if (word.error === 'Omission') return '对照原句，看看这里是否漏读了。'
+  if (word.error === 'Insertion') return '回放这段录音，听听是否多读了几个音。'
+  return '先慢读这个词，再连起来读整句。'
 }
 
 function Report({ data, reference }: { data: Assessment; reference: string }) {
@@ -47,7 +47,7 @@ function Report({ data, reference }: { data: Assessment; reference: string }) {
   return (
     <div className="pron-result">
       <div role="status">
-        <b>本次跟读</b>
+        <b>跟读结果</b>
         {first && (
           <p>
             <strong lang="ja">「{first.text}」</strong>
@@ -65,7 +65,8 @@ function Report({ data, reference }: { data: Assessment; reference: string }) {
             <div key={key}>
               <dt>{title}</dt>
               <dd>
-                {formatScore(score)} <small>/ 100</small>
+                {formatScore(score)}
+                <small>/100</small>
               </dd>
             </div>
           )
@@ -87,7 +88,7 @@ function Report({ data, reference }: { data: Assessment; reference: string }) {
           </ol>
         </details>
       ) : (
-        <p>这次只收到整句分数，无法定位到词。</p>
+        <p>本次只有整句评分，暂无逐词结果。</p>
       )}
       <p className="pron-hint">
         日语分词可能与课本不同。分数仅供跟读参考，不判定高低音或词重音，也不影响课程进度。
@@ -219,7 +220,7 @@ function Request({ reference, take, duration, disabled }: Props) {
       <p className="pron-hint">请按原句跟读，避开个人信息和旁人的声音。发出后无法撤回。</p>
       {pending ? (
         <>
-          <p role="status">{phase.type === 'preparing' ? '正在本机整理录音…' : '正在评估这句跟读…'}</p>
+          <p role="status">{phase.type === 'preparing' ? '正在本机处理录音…' : '正在评估发音…'}</p>
           <button className="link" type="button" onClick={cancel}>
             {phase.type === 'preparing' ? '取消发送' : '停止等待'}
           </button>
@@ -233,7 +234,7 @@ function Request({ reference, take, duration, disabled }: Props) {
             disabled={disabled}
             onClick={() => void agree()}
           >
-            同意并发送这一次
+            同意并发送本次录音和原句
           </button>
         </>
       )}

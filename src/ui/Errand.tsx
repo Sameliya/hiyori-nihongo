@@ -29,7 +29,7 @@ export function Errand({ zone, close, photo }: { zone: Region; close: () => void
     })
   }
   return (
-    <Modal title={zone.zone + '支线 · ' + story.title} onClose={close}>
+    <Modal title={zone.zone + '支线　' + story.title} onClose={close}>
       <section className="stack side-errand">
         <div className="side-postcard">
           <Picture image={photo} alt={story.from} />
@@ -37,10 +37,8 @@ export function Errand({ zone, close, photo }: { zone: Region; close: () => void
         </div>
         <p>{story.hook}</p>
         <div className="row split">
-          <span className="small muted">
-            {p.awards[q.id] ? '委托已完成' : '读懂提示，办完委托可得 25 点经验'}
-          </span>
-          <AudioButton text={story.text} speed={p.speed} label="听现场" />
+          <span className="small muted">{p.awards[q.id] ? '委托已完成' : '完成委托可得 25 点经验'}</span>
+          <AudioButton text={story.text} speed={p.speed} label="听原文" />
         </div>
         <QuestionCard
           q={q}
@@ -66,17 +64,17 @@ export function Errand({ zone, close, photo }: { zone: Region; close: () => void
               </button>
             ) : (
               <div className="soft stack">
-                <b>已收集 · {story.collect}</b>
+                <b>已收下 {story.collect}</b>
                 <p>{story.task}</p>
                 <details>
-                  <summary>参考回应</summary>
+                  <summary>看参考回答</summary>
                   <p lang="ja">{story.reply}</p>
                   <AudioButton text={story.reply} speed={p.speed} />
                 </details>
                 <button className="link" onClick={() => toggle(!recording)}>
-                  {recording ? '收起录音' : '录下我的回应'} <ArrowRight />
+                  {recording ? '收起录音' : '录下回答'} <ArrowRight />
                 </button>
-                {recording && <Recorder standard={story.reply} />}
+                {recording && <Recorder bundled standard={story.reply} />}
               </div>
             )}
           </>

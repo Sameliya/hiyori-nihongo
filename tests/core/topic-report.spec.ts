@@ -44,13 +44,13 @@ test('两次首卷按实际题型对照，三题一组交错订正，重看不�
   await page.goto('/#readiness')
   const report = page.locator('.score-diary')
   await expect(report.locator('table tbody tr')).toHaveCount(4)
-  await expect(report.locator('table thead th')).toHaveText(['分项', 'N1 B 卷', 'N1 C 卷', '相差'])
+  await expect(report.locator('table thead th')).toHaveText(['分项', 'N1 B 卷', 'N1 C 卷', '变化'])
   await expect(report.locator('table tbody tr').first().locator('td')).toHaveText([
-    '22 / 25',
-    '23 / 25',
+    '22/25',
+    '23/25',
     '+1',
   ])
-  await expect(report.locator('.focus-drill').first()).toContainText('12 道错了 5 道')
+  await expect(report.locator('.focus-drill').first()).toContainText('共 12 题，错 5 题')
   await report.locator('summary').tap()
   await expect(report.locator('details > div')).toHaveCount(18)
   expect(await page.evaluate(() => document.body.scrollWidth <= innerWidth)).toBe(true)
@@ -61,18 +61,21 @@ test('两次首卷按实际题型对照，三题一组交错订正，重看不�
     ['N1B', 2, 3],
   ] as const) {
     await expect(page).toHaveURL('/#revisit/' + id + '/' + n + '/set-' + step)
-    await expect(page.locator('.study-log header')).toContainText('本组第 ' + step + ' 道')
+    await expect(page.locator('.study-log header')).toContainText('本组第 ' + step + ' 题')
     const q = coaching[id][n - 1]
     if (!('choices' in q)) throw new Error('Unexpected comprehension item')
     await page.locator('.trial-options button').filter({ hasText: q.choices[q.correct] }).tap()
-    const next = page.getByRole('button', { name: step < 3 ? /同类下一题/ : /这一组做完了/ })
+    const next = page.getByRole('button', {
+      name: ['下一题（N1 C 卷 第 5 题）', '下一题（N1 B 卷 第 2 题）', '返回备考记录'][step - 1],
+      exact: true,
+    })
     await expect(next).toBeVisible()
     if (step === 2) await page.reload()
     await next.tap()
   }
   await expect(page).toHaveURL('/#readiness')
   const first = report.locator('.focus-drill').first()
-  await expect(first).toContainText('12 道错了 5 道')
+  await expect(first).toContainText('共 12 题，错 5 题')
   await expect(first.getByRole('button')).toContainText('练 2 道汉字读音')
   expect(await page.evaluate(() => JSON.parse(localStorage.getItem('hiyori.v1')!).scores)).toEqual(
     seed.scores,

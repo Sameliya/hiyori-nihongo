@@ -99,8 +99,8 @@ test('玄关 · 窄屏取伞、重载、换位与独立复习', async ({ page, c
     plays: 0,
     misses: 2,
   })
-  await page.getByRole('button', { name: /加入复习 ·/ }).click()
-  await expect(page.getByRole('button', { name: /已在复习队列/ })).toBeDisabled()
+  await page.getByRole('button', { name: /^加入复习（.+）$/ }).click()
+  await expect(page.getByRole('button', { name: /^已加入复习（.+）$/ })).toBeDisabled()
   expect((await profile(page)).cards['grammar:2'].memory.reps).toBe(0)
   await hit('再玩一次')
   await expect(button(page, '红伞')).toBeDisabled()
@@ -271,6 +271,6 @@ test('博多 · 两段语音分别听完，替田中报名，再替林开口', a
   expect(read(p, 1).history[0].voices).toEqual([1, 1])
   expect(p.steps).toEqual({})
   expect(await page.evaluate(() => document.body.scrollWidth <= innerWidth)).toBe(true)
-  await hit('回到本课新知')
+  await hit('回看词句')
   await expect(page).toHaveURL(/#lesson\/1\/0$/)
 })

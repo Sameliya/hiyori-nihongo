@@ -182,13 +182,8 @@ export function Pitch({ w }: { w: Word }) {
   const arr = mora(w.reading),
     accent = w.accent
   if (w.pos === '平假名' || w.pos === '片假名')
-    return <span className="small muted">{w.reading} · 假名字音</span>
-  if (accent == null)
-    return (
-      <span className="muted small">
-        {w.reading} · {w.ref ? '调型待核' : '调型待核'}
-      </span>
-    )
+    return <span className="small muted">{w.reading}（假名）</span>
+  if (accent == null) return <span className="muted small">{w.reading}（声调待核）</span>
   return (
     <span className="pitch" title="东京式单说调型。上横线代表高拍，短竖表示接下来下降。0 表示没有降核。">
       <span lang="ja">
@@ -279,14 +274,13 @@ export function WordCard({ w, details = true }: { w: Word; details?: boolean }) 
             ? '日和编写'
             : w.ref
               ? '扩展词典'
-              : (w.supplement ? '语境 · ' : '') + region(w.day).level}
+              : (w.supplement ? '语境 ' : '') + region(w.day).level}
         </span>
         <span className="muted small">
           {w.pos
             .split('・')
             .map((s) => names[s] || s)
             .join(' / ')}{' '}
-          ·{' '}
           {w.pos.includes('助词') && ['は', 'へ', 'を'].includes(w.term)
             ? ({ は: 'wa', へ: 'e', を: 'o' } as Record<string, string>)[w.term]
             : romaji(w.reading)}
@@ -306,7 +300,7 @@ export function WordCard({ w, details = true }: { w: Word; details?: boolean }) 
           rel="noreferrer"
           className="small"
         >
-          维基词典贡献者 · CC BY-SA 4.0
+          维基词典贡献者（CC BY-SA 4.0）
         </a>
       )}
     </article>

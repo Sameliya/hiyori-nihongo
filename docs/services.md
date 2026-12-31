@@ -2,6 +2,10 @@
 
 静态站、PWA 和原生离线包都能独立学习。默认没有后台入口，客户端不会尝试注册账号、提交答案或发送录音。若运营者启用服务，用户还要分别选择参加内测、开启云同步、启用推送，或为当前一次批改、发音评估确认发送。任一选择都不能替代其他选择。
 
+## 家庭内网
+
+当前 Mac 的内网模式使用[飞牛 PostgreSQL 和 D4C 范读](homeops.md)。`npm run homeops` 在本机提供同源网页和 API。独立服务使用 `HIYORI_DB=homeops`。普通应用账号只读写业务数据，迁移通过本机 HomeOps 工具单独执行。下文的 SQLite 命令供独立开发和临时验证。
+
 ## 用一台开发机验收
 
 运行时使用 [Node.js 内置 SQLite](https://nodejs.org/api/sqlite.html)，项目要求 Node.js 22.13 或更高。在仓库根目录构建一次，再启动同源版本。
@@ -80,6 +84,8 @@ location ~ ^/data/catalog-[0-9a-f]{16}\.json$ {
 服务器向客户端发放短期随机会话，客户端通过授权头发送，禁用跨站凭据、请求重定向和 API 缓存。只有显式授权的一项服务收到相应凭据。登录密钥与内测回执不同。部署约束可参阅 [OWASP 会话管理](https://cheatsheetseries.owasp.org/cheatsheets/Session_Management_Cheat_Sheet.html)和[接口服务保护](https://cheatsheetseries.owasp.org/cheatsheets/REST_Security_Cheat_Sheet.html)。
 
 ## 云存档和冲突恢复
+
+起点选择与定级站号随用户偏好保存。入门小组、旧站通关凭据和过关小测随学习记录保存。入门与小测按站合并，不把两个设备对同一题的不同进度拼成一份答卷。老版本第一次恢复时，涉及升级的分块都会随下一次增量存档送出，涵盖只有新旧分流标记变化的情况。见[迁移测试](../tests/station-flow.test.ts)。
 
 恢复码含两个独立随机值。第二部分只用于在浏览器导入不可导出的 AES-GCM 密钥。登录会话与密钥放在当前设备 IndexedDB，不放进手帐、网址、内测或普通 JSON 文件。每个分块先压缩再由 Web Crypto 加密，账号和分块序号参与校验。服务端仍可见版本、分块编号、密文长度、更新时间，以及用户选择注册的推送令牌。运行中的页面需要能解密数据，托管页面和前端脚本本身仍须可信。
 

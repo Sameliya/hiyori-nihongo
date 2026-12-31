@@ -105,11 +105,6 @@
   justify-content: space-between;
 }
 
-.today-nav > span {
-  color: var(--ink-3);
-  font-size: 13px;
-}
-
 .today-paper,
 .today-flash {
   padding: clamp(16px, 4vw, 28px);
@@ -146,6 +141,7 @@
 }
 
 .today-count.sealed {
+  align-content: center;
   color: var(--ok);
   background: var(--ok-soft);
   border-color: rgba(33, 91, 77, 0.25);
@@ -155,13 +151,6 @@
   width: 18px;
   height: 18px;
   align-self: end;
-}
-
-.today-lead {
-  margin-top: 12px;
-  color: var(--ink-2);
-  font-size: 14px;
-  line-height: 1.7;
 }
 
 .today-list {
@@ -179,7 +168,8 @@
   width: 100%;
   padding: 12px 4px;
   text-align: left;
-  justify-content: space-between;
+  gap: 10px;
+  justify-content: flex-start;
 }
 
 .today-list li > button:hover {
@@ -190,16 +180,6 @@
   color: var(--ink-3);
 }
 
-.today-tag {
-  font-size: 12px;
-  padding: 2px 8px;
-  border-radius: var(--r-xs);
-  background: var(--surface-2);
-  color: var(--ink-2);
-  font-weight: 500;
-  flex: none;
-}
-
 .today-ribbon {
   padding: 12px 16px;
   background: var(--surface-2);
@@ -208,30 +188,12 @@
   margin-bottom: 16px;
 }
 
-.today-prompt {
-  font-size: 18px;
-  line-height: 1.65;
-  margin: 12px 0;
-  color: var(--ink);
-}
-
 .today-answer {
   padding: 16px;
   background: var(--surface-2);
   border: 1px solid var(--hairline);
   border-radius: var(--r-md);
   margin: 16px 0;
-}
-
-.today-actions {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
-  gap: 8px;
-  margin-top: 16px;
-}
-
-.today-actions .btn {
-  width: 100%;
 }
 
 .today-byline {
@@ -248,14 +210,181 @@
 }
 
 .today-check {
-  margin-top: 12px;
-  font-size: 14px;
+  flex: none;
+  gap: 3px;
+  font-size: 13px;
   color: var(--ok);
   font-weight: 500;
 }
 
 .today-next {
-  margin-top: 16px;
   width: 100%;
   justify-content: center;
+}
+
+.today-link > span {
+  min-width: 0;
+  flex: 1;
+}
+
+.today-total {
+  color: var(--accent);
+  font-size: 13px;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.today-count:not(.sealed) {
+  align-content: center;
+  gap: 1px;
+  border-color: var(--hairline-strong);
+  color: var(--ink-2);
+}
+.today-count b {
+  font-size: 18px;
+  line-height: 1.15;
+  font-variant-numeric: tabular-nums;
+  color: var(--accent);
+}
+.today-tools,
+.today-grade {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+.today-tools button,
+.today-grade button {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 6px;
+  font-size: 14px;
+  font-weight: 500;
+  border-radius: var(--r-sm);
+  background: var(--surface-2);
+  border: 1px solid var(--hairline);
+  padding: 8px;
+}
+.today-grade {
+  margin-top: 10px;
+}
+.today-grade button {
+  min-height: 56px;
+  flex-direction: column;
+  gap: 0;
+}
+.today-grade button:first-child {
+  color: var(--warn);
+}
+.today-grade button:nth-child(3) {
+  color: var(--ok);
+  background: var(--ok-soft);
+  border-color: var(--ok);
+}
+
+.today-library {
+  scroll-margin-top: calc(126px + env(safe-area-inset-top, 0px));
+  font-size: 14px;
+  border-bottom: 1px solid var(--hairline);
+}
+.today-library summary,
+.today-library button,
+.today-archive {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  width: 100%;
+  text-align: left;
+  padding-block: 10px;
+}
+.today-library summary {
+  cursor: pointer;
+  list-style: none;
+}
+.today-library summary::-webkit-details-marker {
+  display: none;
+}
+.today-library summary svg {
+  width: 16px;
+  height: 16px;
+}
+.today-library[open] summary svg {
+  transform: rotate(90deg);
+}
+.today-library button {
+  border-top: 1px solid var(--hairline);
+}
+.today-library b {
+  font-weight: 500;
+}
+.today-library button svg:first-child {
+  color: var(--ink-2);
+}
+.today-library svg:last-child,
+.today-archive svg:last-child {
+  margin-inline-start: auto;
+  color: var(--ink-3);
+}
+.today-list li > * > span:first-of-type {
+  flex: 1;
+  min-width: 0;
+}
+.today-list svg {
+  width: 17px;
+  height: 17px;
+  flex: none;
+}
+.today-list li[data-task='checkpoint'] svg:first-child {
+  color: var(--accent);
+}
+.today-list li > * > small:last-child {
+  min-width: 3em;
+}
+.today-list li.done b {
+  color: var(--ink-2);
+}
+.today-summary,
+.today-empty,
+.today-next,
+.today-offline,
+.today-archive,
+.today-rule {
+  color: var(--ink-2);
+  line-height: 1.6;
+  font-size: 14px;
+}
+.today-next,
+.today-archive {
+  margin: 0;
+}
+.today-offline {
+  color: var(--warn);
+}
+.today-ribbon > span {
+  font-size: 13px;
+  flex: none;
+  color: var(--ink-2);
+}
+.today-flash h2 {
+  font-size: clamp(20px, 5.8vw, 28px);
+  font-weight: 500;
+  line-height: 1.65;
+}
+@media (hover: hover) {
+  .today-tools button:hover,
+  .today-grade button:hover,
+  .today-library :is(summary, button):hover {
+    background: var(--surface-3);
+  }
+}
+.review-priority {
+  display: grid;
+  justify-items: start;
+  gap: 4px;
+  font-size: 14px;
+  line-height: 1.65;
+  overflow-wrap: anywhere;
+}
+.review-priority .link {
+  min-height: 44px;
 }

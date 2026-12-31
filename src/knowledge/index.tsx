@@ -49,17 +49,20 @@ export function MasteryPanel() {
   const offsetNow = offset >= eligible.length ? 0 : offset
   const page = eligible.slice(offsetNow, offsetNow + 4)
   return (
-    <section className="knowledge-panel" aria-label="知识点回想">
+    <section className="knowledge-panel" aria-label="知识点复习">
       <div className="row split wrap">
-        <h3>记得怎么样</h3>
+        <h3>掌握情况</h3>
         {all.due > 0 && (
           <button className="link" onClick={() => go('today')}>
-            今日回想 <ArrowRight size={16} />
+            今日复习 <ArrowRight size={16} />
           </button>
         )}
       </div>
+      <p className="knowledge-summary">
+        掌握较稳的有 {byType.word.stable} 个词、{byType.grammar.stable} 项语法
+      </p>
       {all.studied === 0 ? (
-        <p>答过题或翻卡自评后，就能在这里查看每个知识点。</p>
+        <p>答题或翻卡自评后，可查看各项记录。</p>
       ) : (
         <>
           <div className="knowledge-areas" aria-label="知识点类别">
@@ -97,8 +100,8 @@ export function MasteryPanel() {
             <input
               className="knowledge-search"
               type="search"
-              aria-label="查练习记录"
-              placeholder="查词、读音或句型"
+              aria-label="搜索练习记录"
+              placeholder="搜词语、读音或句型"
               maxLength={100}
               value={query}
               onChange={(event) => {
@@ -112,10 +115,10 @@ export function MasteryPanel() {
               <button key={key} className="knowledge-line" onClick={() => go(knowledgePath(key))}>
                 <span>
                   <b lang={node.type === 'listening' || node.type === 'reading' ? 'zh-CN' : 'ja'}>
-                    {node.label}
+                    {node.label.replace(' · ', '　')}
                   </b>
                   <small>
-                    {types[node.type]} · {sources[node.source]} · {lastOutcome(node)}
+                    {types[node.type]}（{sources[node.source]}），{lastOutcome(node)}
                   </small>
                 </span>
                 <small className={state === 'weak' ? 'is-weak' : undefined}>{formatDue(due, now)}</small>
@@ -125,12 +128,12 @@ export function MasteryPanel() {
             {!page.length && (
               <p>
                 {query
-                  ? '没有找到这条记录。'
+                  ? '没有找到匹配的记录。'
                   : view === 'weak'
-                    ? '这里暂时没有需要补练的记录。'
+                    ? '暂时没有薄弱项。'
                     : view === 'stable'
-                      ? '多隔几天，再独立答一次。'
-                      : '这个类别还没有作答记录。'}
+                      ? '暂时没有达到「较稳」的项目。'
+                      : '这一类还没有练习记录。'}
               </p>
             )}
           </div>
@@ -140,7 +143,7 @@ export function MasteryPanel() {
                 上一页
               </button>
               <small>
-                {Math.floor(offsetNow / 4) + 1} / {Math.ceil(eligible.length / 4)}
+                第 {Math.floor(offsetNow / 4) + 1}/{Math.ceil(eligible.length / 4)} 页
               </small>
               <button
                 className="link"
@@ -152,13 +155,13 @@ export function MasteryPanel() {
             </div>
           )}
           <details>
-            <summary>怎样算较稳？</summary>
+            <summary>怎样算「较稳」</summary>
             <p>
-              同一知识点在不同练习里只算一次。相隔至少 24 小时独立答对两次，记忆稳定度达到 7
-              天且尚未到期，才算较稳。
+              同一个知识点只算一次。两次独立答对至少相隔 24 小时，记忆稳定度达到 7
+              天且还没到复习时间，才算「较稳」。
             </p>
             <p>
-              答错、看提示或自评困难会列入薄弱，独立答对后移出。翻卡自评会调整复习时间，不能代替独立作答。旧档只有评分时，不补算答对次数。
+              答错、看过提示或自评「困难」的项目会列入「薄弱」，独立答对后移出。翻卡自评只调整复习时间。旧存档只有自评时，不计答对次数。
             </p>
           </details>
         </>
@@ -186,51 +189,51 @@ export function KnowledgePage({ id }: { id: string }) {
     <div className="today-sheet">
       <nav className="today-nav" aria-label="知识点导航">
         <button onClick={() => open('成长')}>
-          <ArrowLeft /> 成长记录
+          <ArrowLeft /> 学习记录
         </button>
         <button onClick={() => go('today')}>
-          今日回想 <ArrowRight />
+          今日复习 <ArrowRight />
         </button>
       </nav>
       {assessment ? (
         <main className="today-paper stack">
-          <h1>先回考场</h1>
+          <h1>有未完成的试卷</h1>
           <button className="btn primary" onClick={() => go(assessment.route)}>
             继续作答
           </button>
         </main>
       ) : !node || due == null ? (
         <main className="today-paper stack">
-          <h1>没有这条练习记录</h1>
+          <h1>未找到练习记录</h1>
           <button className="btn primary" onClick={() => open('成长')}>
-            查看成长记录
+            查看学习记录
           </button>
         </main>
       ) : (
         <>
-          <section className="knowledge-proof" aria-label="练习依据">
-            <h1>{types[node.type]}回想</h1>
+          <section className="knowledge-proof" aria-label="练习记录">
+            <h1>{types[node.type]}复习</h1>
             <p>
-              {node.first === 'legacy' ? '首次结果未记录' : '第一次' + outcomes[node.first]} ·{' '}
-              {sources[node.source]} · {lastOutcome(node)}
+              {node.first === 'legacy' ? '未记录首次结果' : '首次' + outcomes[node.first]}，最近
+              {lastOutcome(node)}（{sources[node.source]}）
             </p>
             <p>
-              独立答对 {node.correct} 次 · 答错 {node.misses} 次 · 借助提示 {node.assisted} 次
+              独立答对 {node.correct} 次，答错 {node.misses} 次，用提示 {node.assisted} 次
             </p>
-            {node.streak > 0 && <small>连续 {node.streak} 次独立答对，间隔不足一天时合并计算。</small>}
+            {node.streak > 0 && <small>连续独立答对 {node.streak} 次，间隔不足 24 小时只算一次。</small>}
             <small>
-              稳定度 {node.memory.stability.toFixed(1)} 天 ·{' '}
-              {due > now ? '下次 ' + formatDue(due, now) : '现在可回想'}
+              稳定度 {node.memory.stability.toFixed(1)} 天，
+              {due > now ? '下次复习 ' + formatDue(due, now) : '现在可复习'}
             </small>
           </section>
           {receipt ? (
             <KnowledgeReceipt result={receipt} onContinue={() => open('成长')} />
           ) : due > now ? (
             <main className="today-paper stack">
-              <h2>{node.label}</h2>
-              <p>下次回想时，再试试能不能自己答出来。</p>
+              <h2>{node.label.replace(' · ', '　')}</h2>
+              <p>还没到复习时间。</p>
               <button className="btn primary" onClick={() => go('today')}>
-                看看今天还有什么
+                回到今日复习
               </button>
             </main>
           ) : (

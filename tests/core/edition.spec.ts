@@ -1,5 +1,6 @@
 import type { Page } from '@playwright/test'
 import { test, expect } from '../observe'
+import { listenForMP3 } from '../media'
 import { business } from '../../content/edition/business'
 import { society } from '../../content/edition/society'
 import { fragments } from '../../src/edition/engine'
@@ -45,10 +46,10 @@ test('编辑部 · 稿单只展示当期，首次错答和引文提示可恢复�
   await expect(page.locator('.ed-heading')).toContainText(first.title)
   await narrow(page)
   await pick(page, wrong)
-  await expect(button(page, '交出判断')).toBeEnabled()
+  await expect(button(page, '提交答案')).toBeEnabled()
   await page.reload()
   await expect(page.locator('.ed-options button[aria-pressed=true]')).toContainText(wrong)
-  await button(page, '交出判断').tap()
+  await button(page, '提交答案').tap()
   await expect(page.locator('.ed-attempt')).toContainText(wrong)
   await expect(page.locator('.edition')).not.toContainText(first.why)
   await expect(button(page, '请主编圈出原话')).toHaveCount(0)
@@ -56,7 +57,7 @@ test('编辑部 · 稿单只展示当期，首次错答和引文提示可恢复�
     .locator('.ed-quotes button')
     .nth(lines.findIndex((line) => !line.proof))
     .tap()
-  await button(page, '夹住原话').tap()
+  await button(page, '确认引文').tap()
   await button(page, '请主编圈出原话').tap()
   await expect(page.locator('.ed-attempt')).toContainText(first.proof)
   await page.reload()
@@ -64,7 +65,7 @@ test('编辑部 · 稿单只展示当期，首次错答和引文提示可恢复�
   await pick(page, first.options[first.key])
   await button(page, '提交改稿').tap()
   await expect(page.locator('.ed-stamp')).toContainText('首答有误')
-  await expect(page.locator('.ed-stamp')).toContainText('主编圈过原话')
+  await expect(page.locator('.ed-stamp')).toContainText('主编已圈出引文')
   await expect(page.locator('.ed-text mark')).toHaveText(first.proof)
   const scheduled = (await profile(page)).knowledge!.nodes
   expect(Object.keys(scheduled)).toEqual(['reading:edition:' + first.id])
@@ -77,7 +78,7 @@ test('编辑部 · 稿单只展示当期，首次错答和引文提示可恢复�
   await narrow(page)
   await page.reload()
   await page.locator('[data-notation=g0]').tap()
-  await expect(page.locator('.ed-words')).toContainText('下次回访')
+  await expect(page.locator('.ed-words')).toContainText('下次复习')
   await expect(button(page, '核对词句')).toHaveCount(0)
   const p = await profile(page)
   expect(Object.keys(p.knowledge!.nodes)).toEqual([
@@ -87,26 +88,26 @@ test('编辑部 · 稿单只展示当期，首次错答和引文提示可恢复�
   expect(p.edition?.entries[first.id].work?.g0.turns).toBe(1)
   expect(p.edition?.entries[first.id].first?.hit).toBe(false)
   await button(page, '回到编辑部').tap()
-  await expect(page.locator('.ed-mast')).toContainText(/签发 1 \/ 160 篇/)
+  await expect(page.locator('.ed-mast')).toContainText(/已签发 1\/160 篇/)
 })
 
 test('编辑部 · 听解稿主动看稿作答，文字辅助不生成听力证据', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 })
   await page.goto(dispatch(listen.id))
-  await expect(page.locator('.ed-heading')).toContainText('听解稿 · 文字练习')
-  await expect(page.locator('.ed-listen')).toContainText('不计听力成绩')
+  await expect(page.locator('.ed-heading')).toContainText('听力来稿')
+  await expect(page.locator('.ed-listen')).toContainText('重听或看稿都记为使用辅助')
   await expect(page.locator('.ed-options,.ed-text')).toHaveCount(0)
-  await expect(button(page, '听来稿')).toHaveCount(0)
+  await expect(button(page, '听来稿')).toBeVisible()
   await button(page, '看原稿').tap()
   await expect(page.locator('.ed-text')).toContainText(listen.proof)
   await pick(page, listen.options[listen.key])
-  await button(page, '交出判断').tap()
+  await button(page, '提交答案').tap()
   await page
     .locator('.ed-quotes button')
     .nth(fragments(listen).findIndex((line) => line.proof))
     .tap()
-  await button(page, '夹住原话').tap()
-  await expect(page.locator('.ed-stamp')).toContainText('看稿辅助 · 首答正确')
+  await button(page, '确认引文').tap()
+  await expect(page.locator('.ed-stamp')).toContainText('看稿辅助，首答正确')
   await narrow(page)
   const p = await profile(page)
   expect(p.edition?.entries[listen.id].heard).toBe(0)
@@ -121,9 +122,9 @@ test('编辑部 · 单稿离线续编，到期从释义回想日语', async ({ p
   await page.goto(dispatch(first.id))
   await page.locator('.status-dot.ready').waitFor()
   await page.locator('.downloads button').filter({ hasText: '保存本稿' }).tap()
-  await expect(page.locator('.downloads')).toContainText('本稿已存好')
+  await expect(page.locator('.downloads')).toContainText('稿件已保存')
   await pick(page, first.options[first.key])
-  await button(page, '交出判断').tap()
+  await button(page, '提交答案').tap()
   await expect(page.locator('.ed-quotes')).toBeVisible()
   await context.setOffline(true)
   try {
@@ -132,9 +133,9 @@ test('编辑部 · 单稿离线续编，到期从释义回想日语', async ({ p
       .locator('.ed-quotes button')
       .nth(lines.findIndex((line) => line.proof))
       .tap()
-    await button(page, '夹住原话').tap()
+    await button(page, '确认引文').tap()
     await page.locator('[data-notation=w0]').tap()
-    await button(page, '想不起来，看注释').tap()
+    await button(page, '直接看注释').tap()
     await expect(page.locator('.ed-words')).toContainText('第一次看了注释')
     const word = first.words[0]
     const key = knowledgeKey('word', word.term + '・' + word.reading)
@@ -159,10 +160,10 @@ test('编辑部 · 原价与运费分开核实，退稿与两处引文在离线�
   const d = business[12]
   await page.goto(dispatch(d.id))
   await pick(page, d.options[d.key])
-  await button(page, '交出判断').tap()
+  await button(page, '提交答案').tap()
   await expect(page.locator('.edition')).toContainText(d.evidenceAsk!)
   const target = page.locator('.ed-quotes button')
-  const clip = button(page, '夹住原话')
+  const clip = button(page, '确认引文')
   const lines = fragments(d)
   const [a, b] = lines.flatMap((line, i) => (line.proof ? [i] : []))
   await target.nth(a).tap()
@@ -177,7 +178,7 @@ test('编辑部 · 原价与运费分开核实，退稿与两处引文在离线�
   await target.nth(a).tap()
   await clip.tap()
   await expect(page.locator('.ed-text mark')).toHaveCount(2)
-  await expect(page.locator('.ed-stamp')).toContainText('重新找过依据')
+  await expect(page.locator('.ed-stamp')).toContainText('已重选引文')
   await narrow(page)
   await page.context().setOffline(true)
   try {
@@ -192,7 +193,7 @@ test('编辑部 · 原价与运费分开核实，退稿与两处引文在离线�
 test('编辑部 · 写入锁被占用时刷新可以续交，已确认的判断只记一次', async ({ page, context }) => {
   await page.goto(dispatch(first.id))
   await pick(page, first.options[first.key])
-  const submit = button(page, '交出判断')
+  const submit = button(page, '提交答案')
   await expect(submit).toBeEnabled()
   const initial = (await profile(page)).edition!.entries[first.id]
   expect(initial.pencil).toBe(first.key)
@@ -229,11 +230,39 @@ test('编辑部 · 写入锁被占用时刷新可以续交，已确认的判断�
     .locator('.ed-quotes button')
     .nth(lines.findIndex((line) => line.proof))
     .tap()
-  await button(page, '夹住原话').tap()
-  await expect(page.locator('.ed-stamp')).toContainText('引文一次找对')
+  await button(page, '确认引文').tap()
+  await expect(page.locator('.ed-stamp')).toContainText('引文首次选对')
   await page.reload()
   await expect(page.locator('.ed-stamp')).toBeVisible()
   const completed = await profile(page)
   expect(completed.edition!.entries[first.id].first).toEqual(locked.first)
   expect(completed.knowledge!.nodes['reading:edition:' + first.id].memory.reps).toBe(1)
+})
+
+test('编辑部 · 整篇听力可离线，听完前不展示答案或写入首答', async ({ page, context }) => {
+  test.setTimeout(60000)
+  await page.goto(dispatch(listen.id))
+  await page.locator('.status-dot.ready').waitFor()
+  await page.locator('.downloads button').filter({ hasText: '保存本稿和录音' }).tap()
+  await expect(page.locator('.downloads')).toContainText('稿件已保存')
+  await context.setOffline(true)
+  try {
+    await page.reload()
+    await expect(page.locator('.ed-options,.ed-text')).toHaveCount(0)
+    await listenForMP3(page, button(page, '听来稿'))
+    await expect(page.locator('.ed-listen')).toContainText('已听完 1 遍', { timeout: 45000 })
+    await expect(page.locator('.ed-text')).toHaveCount(0)
+    const row = (await profile(page)).edition?.entries[listen.id]
+    expect(row).toMatchObject({ listens: 1, heard: 1, text: false })
+    expect(row?.first).toBeUndefined()
+    await pick(page, listen.options[listen.key])
+    await button(page, '提交答案').tap()
+    await expect(page.locator('.ed-quotes')).toBeVisible()
+    const p = await profile(page)
+    expect(p.edition?.entries[listen.id].first?.hit).toBe(true)
+    expect(Object.keys(p.knowledge?.nodes ?? {})).toHaveLength(1)
+    await narrow(page)
+  } finally {
+    await context.setOffline(false)
+  }
 })

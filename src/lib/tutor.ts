@@ -1,3 +1,4 @@
+import { feedbackLabel } from './feedbackLabels'
 import { dayLabel, region, type Course } from './course'
 import { errors, diagnostics, due, plan, type Profile, type Settings } from './profile'
 import { correctOutput } from './correction'
@@ -17,7 +18,7 @@ export const roles = [
       'お部屋は和室と洋室、どちらになさいますか。',
       '朝食は七時からです。何時にお出かけですか。',
     ],
-    task: '说明姓名和住宿天数，再询问早餐时间。',
+    task: '报上姓名和住宿天数，再问早餐时间。',
   },
   {
     name: '关西食堂老板',
@@ -229,9 +230,9 @@ export function localTutor(
     const r = correctOutput(d, task, value)
     return [
       '离线结构提示\n只检查句子形式，不能判断整段的意思是否正确。\n' +
-        r.metrics.map(([n, v]) => n + (v ? ' · 找到线索' : ' · 再核对')).join('\n'),
+        r.metrics.map(([n, v]) => n + (v ? '（已找到）' : '（再核对）')).join('\n'),
       ...r.warnings,
-      ...r.evidence.map((el) => el.title + '　' + (el.match || '待核对同义表达')),
+      ...r.evidence.map((el) => feedbackLabel(el.title) + '　' + (el.match || '待核对同义表达')),
       ...r.details
         .slice(0, 16)
         .map(
@@ -301,7 +302,7 @@ export function localTutor(
   }
   const w = d.words.find((w) => input.includes(w.term) && w.term.length >= 2)
   const prompt = e
-    ? '上次答错的题 · ' +
+    ? '上次的错题　' +
       dayLabel(e.day) +
       '\n' +
       e.prompt +
@@ -311,9 +312,9 @@ export function localTutor(
       e.answer +
       '\n' +
       e.why
-    : '先看本课的难点 · ' + g.name + '\n' + g.meaning
+    : '本课句式　' + g.name + '\n' + g.meaning
   return [
-    w ? w.term + '（' + w.reading + '） · ' + w.zh + '\n' + w.example : '',
+    w ? w.term + '（' + w.reading + '）' + w.zh + '\n' + w.example : '',
     prompt,
     '为什么容易混\n' + g.contrast,
     '换个情境\n' + d.translation[0] + '\n' + d.translation[1] + '\n' + d.translation[2],
@@ -336,7 +337,7 @@ export function reviewDialogue(name: string, last: string, history: Message[], d
     .join('\n')
   return (
     name +
-    ' · 对话复盘\n你发言了 ' +
+    '的对话记录\n你发言了 ' +
     msgs.length +
     ' 轮，有 ' +
     polite +

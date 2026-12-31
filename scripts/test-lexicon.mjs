@@ -81,7 +81,7 @@ try {
     if (accent != null) {
       await expect(first.locator('.pitch>span')).toHaveText(read)
       await expect(first.locator('.pitch b')).toHaveText(accent)
-    } else await expect(first.locator('.word-term')).toContainText('假名字音')
+    } else await expect(first.locator('.word-term')).toContainText(read + '（假名）')
     await expect(first.locator('.word-detail')).toContainText(meaning)
     const top = await first.innerText()
     expect(top).not.toMatch(/みい|てがん|粗俗|脏话/)
@@ -99,14 +99,14 @@ try {
   await heard(button('朗读見つける', first), '已加载词头断网重播')
   await ctx.setOffline(false)
   await page.keyboard.press('Escape')
-  await button('开始学习').click()
+  await button('从第 1 站出发 已经认识假名').click()
   for (const [day, w, read, a] of [
     [8, '喫茶店', 'きっさてん', '0 型（也读 3 型）'],
     [34, 'おっしゃる', 'おっしゃる', '3 型'],
   ]) {
     await page.getByLabel('跳转课程').selectOption(String(day))
     await expect(page.getByLabel('跳转课程')).toHaveValue(String(day))
-    await page.getByText('核心新知', { exact: true }).first().click()
+    await expect(page.getByRole('heading', { name: /^本站词语 （\d+ 个）$/ })).toBeVisible()
     const more = page.getByRole('button', { name: /^展开其余/ })
     if (await more.count()) await more.click()
     const card = page
@@ -123,7 +123,7 @@ try {
   if (await page.locator('.main-nav').getByRole('button', { name: '五十音', exact: true }).count()) {
     await page.locator('.main-nav').getByRole('button', { name: '五十音', exact: true }).click()
   } else {
-    await page.locator('.main-nav').getByRole('button', { name: '工具', exact: true }).click()
+    await page.locator('.main-nav').getByRole('button', { name: '更多', exact: true }).click()
     await page.locator('[aria-controls="tools-study"]').click()
     await page
       .locator('#tools-study')

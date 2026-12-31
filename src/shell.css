@@ -116,14 +116,14 @@
   color: var(--accent);
 }
 
-.main-nav button i {
-  position: absolute;
-  right: 6px;
-  top: 6px;
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
+.main-nav .review-count {
+  min-width: 17px;
+  padding: 1px 4px;
+  border-radius: 10px;
   background: var(--accent);
+  color: var(--surface);
+  font: 600 11px/15px var(--ui);
+  font-variant-numeric: tabular-nums;
 }
 
 .header-actions {
@@ -172,12 +172,16 @@
   top: calc(100% + 4px);
   right: 0;
   padding: 8px;
-  min-width: 216px;
+  min-width: min(216px, 100%);
+  max-height: calc(100dvh - 130px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+  overflow-y: auto;
+  overscroll-behavior: contain;
   box-shadow: var(--shadow-md);
   border-radius: var(--r-lg);
 }
 
 .profile-pop button {
+  min-height: 44px;
   padding: 10px 12px;
   gap: 10px;
   width: 100%;
@@ -401,13 +405,37 @@
     width: 19px;
     height: 19px;
   }
-  .main-nav button i {
-    top: 6px;
-    right: calc(50% - 14px);
+  .main-nav .review-count {
+    position: absolute;
+    top: 0;
+    left: calc(50% + 6px);
+    box-shadow: 0 0 0 2px var(--surface);
   }
   .footer {
     margin-top: 24px;
     padding-top: 12px;
+  }
+}
+
+@media (max-width: 360px) {
+  .site-header .topbar {
+    gap: 6px;
+  }
+
+  .site-header .brand {
+    gap: 6px;
+  }
+
+  .header-actions .counter {
+    padding-inline: 4px;
+  }
+
+  .header-actions:has(.quick-mute) .streak svg {
+    display: none;
+  }
+
+  .header-actions .streak {
+    white-space: nowrap;
   }
 }
 

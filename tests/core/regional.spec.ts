@@ -34,7 +34,7 @@ for (const batch of [0, 5, 10]) {
         expect(record.regional?.[day].slips.map((s) => s.final)).toEqual(m.rounds.map((q) => q.answer))
         expect(record.scores).toEqual([])
         expect(record.steps).toEqual({})
-        await expect(page.locator('.region-stamp')).toContainText('0 / 3')
+        await expect(page.locator('.region-stamp')).toContainText('首听答对 0/3')
         await page.locator('.region-next').tap()
         await expect(page).toHaveURL(new RegExp('#letters/' + day + '$'))
         await expect(page.locator('.region-work')).toHaveCount(0)
@@ -73,13 +73,13 @@ test('拿错纸条先找原话和便签，夹错不放行，重开保留原单�
   await context.setOffline(true)
   try {
     await page.reload()
-    await tap(page, '换一张便签重玩')
+    await tap(page, '换张便签重玩')
     await complete(page, m, 1)
     const later = (await saved(page)).regional?.[56]
     expect(later?.original?.slips).toEqual(initial)
     expect(later?.slips[2].final).toEqual(m.rounds[2].alt!.answer)
     await page.reload()
-    await expect(page.locator('.region-stamp')).toHaveText('第一次 · 首听答对 0 / 3')
+    await expect(page.locator('.region-stamp')).toHaveText('首次记录（首听答对 0/3）')
   } finally {
     await context.setOffline(false)
   }

@@ -1,8 +1,9 @@
+import { activityLabel } from '../lib/feedbackLabels'
 import { useState } from 'react'
 import { ArrowRight, Eye } from 'lucide-react'
 import type { Grade } from 'ts-fsrs'
 import { useApp } from '../lib/app'
-import { wordId, type Word } from '../lib/course'
+import { dayLabel, wordId, type Word } from '../lib/course'
 import { shuffle } from '../lib/exam'
 import { catalog, useCabinet, useDuty, useIssue, useLesson, useMailbag } from '../lib/resources'
 import { stop, useAudio } from '../lib/voice'
@@ -64,17 +65,17 @@ export function KnowledgeReceipt({
 }) {
   return (
     <article className="today-flash knowledge-drill stack">
-      <h2>{result.right === false ? '再看一遍' : result.right ? '答对了' : '已记下'}</h2>
+      <h2>{result.right === false ? '再看一次答案' : result.right ? '答对了' : '已记录'}</h2>
       <p className="knowledge-answer" lang="ja">
         {result.answer}
       </p>
       {result.why && <p>{result.why}</p>}
       <small>
         {result.missed
-          ? '这次会早点再练。'
+          ? '已提前安排下次复习。'
           : result.assisted
-            ? '这次借助了提示，下次再独立试试。'
-            : '已安排下次回想。'}
+            ? '本次用了提示，下次请独立作答。'
+            : '已安排下次复习。'}
       </small>
       <button className="btn primary" onClick={onContinue}>
         继续 <ArrowRight />
@@ -117,7 +118,7 @@ function Question({ q, item, onResult }: Props & { q: Prompt }) {
         right: objective ? rating === 3 : undefined,
       })
     else {
-      warn(ok ? '另一页已经更新过记录，请重新打开。' : '没能保存，再试一次。')
+      warn(ok ? '记录已在另一页更新，请重新打开。' : '保存失败，请重试。')
       setSaving(false)
     }
   }
@@ -128,17 +129,18 @@ function Question({ q, item, onResult }: Props & { q: Prompt }) {
   return (
     <article className="today-flash knowledge-drill stack">
       <div className="today-byline">
-        <span>{types[node.type]}</span>第 {node.day} 站
+        <span>{types[node.type]}</span>
+        {dayLabel(node.day)}
       </div>
       <h2>{q.question}</h2>
       {q.recording && <Tape recording={q.recording} item={item} saving={saving} />}
       {waiting ? null : revealed ? (
         <>
           <p className="knowledge-answer" lang="ja">
-            {q.answer}
+            {activityLabel(q.answer)}
           </p>
           {q.why && <p>{q.why}</p>}
-          <small>翻面后可以自评，这次不计独立答对。</small>
+          <small>翻卡后只记自评，不计独立答对。</small>
           <div className="knowledge-grades">
             {(['忘记', '困难', '记住', '轻松'] as const).map((label, i) => (
               <button
@@ -162,7 +164,7 @@ function Question({ q, item, onResult }: Props & { q: Prompt }) {
               onClick={() => submit(choice)}
               key={choice}
             >
-              {choice}
+              {activityLabel(choice)}
             </button>
           ))}
           {!choices.length && q.accepts && (
@@ -191,7 +193,7 @@ function Question({ q, item, onResult }: Props & { q: Prompt }) {
           )}
           {q.accepts ? (
             <button className="link" disabled={locked || saving} onClick={() => void send(1)}>
-              想不起来，记为忘记
+              记为忘记
             </button>
           ) : (
             <button className="btn primary" onClick={() => reveal(true)}>
@@ -210,7 +212,7 @@ function askWord(word: Word, others: string[] = []): Prompt {
   const valid = [word.reading, ...others].map(reading)
   return {
     question: written ? '「' + word.term + '」怎么读？\n' + word.zh : '「' + word.term + '」是什么意思？',
-    answer: word.reading + ' · ' + word.zh,
+    answer: word.reading + '（' + word.zh + '）',
     why: word.example,
     accepts: written ? (v) => valid.includes(reading(v)) : undefined,
   }
@@ -220,9 +222,9 @@ function Missing() {
   const { go } = useApp()
   return (
     <section className="today-paper stack">
-      <p>没有找到这道题的原文。</p>
+      <p>未找到本题原文。</p>
       <button className="btn secondary" onClick={() => go('today')}>
-        回今日清单
+        回到今日复习
       </button>
     </section>
   )
@@ -263,7 +265,7 @@ function Lesson({ src, ...props }: From<'course' | 'recall'>) {
       <Question
         {...props}
         q={{
-          question: echo.prompt + '\n' + echo.line,
+          question: activityLabel(echo.prompt) + '\n' + echo.line,
           answer: echo.accept[0],
           why: echo.why,
           choices: echo.distractors ? [echo.accept[0], ...echo.distractors] : undefined,
@@ -353,7 +355,7 @@ export function KnowledgeDrill(props: Props) {
           q={{
             question: q.sentence,
             answer: q.answer,
-            why: w.zh + ' · ' + w.example,
+            why: w.zh + '\n' + w.example,
             choices: src.reading ? undefined : [w.term, ...w.alternatives],
             accepts: (value) => (src.reading ? kana(value) : value) === q.answer,
           }}
@@ -374,10 +376,10 @@ export function KnowledgeDrill(props: Props) {
       }
       return (
         <article className="today-flash stack">
-          <h2>第二季 · {types[node.type]}</h2>
-          <p>{node.type === 'listening' ? '回看这次听辨的原稿和首答。' : '先试一道题，再看校注。'}</p>
+          <h2>第二季{types[node.type]}复习</h2>
+          <p>{node.type === 'listening' ? '查看听力原文和首次作答。' : '先答题，再看校注。'}</p>
           <button className="btn primary" onClick={() => go(route)}>
-            {node.type === 'listening' ? '回看原稿' : '去练习'} <ArrowRight />
+            {node.type === 'listening' ? '查看原稿' : '开始练习'} <ArrowRight />
           </button>
         </article>
       )

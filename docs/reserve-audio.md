@@ -1,6 +1,6 @@
 # N1 B、C 卷听解录音
 
-> 本页记录 B、C 卷的旧版时序和语音底稿。当前正式三卷按新的发声长度重新分配预读和作答时间。见[当前配音范围与静音复核](voice.md)。
+> 本页保留B、C 卷和连续听解的旧版底稿和核对方法。当前发布包使用 AivisSpeech，制作和校验见[全站配音](voice.md)。
 
 [B 卷听力原稿](../content/reserve/N1B/listening.txt)和 [C 卷听力原稿](../content/reserve/N1C/listening.txt)各含 29 组材料、30 道题。两种练习方式用同一份原稿和同一组语音。录音由本机 Open JTalk 与 HTS Voice Mei 合成，声库和词典许可见[项目署名](../public/credits.txt)。播放不依赖设备上的日语语音服务。
 

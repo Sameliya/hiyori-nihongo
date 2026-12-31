@@ -105,12 +105,12 @@ export function PitchPlot({
           aria-pressed={showSelf}
           disabled={!selfReady || !guideReady || !guide || recording}
           onClick={() => toggleSelf(!showSelf)}
-          aria-label="显示录音曲线"
+          aria-label="显示我的声音曲线"
         >
           <i />
           我的声音{selfReady && !recording && <span>{ownSpan.toFixed(1)} 秒</span>}
         </button>
-        {recording && <small className="pitch-timer">录音中 · {elapsed} / 90 秒</small>}
+        {recording && <small className="pitch-timer">录音中（{elapsed}/90 秒）</small>}
         {!recording && !selfReady && <small className="muted">音高走势</small>}
       </div>
       <div className="pitch-chart">
@@ -121,7 +121,7 @@ export function PitchPlot({
         <div className="pitch-visual">
           <svg
             role="img"
-            aria-label="范读与录音的高低音曲线"
+            aria-label="范读与录音的音高曲线"
             viewBox={'0 0 ' + width + ' 128'}
             preserveAspectRatio="none"
           >
@@ -155,7 +155,7 @@ export function PitchPlot({
                   ? '正在整理录音'
                   : reference === undefined
                     ? '正在准备范读'
-                    : '录音后在这里查看声音的起伏'}
+                    : '录完可看音高变化'}
             </span>
           )}
           {recording && (
@@ -175,16 +175,14 @@ export function PitchPlot({
       {!recording && mine && mine.frames.some((f) => f.rms >= 0.0028) && (
         <p className="small pitch-note">{listeningTip(sample, mine, speed)}</p>
       )}
-      {reference === null && (
-        <p className="small muted">这句暂时没有本地范读曲线。仍可录下自己的声音。</p>
-      )}
+      {reference === null && <p className="small muted">本机没有这句的范读曲线，仍可录音。</p>}
       <details className="pitch-help">
-        <summary>怎么看两条曲线</summary>
+        <summary>如何对照两条曲线</summary>
         <p>
-          曲线表示基频（F0）的变化。两段声音分别以自己的音高中位数为中线。先比较哪里升高、哪里落下。下方短竖线表示音量。
+          曲线显示基频（F0）的变化，各以这段声音的音高中位数为中线。对照两条线的起伏，看哪里升高、哪里落下。下方短竖线表示音量。
         </p>
         <p>
-          录完后，两段声音按发声起止时间对齐。停顿和清辅音可能留下空白。语速不同，音节也会错开。点上方图例可单独查看一条线。
+          录音和范读按发声的起止时间对齐。停顿和清辅音处可能留白，语速不同也会让音节错开。点图例可单看一条线。
         </p>
       </details>
     </section>

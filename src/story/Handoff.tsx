@@ -1,3 +1,4 @@
+import { chapterLabel, stationLabel } from '../station/terminology'
 import { ArrowLeft, ArrowRight, BookOpen } from 'lucide-react'
 import { useApp, dayPath } from '../lib/app'
 import { Picture } from '../ui/Loading'
@@ -39,12 +40,13 @@ export function Handoff({ day }: { day: number }) {
           全部来信
         </button>
         <button onClick={() => go('journal/' + day)}>
-          <BookOpen />第 {day} 课手帐
+          <BookOpen />
+          {stationLabel(day)} 手帐
         </button>
       </div>
       <div className="letter-fold">
         <article className="letter-paper">
-          <div className="letter-meta">第 17 章 · {ch.place}</div>
+          <div className="letter-meta">{chapterLabel(100)}</div>
           <h1>{day === 100 ? '他指着地图，停住了' : ch.title}</h1>
           <Picture image="letter-tokyo" className="letter-art" alt="商店街路旁的红色邮筒" />
           <p>
@@ -68,9 +70,9 @@ export function Handoff({ day }: { day: number }) {
             <>
               <h2 className="wash-title">尚未寄出的信</h2>
               <p>{ch.beats[day - ch.start]}</p>
-              <p>小晴把信封压在手帐里。第 100 课，等林站过一次迎新岗，再来读他的信。</p>
+              <p>小晴把信封压在手帐里。第 100 站，等林站过一次迎新岗，再来读他的信。</p>
               <button className="post-primary" onClick={() => go(dayPath(day))}>
-                读第 {day} 课 <ArrowRight />
+                重温{stationLabel(day)} <ArrowRight />
               </button>
               <div className="post-nav">
                 <button onClick={() => go(letterPath(100))}>直接去教室门口</button>
@@ -80,7 +82,7 @@ export function Handoff({ day }: { day: number }) {
             <>
               <h2 className="wash-title">换你来接待</h2>
               <details className="callback">
-                <summary>翻回群马的值班记录</summary>
+                <summary>查看群马值班记录</summary>
                 <p>{chapterFor(85).beats.at(-1)}</p>
                 {p.drafts['note:85'] && <p>你的笔记「{p.drafts['note:85']}」</p>}
                 {oldMemo && <p>你写过「{oldMemo}」</p>}

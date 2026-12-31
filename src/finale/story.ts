@@ -31,7 +31,7 @@ export const chapters: Record<
     title: '千代的旅舍柜台',
     place: '云仙',
     unit: '件',
-    start: '趁千代晾明信片，替她守一会儿柜台',
+    start: '替千代守柜台',
     finish: '千代从院子里进来，看了看挂好的钟，把一张还带着水汽的便条递给你。',
     mark: '旅舍当番',
   },

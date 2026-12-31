@@ -1,3 +1,4 @@
+import { stationTitle } from '../station/terminology'
 import { providers, hasRelay, usesTemperature } from '../lib/connections'
 import { useLesson } from '../lib/resources'
 import { useEffect, useRef, useState } from 'react'
@@ -112,7 +113,7 @@ export function Connection({ showModel = false }: { showModel?: boolean }) {
         ac.signal,
         () => {},
       )
-      setStatus('连接成功 · ' + data.model + ' 已返回有效内容。')
+      setStatus('连接成功，' + data.model + ' 已返回有效内容。')
     } catch (e) {
       setStatus(ac.signal.aborted ? '测试已取消。' : (e as Error).message + ' 仍可使用离线课程。')
     } finally {
@@ -168,7 +169,7 @@ export function Connection({ showModel = false }: { showModel?: boolean }) {
           aria-describedby="model-state"
           onClick={() => expand(!expanded)}
         >
-          <span>连接自己的模型</span>
+          <span>连接个人模型</span>
           <ChevronDown aria-hidden="true" />
         </button>
         <small id="model-state">{edited ? '待保存' : p.settings.model ? '已设置' : '可选'}</small>
@@ -178,7 +179,7 @@ export function Connection({ showModel = false }: { showModel?: boolean }) {
           <p className="muted small">
             {via
               ? '请求由本机转发，转发程序不保留密钥或请求日志。'
-              : '网页版由浏览器直接连接服务商。下列预设会填好地址与示例模型，能否连接以服务商对当前网页的许可为准。'}
+              : '浏览器直接连接服务商。选择预设会填入服务地址和示例模型。能否连接取决于服务商是否允许当前网页访问。'}
           </p>
           <div
             className={'provider-row row wrap' + (via ? ' local-presets' : ' web-presets')}
@@ -210,7 +211,7 @@ export function Connection({ showModel = false }: { showModel?: boolean }) {
             />
           </label>
           {choice?.name === '本机 Ollama' && (
-            <p className="muted small">请把下方的模型名改为这台电脑上已安装的名称。默认无需密钥。</p>
+            <p className="muted small">请填写本机已安装的模型名。默认无需密钥。</p>
           )}
           <label>
             服务密钥
@@ -219,7 +220,7 @@ export function Connection({ showModel = false }: { showModel?: boolean }) {
               autoComplete="off"
               maxLength={8000}
               placeholder={
-                keep ? '已加密保存 · 留空保留' : via ? '本机兼容服务可留空' : '填写所选服务的密钥'
+                keep ? '已加密保存，留空沿用' : via ? '本机兼容服务可留空' : '填写所选服务的密钥'
               }
               value={secret}
               onChange={(e) => {
@@ -256,7 +257,7 @@ export function Connection({ showModel = false }: { showModel?: boolean }) {
               />
             </label>
             <label>
-              深度批改模型
+              批改模型
               <input
                 autoComplete="off"
                 maxLength={120}
@@ -316,15 +317,15 @@ export function Connection({ showModel = false }: { showModel?: boolean }) {
         </p>
       )}
       <details className="connect-help" hidden={!expanded}>
-        <summary>连接不上时怎么查</summary>
+        <summary>连接问题排查</summary>
         <ol>
-          <li>先点「测试连接」。这次只发送一句简短问候，不会附带学习记录。</li>
+          <li>先点「测试连接」。测试只发送一句简短指令，不会附带学习记录。</li>
           <li>
-            提示密钥或权限问题时，查看服务商账户的余额、模型权限和密钥有效期。预设的模型名可以换成账户中可用的名称。
+            如遇密钥或权限问题，请检查账户余额、模型权限和密钥有效期。预设的模型名可改为账户中可用的名称。
           </li>
           <li>
             {via
-              ? '本机模型要先启动并安装相应模型。远程服务请填 HTTPS 地址，不能带账号、参数或跳转链接。'
+              ? '使用本机模型前，请先安装模型并启动服务。远程服务请填 HTTPS 地址，不能带账号、参数或跳转链接。'
               : '有些服务会限制网页直接访问。若地址和密钥都正确，仍然连不上，请用本地启动版转发。'}
           </li>
           <li>回复中途断开，可关闭「边生成边显示」后重新测试。没有连接也可使用离线课程。</li>
@@ -343,7 +344,7 @@ export function Connection({ showModel = false }: { showModel?: boolean }) {
           下载假名笔顺数据
         </a>
         <a href="./licenses/kanjivg/NOTICE.txt" target="_blank" rel="noreferrer">
-          KanjiVG · CC BY-SA 3.0
+          KanjiVG（CC BY-SA 3.0）
         </a>
       </div>
     </div>
@@ -407,7 +408,7 @@ function Say({ append }: { append: (s: string) => void }) {
     <div className="stack short">
       <button className="link back" onClick={start}>
         <Mic />
-        {busy ? '结束语音输入' : '日语语音输入'}
+        {busy ? '结束语音输入' : '用语音输入日语'}
       </button>
       <p className="muted small">{warn || '开启后，浏览器可能联网识别语音。请核对文字后再发送。'}</p>
     </div>
@@ -419,6 +420,13 @@ const hints: Record<Mode, string> = {
   对话: '',
   复盘: '看看我这次写的和说的，哪一句最值得再练一遍？',
   顾问: '我有 15 分钟。根据最近的错题，帮我排一组练习。',
+}
+const startLabel: Record<Mode, string> = {
+  诊断: '开始诊断',
+  精批: '提交批改',
+  对话: '发送回复',
+  复盘: '开始复盘',
+  顾问: '安排练习',
 }
 export function Tutor({ query, source, day }: { query?: string; source?: string; day?: number }) {
   const { p, commit, open, draft } = useApp()
@@ -488,10 +496,10 @@ export function Tutor({ query, source, day }: { query?: string; source?: string;
           setStatus('由 ' + model + ' 生成，请结合课内例句核对。')
         } catch (e) {
           if (controller.signal.aborted) {
-            setStatus('已停止，保留未发送完成的草稿。')
+            setStatus('已停止生成，草稿已保留。')
             return
           }
-          setStatus((e as Error).message + ' 已切换到本地辅导。')
+          setStatus((e as Error).message + ' 已切换到离线伴学。')
         }
       }
       if (controller.signal.aborted) return
@@ -520,11 +528,11 @@ export function Tutor({ query, source, day }: { query?: string; source?: string;
     <div className="tutor stack">
       <div className="row split wrap">
         <span className="badge">
-          {region(d.day).level}　{dayLabel(d.day)}　{d.title}
+          {region(d.day).level}　{dayLabel(d.day)}　{stationTitle(d.day)}
         </span>
         <button className="link" disabled={busy} onClick={() => open('设置', '模型')}>
           <Settings2 />
-          连接设置
+          模型设置
         </button>
       </div>
       <div className="segments">
@@ -537,7 +545,7 @@ export function Tutor({ query, source, day }: { query?: string; source?: string;
       {!enabled ? (
         <div className="row small muted">
           <CloudOff size={18} />
-          {offline ? '网络离线' : '尚未配置模型'}。你可以查本课例句、检查用法，也可以和小晴练对话。
+          {offline ? '当前离线' : '尚未设置模型'}。仍可查例句、核对用法，或和小晴练对话。
         </div>
       ) : (
         <span className="small muted">
@@ -578,20 +586,20 @@ export function Tutor({ query, source, day }: { query?: string; source?: string;
             <p lang="ja">{roles[role].hello}</p>
             <button className="link" onClick={() => void play(roles[role].hello)}>
               <Volume2 />
-              听角色
+              听开场白
             </button>
           </div>
         ) : (
           !history.length && (
             <div className="reply">
-              <b>小晴 · {mode}</b>
+              <b>小晴（{mode}）</b>
               <p>
                 {mode === '精批'
-                  ? '把你写的日语贴在下面。也可以在写作页提交，再从原题进来。'
+                  ? '在下方粘贴日语，也可在「写作练习」中提交后从原题进入。'
                   : mode === '复盘'
-                    ? '我会翻看你这课的作答和错题，挑一句和你一起改。'
+                    ? '从本课作答和错题里挑一句，一起改。'
                     : mode === '顾问'
-                      ? '用最近做错的题，安排一刻钟练习。'
+                      ? '根据最近的错题，安排 15 分钟练习。'
                       : d.grammar.name + '　' + d.grammar.contrast}
               </p>
             </div>
@@ -613,7 +621,7 @@ export function Tutor({ query, source, day }: { query?: string; source?: string;
             )}
           </div>
         ))}
-        {busy && <div className="reply">{stream || '等候回复…'}</div>}
+        {busy && <div className="reply">{stream || '等待回复…'}</div>}
       </div>
       {status && (
         <p role="status" className="small warning">
@@ -639,7 +647,7 @@ export function Tutor({ query, source, day }: { query?: string; source?: string;
             disabled={!input.trim() && !hints[mode]}
           >
             <Send />
-            {input.trim() ? '发送' : '开始' + mode}
+            {input.trim() ? '发送' : startLabel[mode]}
           </button>
         )}
         {mode === '对话' && history.length > 0 && (

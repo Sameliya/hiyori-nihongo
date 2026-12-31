@@ -40,7 +40,7 @@ export function examSource(item?: Mistake) {
       ? formName(id)
       : id.startsWith('boss')
         ? '第 ' + Number(id.slice(4)) / 7 + ' 周'
-        : id + ' 模考',
+        : id + ' 模拟考',
     id,
     question: isFull(id) ? Number(part[2].slice(id.length + 1)) : NaN,
   }
@@ -127,39 +127,34 @@ export function overview(p: StudyHistory, shorts: { id: string; name: string }[]
         title: (running.route.startsWith('trial/') ? '继续' : '接着做 ') + running.name,
         why:
           running.deadline != null && running.deadline <= Date.now()
-            ? '时间已到，查看答卷。'
+            ? '时间已到，查看答卷'
             : running.detail,
         route: running.route,
       }
     if (tail)
       return {
-        title: '订正短卷 · ' + tail.name,
-        why: '有 ' + tail.repair!.pending + ' 题答错、留空或用过辅助。一次练至多三题。',
+        title: '订正《' + tail.name + '》',
+        why: '待订正 ' + tail.repair!.pending + ' 题',
         route: repairPath(tail.id),
       }
     if (next) {
       const n = next.todo[0]
       return {
-        title: formName(next.id) + ' · 第 ' + n + ' 题',
-        why:
-          n <= 45
-            ? '试着在另一句话里用对它。'
-            : n <= 71
-              ? '回到原文，圈出支持结论的句子。'
-              : '听清条件发生变化的那句话。',
+        title: formName(next.id) + ' 第 ' + n + ' 题',
+        why: n <= 45 ? '换个句子练用法' : n <= 71 ? '在原文中找依据' : '听听条件哪里变了',
         route: remedialPath(next.id, n),
       }
     }
     if (toReview.length)
       return {
         title: '重答一道' + toReview[0].skill + '错题',
-        why: '这次先别看上次的答案。',
+        why: '先自己试一次',
         issue: toReview[0].id,
       }
     if (!shortCount && fresh)
       return {
         title: '先试一份短卷',
-        why: '先用 18 分钟做笔试，再听六段录音。可以分两次完成。',
+        why: '笔试限时 18 分钟',
         route: 'trial/' + fresh.id,
       }
     // After one assisted short test, reserve the long papers for later.
@@ -169,29 +164,26 @@ export function overview(p: StudyHistory, shorts: { id: string; name: string }[]
       const stats = trial?.run?.firstStats
       if (stats && stats.assistedCount > 0)
         return {
-          title: '换一份短卷 · ' + fresh.name,
-          why:
-            '第一份短卷有 ' +
-            stats.assistedCount +
-            ' 题重听或看过文字稿。换一组没听过的材料，试试一遍能听懂几题。',
+          title: '试试《' + fresh.name + '》',
+          why: '首卷 ' + stats.assistedCount + ' 题重听或看稿',
           route: 'trial/' + fresh.id,
         }
     }
     if (unseen.length)
       return {
-        title: '留出整段时间，试试 ' + formName(unseen[0].id),
-        why: '笔试 110 分钟，听力 55 分钟。想看第一次的独立表现，请直接选限时模式。',
+        title: '试试 ' + formName(unseen[0].id),
+        why: '限时约 165 分钟',
         route: 'exam/' + unseen[0].id,
       }
     if (fresh)
       return {
-        title: '换一份短卷 · ' + fresh.name,
-        why: '整卷都做过了。这一份短卷还没练过。',
+        title: '试试《' + fresh.name + '》',
+        why: '这份短卷还没做过',
         route: 'trial/' + fresh.id,
       }
     return {
-      title: '回到复习队列',
-      why: '这批题都已见过。重做可以巩固记忆，想了解新题表现还需换一批材料。',
+      title: '回到复习卡',
+      why: '做过的题可以重练',
       route: 'review',
     }
   }

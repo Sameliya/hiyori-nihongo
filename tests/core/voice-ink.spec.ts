@@ -3,9 +3,6 @@ import { test, expect, type Page, type Locator } from '@playwright/test'
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 
-test.beforeEach(async ({ context }) => {
-  await quietMedia(context)
-})
 const evidence = process.env.BEGINNER_EVIDENCE === '1'
 const folder = 'docs/rework/beginner'
 const button = (p: Page, name: string) => p.getByRole('button', { name, exact: true }).first()
@@ -33,8 +30,8 @@ function watch(page: Page) {
   return issues
 }
 
-// A deterministic virtual microphone only replaces the physical input. The browser
-// performs real Web Audio capture, MediaRecorder encoding, decoding and playback.
+// A generated tone replaces the microphone. In quiet runs the browser records
+// and analyses that stream on a silent sink. Playback controls use simulated events.
 async function virtualMic(page: Page) {
   await page.addInitScript(() => {
     let hz = 168
@@ -66,10 +63,11 @@ async function virtualMic(page: Page) {
 }
 
 test('虚拟麦克风 · 两种基频实时可辨，回放保留双轨，静音不伪造音高', async ({ page, browserName }) => {
-  test.skip(quiet, 'Quiet UI checks disable microphone, Web Audio and playback')
+  await quietMedia(page.context(), { syntheticPitch: true })
   const issues = watch(page)
   await virtualMic(page)
   await page.goto('/#lesson/1/2')
+  if (quiet) expect(await page.evaluate(() => Reflect.get(window, '__hiyoriTestMedia'))).toBe('simulated')
   const panel = page.locator('.recorder').first()
   const ref = panel.locator('[data-series="reference"]')
   const mine = panel.locator('[data-series="learner"]')
@@ -80,7 +78,7 @@ test('虚拟麦克风 · 两种基频实时可辨，回放保留双轨，静音�
   await expect(ref).toBeAttached()
   const referenceFrames = Number(await ref.getAttribute('data-voiced'))
   expect(referenceFrames).toBeGreaterThan(15)
-  await button(page, '标准范读').click()
+  await button(page, '听范读').click()
   await expect(button(page, '停止范读')).toBeVisible()
   await button(page, '开始录音').click()
   const live = panel.locator('[data-live-hz]')
@@ -113,7 +111,7 @@ test('虚拟麦克风 · 两种基频实时可辨，回放保留双轨，静音�
   await expect(ref).toBeAttached()
   await button(page, '回放录音').click()
   await expect(panel.locator('audio')).toHaveJSProperty('paused', false)
-  await expect(button(page, '已对照自查，继续')).toBeVisible()
+  await expect(button(page, '已核对，继续')).toBeVisible()
   const widths = []
   for (const viewport of [
     ...(process.env.HIYORI_MOBILE === '1' ? [] : [{ width: 1440, height: 900 }]),
@@ -136,9 +134,9 @@ test('虚拟麦克风 · 两种基频实时可辨，回放保留双轨，静音�
   }
   await setSignal(0)
   await button(page, '重新录音').click()
-  await expect(page.getByText(/录音中 · [12] /)).toBeVisible()
+  await expect(page.getByText(/录音中（[12]\/90 秒）/)).toBeVisible()
   await button(page, '停止录音').click()
-  await expect(panel).toContainText('没有录到清晰的声音')
+  await expect(panel).toContainText('录音不清晰')
   await expect(mine).toHaveCount(0)
   await expect(ref).toBeAttached()
   await page.setViewportSize({ width: 390, height: 844 })
@@ -183,6 +181,7 @@ async function hand(page: Page, line: Point[], scale = 1, dx = 0, dy = 0) {
 
 test('新手手写 · 描红按落点纠错，盲写整字容许平移缩放且保留方向约束', async ({ page, browserName }) => {
   const issues = watch(page)
+  await quietMedia(page.context())
   await page.goto('/#kana')
   await button(page, '手写').click()
   const panel = page.locator('.ink-practice')

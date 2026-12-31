@@ -11,7 +11,9 @@ import { z } from 'zod'
 import { fresh, profileSchema, envelope, type Profile, type Change } from './profile'
 import { questionPool, choiceCounts } from './course'
 import { blockKey } from './editions'
+import { nowPlaying } from '../adventure/memory'
 import { createSerializer } from './serialize'
+import { createWriteFence } from './writeFence'
 const base = typeof document === 'undefined' ? '/' : new URL('./', document.baseURI).pathname
 const storageSuffix = base === '/' ? '' : ':' + base
 export const saveKey = 'hiyori.v1' + storageSuffix
@@ -90,6 +92,15 @@ export function verify(s: unknown, full = true) {
   if (!parsed.success) throw Error('存档字段缺失或内容无效，已保留当前进度。')
   const next = parsed.data
   migrateRecords(next)
+  // Absence, rather than an explicit 'undecided', denotes a pre-onboarding
+  // save. Preserve its actual three accomplishments once. No mastery is inferred.
+  if (next.onboarding === undefined) {
+    next.onboarding = 'skipped'
+    const carried = Object.entries(next.steps).flatMap(([day, done]) =>
+      done.includes('新知') && done.includes('小测') && nowPlaying(+day, next)?.firstRun ? [+day] : [],
+    )
+    if (carried.length) next.legacyStations = carried
+  }
   for (const group of [next.attempts, next.cards, next.mistakes, next.items]) {
     for (const [key, obj] of Object.entries(group))
       if (key !== obj.id) throw Error('存档索引损坏，未覆盖进度。')
@@ -389,6 +400,16 @@ export function createProfileStore() {
     }
     return cached
   }
+  const fence = createWriteFence(saveKey, () => {
+    try {
+      const value = readLatest()
+      return cachedText === null ? null : value
+    } catch (error) {
+      locked = true
+      broadcast()
+      throw error
+    }
+  })
   function reload() {
     try {
       accept(readLatest(), cachedText)
@@ -519,6 +540,7 @@ export function createProfileStore() {
     // the last tap. Stale journal entries alone never rewrite the main save.
     const raw = next !== base || staged.changed ? writeSnapshot(next) : cachedText
     for (const key of keys) localStorage.removeItem(key)
+    if (raw !== null && (next !== base || staged.changed || keys.length)) fence.record(next, keys)
     accept(next, raw)
     if (stale || staged.switched) notify(changedProfile)
     return !stale
@@ -534,7 +556,7 @@ export function createProfileStore() {
       scheduled = false
       warn(e)
     }
-    if (navigator.locks) void navigator.locks.request(saveKey, flush).catch(fail)
+    if (navigator.locks) void fence.run(flush).catch(fail)
     else {
       try {
         flush()
@@ -601,7 +623,9 @@ export function createProfileStore() {
     }
     try {
       source = replace ? { created: current.created, persisted: cachedText !== null } : origin(true)
-      return navigator.locks ? await navigator.locks.request(saveKey, persist) : persist()
+      // An explicit recovery of an unreadable save cannot match a revision.
+      // persist() still checks for a repair made by another tab under the lock.
+      return navigator.locks ? await fence.run(persist, locked && replace) : persist()
     } catch (e) {
       warn(e)
       return false

@@ -1,7 +1,12 @@
 import { catalog } from '../lib/resources'
 import { firstPaper, fullPapers, independentPaper, formName, isFull, reserves } from '../lib/editions'
-import { gradeSections } from '../lib/exam'
-import { useState } from 'react'
+import { gradeSections, examName } from '../lib/exam'
+import { useMemo, useState } from 'react'
+import { stationProgress, stationTotals } from '../station/progress'
+import { stationLabel, stationTitle, lessonHeadings } from '../station/terminology'
+import { overview } from '../study/progress'
+import { MasteryPanel } from '../knowledge'
+import { EditionLink } from '../edition'
 import {
   Award,
   CalendarDays,
@@ -30,10 +35,9 @@ import {
   dayDone,
   plan,
   stepNames,
-  errors,
   type Profile,
 } from '../lib/profile'
-import { dayLabel, routes, region } from '../lib/course'
+import { routes, region } from '../lib/course'
 import { useLesson, directory as lessons } from '../lib/resources'
 import { Picture } from '../ui/Loading'
 import { notify } from '../lib/storage'
@@ -45,7 +49,7 @@ export function rank(p: Profile) {
   return {
     xp,
     level: i + 1,
-    name: ['启程旅人', '山海漫游者', '街巷向导', '群峰行者', '日语巡礼者', '都心通', '百日名人'][i],
+    name: ['第一次出门', '旅途中', '常旅客', '熟客', '当地向导', '城市向导', '日本通'][i],
     gap: thresholds[i + 1] - xp,
   }
 }
@@ -57,11 +61,11 @@ function passport(p: Profile) {
     list.some((v) => ['手写', '辨形', '认读'].includes(v)),
   ).length
   return [
-    ['第一步', '第一次有效作答', p.log.some((v) => v.good)],
-    ['旅途信使', '完成五地支线委托', errands.every((_, i) => p.awards['side:' + i])],
-    ['落笔成形', '完成一次假名描红', Object.values(p.kanaLog).some((m) => m.includes('手写'))],
+    ['第一步', '首次答对', p.log.some((v) => v.good)],
+    ['五地来信', '完成五地支线委托', errands.every((_, i) => p.awards['side:' + i])],
+    ['第一次描红', '完成一次假名描红', Object.values(p.kanaLog).some((m) => m.includes('手写'))],
     [
-      '假名达人',
+      '假名练习',
       '练完两套基本假名',
       kana >= 92 &&
         'あいうえおかきくけこさしすせそたちつてとなにぬねのはひふへほまみむめもやゆよらりるれろわをん'
@@ -72,21 +76,21 @@ function passport(p: Profile) {
             ),
           ),
     ],
-    ['首枚御朱印', '完整通过一课', total > 0],
-    ['扭转局面', '订正五道错题', done.length >= 5],
+    ['首枚御朱印', '完成一站的全部加练', total > 0],
+    ['订正记录', '订正五道错题', done.length >= 5],
     [
-      '旅途中写作',
+      '旅行短文',
       '完成三篇主题短文',
       Object.values(p.steps).filter((s) => s.includes('作文')).length >= 3,
     ],
     ['回声', '完成一次录音回放', Object.values(p.steps).some((s) => s.includes('录音自查'))],
-    ['不忘旧友', '复习二十次', p.log.filter((e) => e.kind === '温习').length >= 20],
+    ['复习记录', '复习二十次', p.log.filter((e) => e.kind === '温习').length >= 20],
     ['坚持七天', '累计七个练习日', streak(p).attended.size >= 7],
-    ['一周一印', '通过周测', scored.some((c) => c.id.startsWith('boss'))],
-    ['百日巡礼', '收集全部百枚御朱印', total === 100],
+    ['首次周测', '通过周测', scored.some((c) => c.id.startsWith('boss'))],
+    ['全套御朱印', '收集全部百枚御朱印', total === 100],
     [
-      '东京之巅',
-      '首次完成一套 N1 整卷，限时作答、听完所有题并达到练习线',
+      'N1 首卷达标',
+      '整卷限时首答达参考线',
       fullPapers.some((id) => {
         const attempt = firstPaper(p, id)
         return !!attempt?.passed && independentPaper(attempt.sitting)
@@ -135,9 +139,9 @@ function Radar() {
           <div className="row split wrap" key={t.skill}>
             <b>{t.skill}</b>
             <span>
-              {t.total ? t.right + ' / ' + t.total : '—'}
-              {t.repeated > 0 && <small className="muted"> · 重做 {t.repeated}</small>}
-              {t.self > 0 && <small className="muted"> · 自评与复习 {t.self}</small>}
+              {t.total ? t.right + '/' + t.total : '—'}
+              {t.repeated > 0 && <small className="muted">，重做 {t.repeated}</small>}
+              {t.self > 0 && <small className="muted">，自评与复习 {t.self}</small>}
             </span>
           </div>
         ))}
@@ -159,9 +163,9 @@ function ExamHistory() {
   return (
     <section className="exam-history stack">
       <div className="row split wrap">
-        <h3>历次模考 · 分项变化</h3>
+        <h3>模拟考成绩</h3>
         <select
-          aria-label="模考记录级别"
+          aria-label="模拟考级别"
           value={level}
           onChange={(e) => {
             choose(e.target.value)
@@ -170,41 +174,40 @@ function ExamHistory() {
         >
           {routes.map((r) => (
             <option key={r.level} value={r.level}>
-              {isFull(r.level) ? formName(r.level) : r.level} ·{' '}
-              {p.scores.filter((s) => s.id === r.level).length} 次
+              {examName(r.level)}　{p.scores.filter((s) => s.id === r.level).length} 次
             </option>
           ))}
           {reserves.map((id) => (
             <option key={id} value={id}>
-              {formName(id)} · {p.scores.filter((s) => s.id === id).length} 次
+              {examName(id)}　{p.scores.filter((s) => s.id === id).length} 次
             </option>
           ))}
         </select>
       </div>
       {!scores.length ? (
-        <p>还没有 {level} 成绩。交卷后，可以在这里查看各部分的得分。</p>
+        <p>{examName(level)} 尚无成绩</p>
       ) : (
         <>
           <p className="small muted">
-            {level} 首次交卷 {attempts.at(-1)!.score} 分，共交卷 {attempts.length} 次。
-            分项与上一次交卷比较。同卷重做会受记忆影响。
+            {examName(level)} 首次得分 {attempts.at(-1)!.score}，共交卷 {attempts.length} 次。
+            分项与上次交卷比较。重做时可能还记得答案。
           </p>
           {scores.slice(0, limit).map((result, i) => (
             <article key={result.at} className="past-paper stack short">
               <div className="row split wrap">
                 <div>
                   <b>
-                    {level}　{result.score} / 180
+                    {isFull(level) ? formName(level) : level}　{result.score}/180
                   </b>
                   <p className="muted small">
                     {new Date(result.at).toLocaleString('zh-CN', {
-                      month: 'numeric',
+                      month: 'long',
                       day: 'numeric',
                       year: 'numeric',
                       hour: '2-digit',
                       minute: '2-digit',
                     })}{' '}
-                    · {result.sitting.timed ? '限时' : '自由练习'} ·{' '}
+                    {result.sitting.timed ? '限时' : '自由练习'}　{' '}
                     {i === scores.length - 1 ? '首次交卷' : '同卷重做'}
                   </p>
                 </div>
@@ -220,7 +223,7 @@ function ExamHistory() {
                     <span>{item.name}</span>
                     <progress value={item.points} max={item.max} aria-label={item.name + '得分'} />
                     <b>
-                      {item.points} / {item.max}
+                      {item.points}/{item.max}
                     </b>
                     <span className={delta && delta > 0 ? 'good' : 'muted'}>
                       {delta === null ? '首次' : delta === 0 ? '持平' : delta > 0 ? '+' + delta : delta}
@@ -239,15 +242,73 @@ function ExamHistory() {
       )}
       <p className="muted small">模拟分按答对比例换算，与正式考试的量尺分不同。</p>
       <button className="btn secondary" onClick={() => go('exam/' + level)}>
-        打开 {level} 模拟考 <ChevronRight />
+        打开 {examName(level)} <ChevronRight />
       </button>
     </section>
   )
 }
-import { MasteryPanel } from '../knowledge'
-import { EditionLink } from '../edition'
+function LevelProgress() {
+  const { p, go } = useApp()
+  const stats = useMemo(() => stationTotals(p), [p])
+  const firstSkipped = stats.skipped
+    ? lessons.find(({ day }) => stationProgress(p, day).skipped)
+    : undefined
+  return (
+    <section className="station-totals" aria-label="各级学习进度">
+      <div className="row split wrap">
+        <h3>已通关 {stats.cleared}/100 站</h3>
+        <strong>掌握印 {stats.mastered} 枚</strong>
+      </div>
+      <table>
+        <thead>
+          <tr>
+            <th scope="col">级别</th>
+            <th scope="col">通关 / 总站数</th>
+            <th scope="col">掌握印</th>
+            <th scope="col">跳过</th>
+          </tr>
+        </thead>
+        <tbody>
+          {stats.levels.map((row) => (
+            <tr key={row.level}>
+              <th scope="row">{row.level}</th>
+              <td>
+                {row.cleared}/{row.total}
+              </td>
+              <td>{row.mastered}</td>
+              <td>{row.skipped}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      <p className="small muted">
+        学完词句、完成委托，再通过小测，就算通关。隔日测和七日测都答对后可获掌握印，重答也算。
+      </p>
+      {firstSkipped && (
+        <button className="link" onClick={() => go('postmap/' + firstSkipped.day)}>
+          跳过的 {stats.skipped} 站随时可回看 <ChevronRight />
+        </button>
+      )}
+    </section>
+  )
+}
+function AssessmentLink() {
+  const { p, go } = useApp()
+  const { recorded, shortCount } = useMemo(() => overview(p, catalog.trials), [p])
+  return (
+    <section className="ability-exams">
+      <button onClick={() => go('readiness')}>
+        N1 备考记录 <ChevronRight size={17} />
+      </button>
+      <p className="small muted">
+        已做短卷 {shortCount}/{catalog.trials.length}，完整限时首卷 {recorded.length}/{fullPapers.length}
+      </p>
+      <p className="small muted">通关进度与模拟考成绩分开记录。</p>
+    </section>
+  )
+}
 export function Growth() {
-  const { p, go, open, commit } = useApp()
+  const { p, go, open, commit, assessment } = useApp()
   const { chain, canSave, gap, attended } = streak(p)
   const xp = rank(p)
   const calendar = Array.from({ length: 84 }, (_, i) => offsetDate(i - 83))
@@ -259,35 +320,35 @@ export function Growth() {
   const insight = plan(p)
   return (
     <div className="stack growth">
-      <div className="growth-heading row split">
-        <div>
-          <span className="eyebrow">
-            等级 {xp.level} · {xp.name}
-          </span>
-          <h2>{p.name}</h2>
-          <p>
-            {xp.xp} 点经验　{xp.gap > 0 ? '还差 ' + xp.gap + ' 点升级' : '巡礼最高级'}
-          </p>
-        </div>
-        <Picture image="haru" width="78" alt="小晴" />
-      </div>
+      <LevelProgress />
+      <MasteryPanel />
+      <AssessmentLink />
+      <EditionLink />
       <div className="numbers-grid">
-        <button onClick={() => open('成就')}>
+        <button onClick={() => go('keepsakes/' + p.day)}>
           <Star />
-          御朱印<b>{completed(p).length}</b>
+          旅途纪念
         </button>
         <button onClick={() => open('收藏')}>
           <Library />
-          收藏<b>{Object.keys(p.items).length}</b>
+          生词摘抄
         </button>
         <button onClick={() => open('错题')}>
           <Flag />
-          待订正<b>{errors(p).length}</b>
+          错题本
         </button>
-        <button onClick={() => go('review')}>
-          <Check />
-          复习次数<b>{p.log.filter((e) => e.kind === '温习').length}</b>
-        </button>
+      </div>
+      <div className="growth-heading row split">
+        <div>
+          <span className="eyebrow">
+            {xp.name}（{xp.level} 级）
+          </span>
+          <h3>{p.name}</h3>
+          <p>
+            {xp.xp} 点经验　{xp.gap > 0 ? '还差 ' + xp.gap + ' 点升级' : '已到最高级'}
+          </p>
+        </div>
+        <Picture image="haru" width="78" alt="小晴" />
       </div>
       <div className="row split wrap">
         <h3 className="row">
@@ -296,7 +357,7 @@ export function Growth() {
         </h3>
         <span className="row small">
           <Flame size={17} />
-          连续 {chain} 天 · 累计 {attended.size} 天
+          连续 {chain} 天，累计 {attended.size} 天
         </span>
       </div>
       <div className="heat">
@@ -305,7 +366,7 @@ export function Growth() {
           return (
             <span
               key={k}
-              title={k + ' · ' + n + ' 次'}
+              title={k + '（' + n + ' 次）'}
               style={{
                 background: ['#e9eae2', '#bbdfcc', '#73b598', '#348c76', '#175c54'][
                   n >= 16 ? 4 : n >= 8 ? 3 : n >= 3 ? 2 : n ? 1 : 0
@@ -319,7 +380,7 @@ export function Growth() {
       <div className="soft">
         <b className="row">
           <Ticket size={18} />
-          休息券 · {canSave} 张
+          休息券 {canSave} 张
         </b>
         <p>每学满七天就能领一张。昨天没学，可以用一张券保留连续天数，累计天数不变。</p>
         {gap && canSave > 0 && (
@@ -328,12 +389,7 @@ export function Growth() {
           </button>
         )}
       </div>
-      <button className="btn secondary" onClick={() => go('readiness')}>
-        N1 备考记录 <ChevronRight />
-      </button>
-      <MasteryPanel />
-      <EditionLink />
-      <h3>能力雷达 · 首答正确率</h3>
+      <h3>首答正确率</h3>
       <Radar />
       <p className="muted small">
         合并各级练习，每题只取第一次作答，每项看最近 40 道新题。考试按首次交卷计分，未答计错。
@@ -341,10 +397,11 @@ export function Growth() {
       </p>
       <div className="soft">
         {insight.advice}
-        <br />
-        <button className="link" onClick={() => open('伴学', '顾问')}>
-          获取学习建议 <ChevronRight />
-        </button>
+        {!assessment && (
+          <button className="link" onClick={() => open('伴学', '顾问')}>
+            获取学习建议 <ChevronRight />
+          </button>
+        )}
       </div>
       <ExamHistory />
       <button className="btn secondary" onClick={() => open('存档')}>
@@ -374,7 +431,7 @@ export function Passport({ initial }: { initial: string }) {
         <>
           <h3 className="row">
             <Award />
-            获得 {badges.filter((a) => a[2]).length} / {badges.length}
+            获得 {badges.filter((a) => a[2]).length}/{badges.length}
           </h3>
           <div className="medal-grid">
             {badges.map(([title, how, hit]) => (
@@ -393,7 +450,7 @@ export function Passport({ initial }: { initial: string }) {
         <>
           <div className="row split wrap">
             <h3>
-              {which === 2 ? '旅途手记' : '通关纪念'} · {completed(p).length} / 100
+              {which === 2 ? '旅途手记' : '加练纪念'} {completed(p).length}/100
             </h3>
             <select
               value={zone.level}
@@ -406,26 +463,28 @@ export function Passport({ initial }: { initial: string }) {
             >
               {routes.map((r) => (
                 <option key={r.level} value={r.level}>
-                  {r.zone} · {r.level}
+                  {r.zone} {r.level}
                 </option>
               ))}
             </select>
           </div>
+          <p className="small muted">学完词句和五项加练，可收下御朱印。通关和掌握印请看学习记录。</p>
           <div className="passport-picture">
             <Picture image={art[routes.indexOf(zone)]} alt={zone.zone} />
           </div>
           {p.awards['side:' + routes.indexOf(zone)] && (
-            <div className="badge teal">支线纪念 · {errands[routes.indexOf(zone)].collect}</div>
+            <div className="badge teal">支线纪念　{errands[routes.indexOf(zone)].collect}</div>
           )}
           <section className="soft">
             <div className="row split wrap">
               <b className="row">
                 <MapPin size={16} />
-                {dayLabel(pick)} · {done ? d.culture[0] : d.title}
+                {stationLabel(pick)}{' '}
+                {done ? (lessonHeadings[d.culture[0]] ?? d.culture[0]) : stationTitle(pick)}
               </b>
               <span className="badge">{done ? '已解锁' : '旅途中'}</span>
             </div>
-            <p>{done ? d.culture[1] : '学完这一课的六节，就能读到这则见闻。'}</p>
+            <p>{done ? d.culture[1] : '学完词句和五项加练后可读。'}</p>
             <button
               className="link"
               onClick={() =>
@@ -440,7 +499,7 @@ export function Passport({ initial }: { initial: string }) {
                 )
               }
             >
-              {done ? '重新探访' : '继续学习'} <ChevronRight />
+              {done ? '重新探访' : '继续加练'} <ChevronRight />
             </button>
           </section>
           <div className="stamps">
@@ -449,15 +508,19 @@ export function Passport({ initial }: { initial: string }) {
               .map((l) => (
                 <button
                   key={l.day}
-                  title={l.title}
+                  title={stationTitle(l.day)}
+                  aria-pressed={pick === l.day}
+                  aria-description={
+                    stationTitle(l.day) + (dayDone(p, l.day) ? '（已收下御朱印）' : '（加练未完成）')
+                  }
                   className={cx(dayDone(p, l.day) && 'won', l.day === pick && 'chosen')}
                   onClick={() => {
                     setPick(l.day)
-                    notify(dayLabel(l.day))
+                    notify(stationLabel(l.day))
                   }}
                 >
                   <SymbolOf index={routes.indexOf(zone)} />
-                  <b>{dayLabel(l.day)}</b>
+                  <b>{stationLabel(l.day)}</b>
                 </button>
               ))}
           </div>

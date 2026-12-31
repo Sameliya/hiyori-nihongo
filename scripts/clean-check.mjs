@@ -176,7 +176,7 @@ try {
   await page.locator('.journal-lesson').tap()
   await page.locator('.grammar-block').waitFor()
   report.opened = await page.title()
-  assert(report.opened.includes('第 01 课'))
+  assert(report.opened.includes('第 01 站'))
   assert.deepEqual(report.errors, [])
   report.ok = true
 } finally {

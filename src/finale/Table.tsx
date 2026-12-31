@@ -159,8 +159,8 @@ function Trays({
     if (next === board) {
       tell(
         index >= 0 && board[index].length >= capacity
-          ? '这里已经放满。点已放的物件取回，再换一件。'
-          : '这份已经放好了。换位置时，按住它拖过去。',
+          ? '这里已放满。点一下取回物件，再换一件。'
+          : '这份已放好。按住拖动可换位置。',
       )
       return
     }
@@ -224,7 +224,7 @@ function Trays({
     <div className={cx('final-desk', 'desk-' + kind)} ref={desk}>
       {kind === 'edit' && (
         <div className="final-already">
-          <span>已经送到</span>
+          <span>已送到</span>
           <Token kind={kind} piece={alreadyServed(seed)} />
           <b>{alreadyServed(seed) === 0 ? '一碗拉面' : '一盘饺子'}</b>
         </div>
@@ -264,7 +264,7 @@ function Trays({
                 {name}
                 {kind === 'cash' && (
                   <strong aria-live="polite">
-                    {changeTotal(board).toLocaleString('en-US')} 円 · {board[0].length}/8 枚
+                    {changeTotal(board).toLocaleString('en-US')} 円（{board[0].length}/8 枚）
                   </strong>
                 )}
               </div>
@@ -296,7 +296,9 @@ function Trays({
       </div>
       <p className="final-guide" aria-live="polite">
         {notice ||
-          (targets.length > 1 ? '先点位置，再点物件。也能直接拖。' : '点下方放入，点上方取回。也能拖。')}
+          (targets.length > 1
+            ? '先点位置，再点物件，也可直接拖动。'
+            : '点下方放入，点上方取回，也可拖动。')}
       </p>
       <div
         className={cx('final-stock', drag?.target === -1 && drag.source !== undefined && 'lit')}
@@ -354,7 +356,7 @@ function Bells({ board, seed, disabled, send, version }: TableProps) {
           />
         ))}
       </div>
-      <p className="final-guide">点钟面或拖动短针。每一小格是半小时。</p>
+      <p className="final-guide">点钟面或拖动时针。每小格半小时。</p>
     </div>
   )
 }

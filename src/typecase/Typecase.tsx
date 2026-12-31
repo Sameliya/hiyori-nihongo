@@ -14,7 +14,7 @@ import {
   Search,
 } from 'lucide-react'
 import { cx, useApp } from '../lib/app'
-import { wordId } from '../lib/course'
+import { dayLabel, wordId } from '../lib/course'
 import { wordCue } from '../lib/profile'
 import { catalog, useCabinet, resource } from '../lib/resources'
 import { newSeed } from '../adventure/session'
@@ -45,6 +45,7 @@ import type { Sort, Tray } from './types'
 import './typecase.css'
 
 const when = new Intl.DateTimeFormat('zh-CN', {
+  year: 'numeric',
   month: 'long',
   day: 'numeric',
   hour: '2-digit',
@@ -140,23 +141,23 @@ export function Typecase({ source, index }: { source?: number; index?: number })
         <>
           <div className="type-title">
             <h1>活字房</h1>
-            <span>已排 {progress.cast} / 2136 字</span>
+            <span>已排 {progress.cast}/2136 字</span>
           </div>
           <section className="type-woodshop">
             <Picture image="type-room" alt="印刷所里，小晴叼着刚印好的报纸" />
-            <p>每盘四个字。今天替小报排字，明天再回来，试着写出整个词的读音。</p>
+            <p>每盘四个字。今天替小报排字，隔天再写整个词的读音。</p>
           </section>
           <section className="type-shortcuts">
             {resume && resume.day !== day && (
               <button className="link" onClick={() => go(casePath(resume.day, resume.index))}>
                 <History />
-                继续第 {resume.day} 站 · 第 {resume.index + 1} 盘<ChevronRight />
+                继续{dayLabel(resume.day)}第 {resume.index + 1} 盘<ChevronRight />
               </button>
             )}
             {due && (
               <button className="link" onClick={() => go(casePath(due.day, due.index))}>
                 <Clock3 />
-                {progress.due.length} 盘可以写读音了
+                练习读音（{progress.due.length} 盘）
                 <ChevronRight />
               </button>
             )}
@@ -172,7 +173,7 @@ export function Typecase({ source, index }: { source?: number; index?: number })
             >
               {catalog.cabinets.map((v) => (
                 <option value={v.day} key={v.day}>
-                  第 {v.day} 站 · {chapterFor(v.day).place} · {[...v.keys].length} 字
+                  {dayLabel(v.day)}　{chapterFor(v.day).place}（{[...v.keys].length} 字）
                 </option>
               ))}
             </select>
@@ -192,7 +193,7 @@ export function Typecase({ source, index }: { source?: number; index?: number })
           {search.trim() &&
             (result ? (
               <button className="type-found" onClick={() => go(casePath(result.day, result.index))}>
-                <b lang="ja">{result.glyph}</b>在第 {result.day} 站 · 第 {result.index + 1} 盘
+                <b lang="ja">{result.glyph}</b>在{dayLabel(result.day)}第 {result.index + 1} 盘
                 <ChevronRight />
               </button>
             ) : (
@@ -200,7 +201,7 @@ export function Typecase({ source, index }: { source?: number; index?: number })
                 没在字表里找到这个字，请试试日语写法。
               </p>
             ))}
-          <section className="drawers" aria-label={'第 ' + day + ' 站字盘'}>
+          <section className="drawers" aria-label={dayLabel(day) + '字盘'}>
             {set.map((row) => {
               const count = (row.s?.completed.length ?? 0) % traySize
               return (
@@ -222,7 +223,7 @@ export function Typecase({ source, index }: { source?: number; index?: number })
                     {row.status === 'dry'
                       ? '已排'
                       : row.status === 'filed'
-                        ? '已读'
+                        ? '已完成'
                         : row.status === 'read'
                           ? '写读音'
                           : row.status === 'cast'
@@ -241,13 +242,13 @@ export function Typecase({ source, index }: { source?: number; index?: number })
             </button>
           )}
           <section className="type-stats">
-            <h2 className="wash-title">上次排过的字</h2>
+            <h2 className="wash-title">排字记录</h2>
             <p>
-              首次排对 {progress.first} / {progress.cast} 枚。隔日没有听提示就写对读音 {progress.retained}{' '}
-              / {progress.read} 个。
+              首次排对 {progress.first}/{progress.cast} 枚。隔天复习时，独立写对 {progress.retained}/
+              {progress.read} 个词的读音。
             </p>
             <small>
-              字种参照日本文化厅《常用汉字表》。一字选一个用例，按旅途需要分盘，不对应 JLPT 分级。
+              选字参照日本文化厅《常用汉字表》。每字一个用例，按旅途需要分盘，不对应 JLPT 分级。
             </small>
           </section>
         </>
@@ -286,14 +287,14 @@ function Workbench({ tray, now, next }: { tray: Tray; now: number; next?: number
       changed = work(draft, tray, raw, action)
     })
     wait(false)
-    warn(ok && !changed ? '字盘的进度刚更新，请看当前这一枚。' : '')
+    warn(ok && !changed ? '字盘进度已更新，请核对当前活字。' : '')
     return ok && changed
   }
   return (
     <section className="workbench">
       <header>
         <span>
-          第 {day} 站 · 第 {index + 1} 盘
+          {dayLabel(day)}第 {index + 1} 盘
         </span>
         <h1>
           {!s
@@ -301,10 +302,10 @@ function Workbench({ tray, now, next }: { tray: Tray; now: number; next?: number
             : stage === 'cast'
               ? '把字嵌进句子'
               : stage === 'read'
-                ? '写出整个词的读音'
+                ? '填写整词读音'
                 : stage === 'filed'
-                  ? '四个词都读过了'
-                  : '这一盘排好了'}
+                  ? '四个词已练完'
+                  : '这盘已排好'}
         </h1>
       </header>
       {problem && <p role="alert">{problem}</p>}
@@ -317,7 +318,7 @@ function Workbench({ tray, now, next }: { tray: Tray; now: number; next?: number
               </span>
             ))}
           </div>
-          <p>看句子，听词音，挑出缺的那个字。四个字会一直留在盘里。</p>
+          <p>看句子，听读音，选出缺的字。四枚活字会一直留在盘里。</p>
           <button
             className="btn primary"
             disabled={blocked}
@@ -339,15 +340,15 @@ function Workbench({ tray, now, next }: { tray: Tray; now: number; next?: number
       ) : (
         <>
           <p className="type-marks">
-            首次排对 {s.completed.slice(0, 4).filter((r) => r.firstHit).length} / 4 枚
+            首次排对 {s.completed.slice(0, 4).filter((r) => r.firstHit).length}/4 枚
             {stage === 'filed'
-              ? ' · 独立写对 ' + s.completed.slice(4).filter((r) => r.firstHit).length + ' / 4 词'
+              ? '，独立写对 ' + s.completed.slice(4).filter((r) => r.firstHit).length + '/4 个词的读音'
               : ''}
           </p>
           {stage === 'dry' && (
             <p className="type-until">
               <Clock3 />
-              {when.format(s.printedAt! + caseDay)} 后回来写读音
+              {when.format(s.printedAt! + caseDay)} 后可写读音
             </p>
           )}
           {next != null ? (
@@ -372,13 +373,13 @@ function Workbench({ tray, now, next }: { tray: Tray; now: number; next?: number
               return (
                 <article key={i}>
                   <small>
-                    {r.firstHit ? '一次排对' : '排字时选过「' + r.first + '」'}
+                    {r.firstHit ? '首次排对' : '排字时选过「' + r.first + '」'}
                     {answer &&
                       (answer.firstHit
-                        ? ' · 独立写对'
+                        ? '，独立写对读音'
                         : answer.assisted
-                          ? ' · 看过提示'
-                          : ' · 首次写作「' + answer.first + '」')}
+                          ? '，看过提示'
+                          : '，首次写成「' + answer.first + '」')}
                   </small>
                   <Word item={sort} />
                 </article>
@@ -387,7 +388,7 @@ function Workbench({ tray, now, next }: { tray: Tray; now: number; next?: number
           </div>
           <button className="link" onClick={() => go('office/' + day)}>
             <Mail />
-            去小邮局听词投递
+            去小邮局投信
           </button>
         </>
       )}
@@ -426,7 +427,7 @@ function Practice({ tray, s, typing, blocked, submit }: ActionProps) {
       return
     }
     if (value === old?.last) {
-      warning('这和上一次一样。看看小字、长音和促音。')
+      warning('和上次的答案一样。请检查小假名、长音和促音。')
       return
     }
     el.current?.blur()
@@ -435,8 +436,8 @@ function Practice({ tray, s, typing, blocked, submit }: ActionProps) {
   return (
     <>
       <div className="type-line">
-        <span>{typing ? '隔日读词' : '看句拣字'}</span>
-        <span>{(order % 4) + 1} / 4</span>
+        <span>{typing ? '隔日复习' : '看句拣字'}</span>
+        <span>第 {(order % 4) + 1}/4 题</span>
       </div>
       <blockquote className="printing-line" lang="ja">
         {before}
@@ -457,7 +458,7 @@ function Practice({ tray, s, typing, blocked, submit }: ActionProps) {
         <div ref={entry} className="word-printed">
           <p className="ink-answer" role="status">
             <Check />
-            {old?.tries === 1 ? (typing ? '读音写对了' : '正好嵌上') : '这次对了'}
+            {old?.tries === 1 ? (typing ? '读音正确' : '选字正确') : '已订正'}
           </p>
           {typing && old?.last !== w.reading && (
             <p>
@@ -522,7 +523,7 @@ function Practice({ tray, s, typing, blocked, submit }: ActionProps) {
                 disabled={blocked}
                 onClick={() => void submit({ type: 'help' })}
               >
-                看看读音，记为用过提示
+                看读音（记为使用提示）
               </button>
             )}
             <button type="submit" className="btn primary" disabled={blocked || !input.trim()}>
@@ -595,7 +596,7 @@ function Word({ item }: { item: Sort }) {
         <AudioButton text={w.example} label="听例句" speed={p.speed} />
         <button type="button" disabled={locked && !saved} className="link" onClick={keep}>
           {saved ? <List /> : <Bookmark />}
-          {saved ? '查看收藏' : '收藏并复习'}
+          {saved ? '查看收藏' : '收藏并加入复习'}
         </button>
       </div>
     </div>

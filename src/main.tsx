@@ -5,7 +5,8 @@ import './tokens.css'
 import './base.css'
 import './shell.css'
 import { AppContext, isStudyAid, type App, type Popup, type Save } from './lib/app'
-import { wordId, dayLabel } from './lib/course'
+import { examName } from './lib/exam'
+import { wordId } from './lib/course'
 import { catalog, initCatalog } from './lib/resources'
 import { assessments } from './study/resume'
 import { Loading } from './ui/Loading'
@@ -25,6 +26,9 @@ import { ReturnVisit } from './adventure/ReturnVisit'
 import { Press } from './press/Press'
 import { Typecase } from './typecase/Typecase'
 import { Departure } from './departure/Departure'
+import { Starter } from './starter'
+import { Checkpoint } from './checkpoint'
+import { stationLabel, stationTitle } from './station/terminology'
 import { Photos } from './story/Photos'
 import { Keepsakes } from './story/Keepsakes'
 import { Letters } from './story/Letters'
@@ -128,7 +132,8 @@ function Routes() {
   const shortPhase =
     page === 'trial' && arg ? readTrial(readRecord(p, trialKey(arg)))?.current.phase : undefined
   const sitting = (page === 'exam' || page === 'result') && arg ? p.attempts[arg] : undefined
-  const focused = !!sitting?.timed || shortPhase === 'writing' || shortPhase === 'listening'
+  const focused =
+    page === 'check' || !!sitting?.timed || shortPhase === 'writing' || shortPhase === 'listening'
   const pending = useMemo(() => assessments(p, catalog.trials), [p.drafts, p.domains, p.attempts])
   const assessment = pending.find((a) => a.restricted && (a.deadline == null || a.deadline > Date.now()))
   const [, refreshExam] = useState(0)
@@ -284,18 +289,20 @@ function Routes() {
   useEffect(() => {
     const sections: Record<string, string> = {
       journal: '沿途来信',
-      today: '今日回想',
+      today: '今日复习',
+      starter: +arg ? '假名练习' : '五十音入门',
+      check: stationLabel(day) + ' ' + stationTitle(day),
       transfer: '七天后的小纸条',
       finale: '章末委托',
-      edition: '第二季 · 东京编辑部',
+      edition: '东京编辑部',
       letters: '旅途信箱',
       recall: '旅途回访',
-      keepsakes: '旅途收藏',
+      keepsakes: '旅途纪念',
       photos: '沿途相册',
       press: '沿途小报',
       typecase: '活字房',
-      departure: '找个起点',
-      advanced: 'N1 词汇练习',
+      departure: '测一下当前水平',
+      advanced: 'N1 词汇加练',
       readiness: 'N1 备考记录',
       revisit: 'N1 考后练习',
       duty: '替林值班',
@@ -303,22 +310,23 @@ function Routes() {
       postmap: '旅途地图',
       office: '车站小邮局',
       map: '旅途地图',
-      adventure: '沿途委托',
-      kana: '五十音道场',
-      practice: '听说读写练习',
-      'sound-laws': '汉字音读推演工坊',
-      contrast: '日中同形异义防坑表',
-      review: '智能复习',
-      exam: arg === 'weekly' ? '周测纪念章' : '模拟考',
+      adventure: dayArg ? stationLabel(day) + ' ' + stationTitle(day) : '沿途委托',
+      kana: '五十音',
+      practice: '听说读写',
+      'sound-laws': '汉字音读',
+      contrast: '中日同形词',
+      review: '全部复习卡',
+      exam:
+        arg === 'weekly' ? '周测纪念章' : Object.hasOwn(catalog.tests, arg) ? examName(arg) : '模拟考',
       result: '成绩单',
-      lesson: dayLabel(day),
+      lesson: stationLabel(day) + ' ' + stationTitle(day),
     }
     document.title =
       page === 'journal' ? '日和日语 · 沿途来信' : (sections[page] || '沿途来信') + ' · 日和日语'
   }, [route, page, day])
   const save: Save = async (entry, cue) => {
     const { id, day, kind, front, back, audio } = entry
-    if (p.items[id]) return notify('已在收藏夹中。')
+    if (p.items[id]) return notify('已收藏')
     if (
       await store.confirm((s) => {
         if (s.items[id]) return
@@ -335,7 +343,7 @@ function Routes() {
         if (kind === '笔记' && s.drafts['note:' + day] === back) delete s.drafts['note:' + day]
       })
     )
-      notify(cue ? '已收藏并加入复习。' : '已保存到收藏。')
+      notify(cue ? '已收藏并加入复习' : '已收藏')
   }
   const app: App = {
     p,
@@ -412,7 +420,26 @@ function Routes() {
   }
   let view
   if (page === 'journal') view = <Journal day={day} returnTo={suffix} />
-  else if (page === 'today') view = <TodayPage knowledgeId={arg === 'knowledge' ? suffix : undefined} />
+  else if (page === 'starter') view = <Starter key={route} day={dayArg && dayArg <= 10 ? dayArg : 0} />
+  else if (page === 'check')
+    view =
+      dayArg && (!suffix || suffix === 'tomorrow' || suffix === 'week') && !task ? (
+        <Checkpoint
+          key={route}
+          day={dayArg}
+          phase={suffix === 'tomorrow' || suffix === 'week' ? suffix : 'check'}
+        />
+      ) : (
+        <Journal day={journalDay(p)} />
+      )
+  else if (page === 'today')
+    view = (
+      <TodayPage
+        key={route}
+        training={arg === 'training'}
+        knowledgeId={arg === 'knowledge' ? suffix : undefined}
+      />
+    )
   else if (page === 'edition') view = <EditionPage key={route} id={arg} notation={suffix} />
   else if (page === 'finale' && dayArg && dayArg > 11 && catalog.regional.some((r) => r.day === dayArg))
     view = <RegionalFinale key={dayArg} day={dayArg} />
@@ -508,7 +535,7 @@ function Routes() {
           </Loading>
           <footer className="footer row wrap">
             <i className={'status-dot ' + (ready ? 'ready' : '')} />
-            <span>{ready ? '已浏览的课件保存在本机' : '进度保存在本机'}</span>
+            <span>{ready ? '课件已存到本机' : '进度已存到本机'}</span>
             <button className="link" onClick={() => open('存档')}>
               备份与恢复
             </button>

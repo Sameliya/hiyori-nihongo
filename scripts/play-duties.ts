@@ -57,13 +57,12 @@ async function open(q: Assignment) {
   await expect(page.locator('.duty-page h1')).toHaveText(q.title)
   await scan()
 }
-const legacyCalls = JSON.parse(readFileSync('public/duty-voice/index.json', 'utf8'))
-const voicedCalls = JSON.parse(readFileSync('public/vertex-voice/index.json', 'utf8'))
+const voicedCalls = JSON.parse(readFileSync('public/aivis-voice/journey/index.json', 'utf8'))
 async function hear(q: Assignment, index: 0 | 2) {
   const key = 'duty:' + q.id + (index === 0 ? ':call' : ':later')
-  const [, bytes] = (['hakata', 'unzen'].includes(q.id) ? voicedCalls : legacyCalls)[key]
+  const [, bytes] = voicedCalls[key]
   await press('听录音')
-  await expect(page.locator('.duty-phone small')).toHaveText('听完了，试试自己作答。', { timeout: 90000 })
+  await expect(page.locator('.duty-phone small')).toHaveText('已听完，可以作答', { timeout: 90000 })
   const log = await page.evaluate(() => (window as Window & { playedDuty?: number[] }).playedDuty ?? [])
   assert.equal(log[recorded++], bytes, q.id)
   await scan()
@@ -109,8 +108,8 @@ try {
   await expect(page.locator('.status-dot')).toHaveClass(/ready/)
   for (const q of papers) {
     await open(q)
-    await press('存好本班和录音')
-    await expect(page.getByRole('button', { name: '值班材料已存好' })).toBeDisabled({ timeout: 20000 })
+    await press('保存值班材料和录音')
+    await expect(page.getByRole('button', { name: '值班材料已保存' })).toBeDisabled({ timeout: 20000 })
     await tap(page.locator('.duty-intro .post-primary'))
     await hear(q, 0)
     await choice(q, 0)
@@ -148,7 +147,7 @@ try {
   }
   await page.reload()
   await expect(page.locator('.duty-row.done')).toHaveCount(papers.length)
-  await expect(page.locator('.duty-tally dd')).toHaveText(['17 / 17', '17 / 17', '17 / 17'])
+  await expect(page.locator('.duty-tally dd')).toHaveText(['17/17', '17/17', '17/17'])
   const final = await save()
   for (const q of papers) {
     const r = readDuty(readRecord(final, dutyKey(q.id)), q)

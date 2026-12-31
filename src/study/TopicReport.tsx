@@ -11,8 +11,8 @@ export function TopicReport({ result }: { result: ReturnType<typeof benchmark> }
     <section className="study-page score-diary stack">
       {pair && (
         <>
-          <h2 className="wash-title">两次限时首卷</h2>
-          <p>前一份交卷到后一份开考，至少相隔 24 小时。表中只比较答对题数。</p>
+          <h2 className="wash-title">首次限时成绩对比</h2>
+          <p>前一套交卷到后一套开考，至少相隔 24 小时。表中比较各项答对题数。</p>
           <table>
             <caption className="journal-sr">整卷分项答对数</caption>
             <thead>
@@ -20,7 +20,7 @@ export function TopicReport({ result }: { result: ReturnType<typeof benchmark> }
                 <th scope="col">分项</th>
                 <th scope="col">{formName(pair.earlier.id)}</th>
                 <th scope="col">{formName(pair.latest.id)}</th>
-                <th scope="col">相差</th>
+                <th scope="col">变化</th>
               </tr>
             </thead>
             <tbody>
@@ -32,10 +32,10 @@ export function TopicReport({ result }: { result: ReturnType<typeof benchmark> }
                   <tr key={i}>
                     <th scope="row">{name}</th>
                     <td>
-                      {a} / {total}
+                      {a}/{total}
                     </td>
                     <td>
-                      {b} / {total}
+                      {b}/{total}
                     </td>
                     <td className={b > a ? 'good' : b < a ? 'warning' : ''}>
                       {b === a ? '持平' : b > a ? '+' + (b - a) : b - a}
@@ -45,24 +45,24 @@ export function TopicReport({ result }: { result: ReturnType<typeof benchmark> }
               })}
             </tbody>
           </table>
-          <small>不同卷子的题目难度有差异。一次多对或少对几题，还不能判断是否进步。</small>
+          <small>各卷难度有差异，单次答对题数的变化仅供参考。</small>
         </>
       )}
-      <h2 className="wash-title">{repeated.length ? '反复出错的题型' : '按题型练一组'}</h2>
+      <h2 className="wash-title">{repeated.length ? '常错题型' : '题型练习'}</h2>
       <p>
-        {repeated.length ? '有 ' + repeated.length + ' 类题在不同卷里都出过错。' : ''}
-        只看完整限时首卷。先练多次出错的题型，每组最多三道。
+        {repeated.length ? '有 ' + repeated.length + ' 类题在不同试卷中反复出错。' : ''}
+        只统计首次限时记录完整的试卷，每组最多练 3 题。
       </p>
       {pending.length === 0 ? (
-        <p>这一批考后练习都处理完了。</p>
+        <p>本轮考后练习已完成</p>
       ) : (
         pending.slice(0, 3).map((t) => (
           <article key={t.skill + t.name} className="focus-drill">
             <h3>
-              {t.skill} · {t.name}
+              {t.name}（{t.skill}）
             </h3>
             <small>
-              {t.total} 道错了 {t.missed} 道 · 涉及 {t.affected} 套卷
+              共 {t.total} 题，错 {t.missed} 题（涉及 {t.affected} 套卷）
             </small>
             <p>{adviceFor({ bank: t.skill, type: t.name })}</p>
             <button className="link" onClick={() => go(focusPath(t.review[0]))}>
@@ -73,14 +73,14 @@ export function TopicReport({ result }: { result: ReturnType<typeof benchmark> }
         ))
       )}
       <details className="skill-breakdown">
-        <summary>看全部 {all.length} 类首答</summary>
+        <summary>查看全部 {all.length} 类题的首次成绩</summary>
         {all.map((t) => (
           <div key={t.skill + t.name}>
             <span>
-              {t.skill} · {t.name}
+              {t.name}（{t.skill}）
             </span>
             <b>
-              {t.total - t.missed} / {t.total}
+              {t.total - t.missed}/{t.total}
             </b>
             {t.review.length > 0 && (
               <button

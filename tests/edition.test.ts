@@ -214,7 +214,7 @@ test('暂停配音时，必须主动开原文，只计辅助，听力和关联�
   assert.equal(act(text, { type: 'heard' }), false)
   file(text)
   const row = entry(p, text)!
-  assert.equal(firstLabel(text, row), '看稿辅助 · 首答正确')
+  assert.equal(firstLabel(text, row), '看稿辅助，首答正确')
   assert.equal(row.heard, 0)
   assert.equal(checked(row), false)
   assert.equal(p.knowledge, undefined)

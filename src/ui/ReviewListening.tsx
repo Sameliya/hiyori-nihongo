@@ -27,7 +27,7 @@ export function ReviewListening({ item, paper, seed, reveal, retry }: Props) {
   if (!q || q.bank !== '听力' || q.material !== item.material || q.answers[0] !== item.answer)
     return (
       <div className="soft">
-        <p role="status">这道题与当前试卷不符，保留原来的解析。</p>
+        <p role="status">这道题与当前试卷不符，已保留原解析。</p>
         <details>
           <summary>查看上次作答与错因</summary>
           <p>{item.material}</p>
@@ -41,7 +41,7 @@ export function ReviewListening({ item, paper, seed, reveal, retry }: Props) {
     const hidden = !reveal && spokenOptions(q)
     return (
       <>
-        <h2>{hidden ? '请听材料和选项，回想自己的答案。' : q.prompt}</h2>
+        <h2>{hidden ? '听题和选项，回想上次的答案' : q.prompt}</h2>
         <AudioSequence lines={listenScript(q, order)} label="重听整段" />
         {!hidden && (
           <ol lang="ja">
@@ -64,7 +64,7 @@ export function ReviewListening({ item, paper, seed, reveal, retry }: Props) {
         onPlayed={() => setHeard(true)}
         reveal={reveal}
       />
-      {!reveal && !heard && <p className="muted small">听完后再选答案。</p>}
+      {!reveal && !heard && <p className="muted small">听完录音后再选答案</p>}
       {!reveal && heard && (
         <button className="link" onClick={retry.review}>
           查看上次作答与错因
@@ -78,7 +78,7 @@ export function ReviewListening({ item, paper, seed, reveal, retry }: Props) {
             retry.reset()
           }}
         >
-          重新听答
+          重新作答
         </button>
       )}
     </>

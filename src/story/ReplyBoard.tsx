@@ -168,19 +168,19 @@ export function ReplyBoard({
           <b>{placeNames[ch.id]}</b>
           <small aria-live="polite">
             {ordered
-              ? selected.length + ' / ' + choices.length
+              ? selected.length + '/' + choices.length
               : packed
                 ? '已选 ' + selected.length + ' 件'
                 : selected.length
-                  ? '已选好'
-                  : '待选择'}
+                  ? '已选'
+                  : '待选'}
           </small>
         </div>
         <div className="reply-track">
           {!slots && (
             <span className="bag-space">
               <PackageOpen />
-              点选物件，也能把它拖进来
+              点选或拖入物件
             </span>
           )}
           {Array.from({ length: slots }, (_, slot) => {
@@ -192,7 +192,7 @@ export function ReplyBoard({
                 className={cx('reply-slot', drag?.slot === slot && 'lit')}
               >
                 {index === undefined ? (
-                  <span className="slot-hint">{ordered ? slot + 1 : '把物件拖到这里，或点选下方'}</span>
+                  <span className="slot-hint">{ordered ? slot + 1 : '点选或拖到这里'}</span>
                 ) : (
                   <button
                     key={index}

@@ -1,6 +1,6 @@
 # 沿途来信与 N1 加练的离线语音和注音
 
-> 博多与云仙的来信已换为新录音。其余来信、词表、出发试题按下方说明取用。见[当前配音范围与静音复核](voice.md)。
+> 本页保留来信和加练的旧版底稿和核对方法。当前发布包使用 AivisSpeech，制作和校验见[全站配音](voice.md)。
 
 [补录脚本](../scripts/voice-supplement.py)从 [N1 词表](../src/advanced/vocabulary.ts)、[章节](../src/story/chapters.ts)和[语境例句](../content/glossary-examples.json)读取当前导出的字符串。它复用 [voice.py](../scripts/voice.py) 的本地 Open JTalk 合成与 MP3 编码流程，使用 pyopenjtalk-plus 自带的词典和 HTS Voice Mei。素材署名与许可见 [credits.txt](../public/credits.txt)。运行时只需生成好的资源，无需 Python、外部语音服务或设备日语语音。
 

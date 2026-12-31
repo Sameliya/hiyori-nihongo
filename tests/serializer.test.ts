@@ -17,6 +17,30 @@ function sample(second = false): Profile {
   const at = Date.UTC(2026, 7, n + 1)
   p.created = at
   p.revision = n
+  p.onboarding = second ? 'zero' : 'placed'
+  p.placement = second ? 16 : 36
+  p.legacyStations = [1 + n]
+  p.starter = {
+    0: { version: 1, rev: 1, seed: n, completed: [], turn: { at: 0, misses: [], wrong: [] } },
+  }
+  p.checkpoints = {
+    1: {
+      day: 1,
+      revision: 1,
+      updatedAt: at,
+      active: {
+        openedAt: at,
+        round: 1,
+        locked: [],
+        pencil: n,
+        plays: 0,
+        heard: false,
+        verified: false,
+        script: false,
+      },
+      repaired: [],
+    },
+  }
   p.katakana = second
   p.name = '旅人' + word
   p.day = 1 + n
@@ -128,6 +152,11 @@ test('按存档原键序逐项替换顶层字段，缺省值、数字键、罕�
   const reordered = Object.fromEntries(Object.entries(current).reverse()) as Profile
   compare(serialize, reordered)
   compare(serialize, { ...reordered, katakana: undefined })
+  delete reordered.onboarding
+  delete reordered.placement
+  delete reordered.legacyStations
+  delete reordered.starter
+  delete reordered.checkpoints
   delete reordered.katakana
   delete reordered.finale
   delete reordered.encounters

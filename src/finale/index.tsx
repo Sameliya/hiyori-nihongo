@@ -62,9 +62,9 @@ export function FinaleLink({ day }: { day: number }) {
         <b>{chapter.title}</b>
         <small>
           {completed
-            ? '初次一听就对 ' + status.cleared + ' / 3'
+            ? '首听答对 ' + status.cleared + '/3'
             : status.started
-              ? '接着办 · 已完成 ' + status.stage + ' / 3'
+              ? '继续（已办 ' + status.stage + '/3 件）'
               : chapter.start}
         </small>
       </span>
@@ -78,7 +78,7 @@ export function FinalePage({ day }: { day: number }) {
   if (!isEnd(day))
     return (
       <main className="finale">
-        <h1>找不到这张交接单</h1>
+        <h1>未找到交接单</h1>
         <button className="link" onClick={() => go('journal')}>
           回到手帐
         </button>
@@ -106,8 +106,8 @@ function Counter({ day }: { day: End }) {
       const ok = await confirm((d) => {
         accepted = commitFinale(d, day, version, action)
       })
-      if (!ok) warn('还没存好，先留在这页。')
-      else if (!accepted) warn('单子有变动，请按新一页再试。')
+      if (!ok) warn('保存失败，请留在本页稍后重试。')
+      else if (!accepted) warn('交接单已更新，请核对后重试。')
       else if (current && action.kind === 'check') {
         const conflict = discrepancy(kind, current.board, s.seed)
         soundEffect(
@@ -317,7 +317,7 @@ function Scene({
         <button className="final-play" disabled={disabled && !playing} onClick={() => void listen()}>
           {playing ? <Square /> : <Ear />}
           {playing
-            ? '停止 · ' + (line + 1) + ' / ' + script.clips.length
+            ? '停止（' + (line + 1) + '/' + script.clips.length + '）'
             : r.listens
               ? '再听一遍'
               : script.listen}
@@ -353,9 +353,7 @@ function Scene({
       )}
       {!workspace ? (
         <p className="final-instruction">
-          {rehearsing
-            ? '重玩只练这一趟，第一次的记录还在。'
-            : '听完一遍就摆对，能盖一枚首听印。随时可以看日文，照样能过关。'}
+          {rehearsing ? '重玩会保留首次记录。' : '听一遍就摆对，可得一枚首听印。看日文也能过关。'}
         </p>
       ) : (
         <div ref={boardRef} className="final-work">
@@ -420,7 +418,7 @@ function Audit({
           {script.evidence[selected].fact}
         </p>
       )}
-      <div className="final-lines" aria-label="夹住原话" role="group">
+      <div className="final-lines" aria-label="选择原话" role="group">
         {script.evidence.map(({ jp }, i) => (
           <button
             lang="ja"
@@ -446,7 +444,7 @@ function receiptLine(kind: Kind, b: Board, seed: number) {
       if (kind === 'time') return targets[i] + ' ' + timeText(row[0])
       return (targets.length === 1 ? '' : targets[i] + ' ') + row.map((id) => pieces[id]).join('、')
     })
-    .join(' · ')
+    .join('，')
 }
 function summary(r: Receipt) {
   return independent(r)
@@ -455,7 +453,7 @@ function summary(r: Receipt) {
       ? '改过 ' + r.misses + ' 次'
       : r.text
         ? '看过日文'
-        : '听过几遍'
+        : '已重听'
 }
 
 function ReceiptPage({
@@ -501,14 +499,14 @@ function ReceiptPage({
               </header>
               <p>{receiptLine(step, r.final, s.seed)}</p>
               {step === 'cash' && <small>两份面加一盘饺子，一共 1,300 円。</small>}
-              {step === 'time' && <small>两次都提前 {leadMinutes(s.seed)} 分钟出门。</small>}
+              {step === 'time' && <small>两次都提前 {leadMinutes(s.seed)} 分钟敲门。</small>}
               {reminder && (
                 <details className="final-retrace">
-                  <summary>第一次错在哪儿</summary>
-                  <p>第一次　{receiptLine(step, first.first, initialSeed)}</p>
+                  <summary>回看首次错答</summary>
+                  <p>首次作答　{receiptLine(step, first.first, initialSeed)}</p>
                   <p lang="ja">{reminder.jp}</p>
                   <p>{reminder.fact}</p>
-                  <p>改好后　{receiptLine(step, first.final, initialSeed)}</p>
+                  <p>订正后　{receiptLine(step, first.final, initialSeed)}</p>
                 </details>
               )}
             </article>
@@ -518,7 +516,7 @@ function ReceiptPage({
       {complete ? (
         <>
           <p className="final-count">
-            第一次 · 首听答对 {marks} / 3{s.original ? '　重玩不改首答' : ''}
+            首次记录（首听答对 {marks}/3）{s.original ? '　重玩不改首答' : ''}
           </p>
           <p className="final-ending">{chapter.finish}</p>
           <button className="final-primary" onClick={() => go('letters/' + day)}>

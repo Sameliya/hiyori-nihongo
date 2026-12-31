@@ -15,7 +15,7 @@ export const noOverflow = async (page: Page) => {
 export async function read(page: Page, q: Round) {
   await tap(page, '看日文')
   await expect(page.locator('.region-script p')).toHaveCount(q.clips.length)
-  await tap(page, '去看便签')
+  await tap(page, '查看便签')
   await expect(page.locator('.region-note')).toContainText(q.note)
   await expect(page.locator('.region-submit')).toBeDisabled()
   await noOverflow(page)

@@ -17,6 +17,13 @@ export async function liveService(baseURL, inspect = () => {}, options = {}) {
       void respond(req, res)
       return
     }
+    // The service worker may fetch packs outside page.route. Simulate a
+    // missing range at the HTTP boundary and leave every other file intact.
+    if (req.url.startsWith('/voice/a-') && options.missingVoice?.(req.url)) {
+      res.writeHead(503, { 'Cache-Control': 'no-store' })
+      res.end()
+      return
+    }
     const proxy = request(
       {
         hostname: '127.0.0.1',

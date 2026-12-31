@@ -1,3 +1,4 @@
+import { activityLabel } from '../lib/feedbackLabels'
 import { ArrowRight, Check, CornerDownRight, RotateCcw, X } from 'lucide-react'
 import { cx } from '../lib/app'
 import { shuffle } from '../lib/exam'
@@ -76,7 +77,7 @@ export function Board({
               className={cx('decision', b.items[i] === s.current.last && 'tried')}
               onClick={() => send({ type: 'answer', value: b.items[i] })}
             >
-              {b.items[i]}
+              {activityLabel(b.items[i])}
             </button>
           ))}
         </div>
@@ -122,10 +123,10 @@ export function Board({
                   <button
                     key={i}
                     disabled={disabled}
-                    aria-label={'取回' + b.items[i]}
+                    aria-label={'取回' + activityLabel(b.items[i])}
                     onClick={() => send({ type: 'tile', index: i })}
                   >
-                    {b.items[i]}
+                    {activityLabel(b.items[i])}
                   </button>
                 ))}
                 {!capacity && (
@@ -154,10 +155,10 @@ export function Board({
                       ) : (
                         <button
                           disabled={disabled}
-                          aria-label={'取回' + b.items[i]}
+                          aria-label={'取回' + activityLabel(b.items[i])}
                           onClick={() => send({ type: 'tile', index: i })}
                         >
-                          <span lang={language(b.items[i])}>{b.items[i]}</span>
+                          <span lang={language(b.items[i])}>{activityLabel(b.items[i])}</span>
                           <X size={14} />
                         </button>
                       )}
@@ -185,7 +186,7 @@ export function Board({
                     ) : (
                       <small aria-hidden="true">{ink.indexOf(i) + 1}</small>
                     ))}
-                  {b.items[i]}
+                  {activityLabel(b.items[i])}
                 </button>
               ))}
             </div>

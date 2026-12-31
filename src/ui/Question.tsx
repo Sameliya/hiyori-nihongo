@@ -1,3 +1,4 @@
+import { activityLabel } from '../lib/feedbackLabels'
 import { AudioSequence } from './AudioSequence'
 import { Check, X } from 'lucide-react'
 import { spokenOptions, type Question } from '../lib/course'
@@ -55,7 +56,7 @@ export function QuestionCard({
       )}
       <h3 lang="ja">
         {hidden ? (
-          '请听材料和选项，按播放顺序选择。'
+          '听完题目和选项，按播放顺序选编号'
         ) : q.day && q.day <= 15 ? (
           <TeachingText text={q.prompt} day={q.day} />
         ) : (
@@ -85,7 +86,7 @@ export function QuestionCard({
             onClick={() => pick?.(j)}
           >
             <b>{i + 1}</b>
-            <span lang="ja">{hidden ? '第 ' + (i + 1) + ' 个回答' : q.answers[j]}</span>
+            <span lang="ja">{hidden ? '第 ' + (i + 1) + ' 个回答' : activityLabel(q.answers[j])}</span>
             {(reveal ? j === 0 : answer === j) && <Check size={16} />}
             {reveal && answer === j && j !== 0 && <X />}
           </button>
@@ -94,8 +95,15 @@ export function QuestionCard({
       {reveal && (
         <div className={'feedback ' + (answer === 0 ? 'ok' : 'warn')} role="status">
           <strong>
-            {answer === 0 ? (repaired ? '已订正' : '回答正确') : answer < 0 ? '未作答' : '再辨一遍'} ·{' '}
-            {q.answers[0]}
+            {answer === 0
+              ? repaired
+                ? '已订正'
+                : '回答正确'
+              : answer < 0
+                ? '未作答，正确答案是'
+                : '正确答案'}
+            {'　'}
+            {activityLabel(q.answers[0])}
           </strong>
           <p>
             <TeachingText text={q.why} day={q.day || 100} />

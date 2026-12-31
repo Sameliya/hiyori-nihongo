@@ -53,7 +53,7 @@ export function AudioSequence({
       >
         {running ? <Square size={16} /> : <Volume2 />}
         {running
-          ? (once ? '播放中' : '停止') + ' · ' + (pos + 1) + ' / ' + lines.length
+          ? (once ? '播放中' : '停止') + ' ' + (pos + 1) + '/' + lines.length
           : once && played
             ? '已播放'
             : label}

@@ -43,5 +43,5 @@ export function firstTripNote(s?: Session) {
     wrong ? '改过 ' + wrong + ' 次' : '一次完成',
   ]
     .filter(Boolean)
-    .join(' · ')
+    .join('，')
 }

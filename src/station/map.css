@@ -1,0 +1,45 @@
+.route-marks {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+  font: 500 12px/1.4 var(--ui);
+  color: var(--ink-3);
+}
+.route-bars {
+  display: inline-flex;
+  gap: 3px;
+}
+.route-bars [data-stage] {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 1px;
+  min-width: 22px;
+  min-height: 21px;
+  padding-inline: 3px;
+  border-radius: var(--r-xs);
+  background: var(--surface-2);
+}
+.route-bars [data-next='true'] {
+  color: var(--accent);
+  background: var(--accent-soft);
+  box-shadow: inset 0 -2px var(--accent);
+}
+.route-bars [data-done='true'] {
+  color: var(--ok);
+  background: var(--ok-soft);
+}
+.route-bars [data-stage] svg {
+  width: 11px;
+  height: 11px;
+  flex: none;
+  color: inherit;
+  stroke-width: 2.5;
+}
+.route-badge {
+  white-space: nowrap;
+}
+.route-marks[data-cleared='true'] .route-badge {
+  color: var(--ok);
+}

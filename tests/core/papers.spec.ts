@@ -41,7 +41,7 @@ for (const id of [...routes.map((r) => r.level), ...bossDays.map((d) => 'boss' +
           .toBeGreaterThan(0)
       }
       if (i === 2 && id === 'N1') {
-        await click('标记回看')
+        await click('标记')
         await page.reload()
         await expect(page.locator('.numbers .flagged')).toHaveCount(1)
         await expect(choice.nth(position)).toHaveAttribute('aria-pressed', 'true')
@@ -49,7 +49,7 @@ for (const id of [...routes.map((r) => r.level), ...bossDays.map((d) => 'boss' +
       }
       await click(i === qs.length - 1 ? '检查并提交' : '下一题')
     }
-    await expect(page.locator('dialog')).toContainText('0 题未作答')
+    await expect(page.locator('dialog')).toContainText('0 题未答')
     await click('确认交卷')
     await expect(page.getByTestId('score')).toBeVisible()
     const data: Profile = await page.evaluate(() => JSON.parse(localStorage.getItem('hiyori.v1')!))
@@ -59,12 +59,12 @@ for (const id of [...routes.map((r) => r.level), ...bossDays.map((d) => 'boss' +
     const g = grade(id, qs, score.sitting.answers)
     const answers = score.sitting.answers
     for (let i = 0; i < answers.length; i++)
-      if (!evidence[i].includes('按播放顺序选择'))
+      if (!evidence[i].includes('按播放顺序选编号'))
         expect(evidence[i].endsWith(qs[i].answers[answers[i]])).toBe(true)
     expect(g.right + Object.keys(data.mistakes).length).toBe(qs.length)
     expect(g.score).toBe(score.score)
     expect(g.right).toBeGreaterThan(0)
-    await expect(page.getByTestId('score')).toHaveText(g.score + ' / ' + g.perfect)
+    await expect(page.getByTestId('score')).toHaveText(g.score + '/' + g.perfect)
     await expect(page.locator('.feedback[role=status]')).toContainText(qs[0].why)
     const results = {
       id,
@@ -83,16 +83,16 @@ for (const id of [...routes.map((r) => r.level), ...bossDays.map((d) => 'boss' +
 test('N1 限时分场、刷新与倒计时到期', async ({ page }) => {
   await page.clock.install()
   await page.goto('/#exam/N1')
-  await page.getByRole('button', { name: '开始限时考试' }).click()
+  await page.getByRole('button', { name: '开始限时作答' }).click()
   await page.locator('.answer').first().click()
   await expect(page.locator('.clock')).toContainText(/1(09|10):/)
   await page.clock.fastForward(111 * 60 * 1000)
-  await expect(page.getByText('上一场已交卷，休息一下')).toBeVisible()
+  await expect(page.getByText('场间休息')).toBeVisible()
   await page.reload()
   await page.getByRole('button', { name: '开始听解' }).click()
   await expect(page.locator('.numbers button')).toHaveCount(30)
   await expect(page.locator('.clock')).toContainText(/5(4|5):/)
   await page.clock.fastForward(56 * 60 * 1000)
   await expect(page.getByTestId('score')).toBeVisible()
-  await expect(page.locator('.feedback').first()).toContainText('优先补强')
+  await expect(page.locator('.feedback').first()).toContainText('建议练习')
 })

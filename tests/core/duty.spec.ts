@@ -41,8 +41,8 @@ test('320px 断网值班，从留言、选错证据到隔日回电，重开保�
   await context.clock.setFixedTime(now)
   await page.setViewportSize({ width: 320, height: 568 })
   await start(page, q)
-  await tap(page, '存好本班和录音')
-  await expect(button(page, '值班材料已存好')).toBeDisabled({ timeout: 20000 })
+  await tap(page, '保存值班材料和录音')
+  await expect(button(page, '值班材料已保存')).toBeDisabled({ timeout: 20000 })
   await context.setOffline(true)
   try {
     await page.reload()
@@ -62,7 +62,7 @@ test('320px 断网值班，从留言、选错证据到隔日回电，重开保�
     await check(page)
     await clip(page, q.desk.proof[1])
     await page.reload()
-    await expect(page.locator('.duty-clipbar')).toContainText('1 / 2')
+    await expect(page.locator('.duty-clipbar')).toContainText('选两段依据（1/2）')
     await option(page, q.desk.options[q.desk.correct]).tap()
     await expect(button(page, '交给下一班')).toBeDisabled()
     await clip(
@@ -70,7 +70,7 @@ test('320px 断网值班，从留言、选错证据到隔日回电，重开保�
       q.desk.lines.findIndex((_, n) => !q.desk.proof.includes(n)),
     )
     await tap(page, '交给下一班')
-    await expect(page.locator('.duty-reply')).toContainText('便签对了，再核两处依据')
+    await expect(page.locator('.duty-reply')).toContainText('便签无误，请核对依据')
     await tap(page, '重新核对')
     for (const n of q.desk.proof) await clip(page, n)
     await expect(page.locator('.duty-passage[aria-pressed=false]').first()).toBeDisabled()
@@ -101,7 +101,7 @@ test('320px 断网值班，从留言、选错证据到隔日回电，重开保�
     await expect(page.locator('.duty-receipt')).toContainText(q.end)
     await expect.poll(async () => (await read(page, q))?.cards.map(credit)).toEqual([false, false, true])
     await tap(page, '值班簿')
-    await expect(page.locator('.duty-tally dd')).toHaveText(['0 / 1', '0 / 1', '1 / 1'])
+    await expect(page.locator('.duty-tally dd')).toHaveText(['0/1', '0/1', '1/1'])
     await expect(page.locator('.duty-row:enabled')).toHaveCount(1)
     await check(page)
   } finally {
@@ -119,7 +119,7 @@ test('东京值班 · 看稿、长信交叉取证与回到手帐，首次选择�
   await tap(page, '照这个办')
   await page.reload()
   await expect(page.locator('.duty-reply')).toContainText('看过原文，首答有误')
-  await tap(page, '再想想')
+  await tap(page, '重新选择')
   await option(page, q.call.options[q.call.correct]).tap()
   await tap(page, '照这个办')
   await tap(page, '拆开来信')

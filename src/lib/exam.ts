@@ -80,11 +80,10 @@ export const examDay = (id: string) =>
     ? Number(id.slice(4))
     : routes.find((r) => r.level === (isFull(id) ? 'N1' : id))!.end
 export function examName(id: string) {
-  return id.startsWith('boss')
-    ? '第 ' + Number(id.slice(4)) / 7 + ' 周 · 周测'
-    : isFull(id)
-      ? formName(id) + ' · 完整模拟考'
-      : id + ' 阶段模拟考'
+  if (id.startsWith('boss')) return '周测（第 ' + Number(id.slice(4)) / 7 + ' 周）'
+  if (isFull(id)) return 'N1 模拟考（' + formName(id).slice(3) + '）'
+  const zone = routes.find((r) => r.level === id)?.zone
+  return id + ' 模拟卷' + (zone ? '（' + zone + '）' : '')
 }
 export function shuffle(count: number, seed: number) {
   // Stable across refresh, different for every sitting and item.

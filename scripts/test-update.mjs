@@ -130,23 +130,21 @@ try {
     }
   })
   await page.goto(origin)
-  await page.waitForSelector('.journal-start')
+  await page.waitForSelector('.start-known')
   await page.evaluate(() => navigator.serviceWorker.ready.then(() => true))
   await page.waitForFunction(() => !!navigator.serviceWorker.controller)
   await page.waitForLoadState('networkidle')
   assert(!entries.some((r) => r.url.startsWith('/voice/')))
   entries.length = 0
-  await page.locator('.journal-lesson').click()
+  await page.getByRole('button', { name: '从第 1 站出发 已经认识假名', exact: true }).tap()
   await page.locator('.word-card').first().locator('button.sound').first().click()
   await page.waitForFunction(() => window.played.some((url) => url.startsWith('blob:')))
   info.word = { bytes: totals(entries), requests: entries.splice(0) }
   assert.equal(info.word.requests.filter((r) => /^\/voice\/a-.*\.pack$/.test(r.url)).length, 1)
   assert.equal(info.word.requests.filter((r) => /^\/data\/v\d+-.*\.pack$/.test(r.url)).length, 1)
   assert(info.word.bytes < 90000)
-  await page
-    .getByRole('button', { name: /学完新知/ })
-    .first()
-    .tap()
+  await page.locator('.learn-continue').tap()
+  await page.waitForURL(origin + '#adventure/1')
   await page.waitForFunction(() =>
     JSON.parse(localStorage.getItem('hiyori.v1') || '{}').steps?.['1']?.includes('新知'),
   )
@@ -241,8 +239,11 @@ try {
   }))
   await ctx.setOffline(true)
   await page.reload()
-  await page.locator('.ticket .start-lesson').tap()
+  const mission = page.locator('.ticket .start-lesson')
+  assert.match(await mission.innerText(), /(?:开始|继续)委托/)
+  await page.locator('.ticket .ticket-resume').tap()
   await page.waitForURL(origin + '#lesson/1/1')
+  await page.locator('.lesson-practice > summary').tap()
   await page.locator('.lesson-path button').first().tap()
   await page.waitForURL(origin + '#lesson/1/0')
   await page.locator('.word-card').first().locator('button.sound').first().click()

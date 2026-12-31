@@ -78,10 +78,14 @@ export function vertexVoices() {
 // An exam clock is only valid for the utterances that were actually placed
 // on that clock. A retake can move the reading, answer and review windows.
 export function vertexClocks(recordings) {
+  return clockTracks(recordings, 'public/vertex-clock')
+}
+
+export function clockTracks(recordings, directory) {
   const schedule = examSchedule()
   const result = {}
   for (const [id, spec] of Object.entries(schedule)) {
-    const root = 'public/vertex-clock/' + id + '/'
+    const root = directory + '/' + id + '/'
     const audit = JSON.parse(readFileSync(root + 'audit.json', 'utf8'))
     const file = readFileSync(root + 'timeline.json')
     const track = readFileSync(root + 'listen.mp3')

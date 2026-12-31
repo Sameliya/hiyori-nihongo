@@ -1,3 +1,4 @@
+import { activityLabel } from '../lib/feedbackLabels'
 import { readRecord } from '../lib/domains'
 import { useEffect, useRef, useState } from 'react'
 import { ArrowLeft, ArrowRight, Check, ChevronRight, Highlighter, RotateCcw } from 'lucide-react'
@@ -30,9 +31,9 @@ export function Revisit({ id, n, part }: { id: string; n: number; part?: string 
     return (
       <main className="study-log narrow stack">
         <h1>考后练习</h1>
-        <p>这套试卷第一次交卷后，可以在这里练新句子、找原文依据。</p>
+        <p>首次交卷后，可在这里练习新例句、查找原文依据或重听关键句。</p>
         <button className="btn primary" onClick={() => go(isFull(id) ? 'exam/' + id : 'exam')}>
-          查看试卷说明 <ArrowRight />
+          查看试卷 <ArrowRight />
         </button>
       </main>
     )
@@ -90,23 +91,21 @@ function Work({ id, n, step }: { id: string; n: number; step: number }) {
       </nav>
       <header>
         <small>
-          {formName(id)}　·　第 {n} 题　{q.type}
+          {formName(id)} 第 {n} 题（{q.type}）
         </small>
-        <h1>
-          {'choices' in item ? '换句话试试' : q.bank === '听力' ? '再听听他说了什么' : '答案藏在哪一句？'}
-        </h1>
+        <h1>{'choices' in item ? '换个例句练习' : q.bank === '听力' ? '重听关键句' : '找出原文依据'}</h1>
         {group ? (
           <small>
-            {group.title} · 本组第 {group.step} 道
+            {group.title}（本组第 {group.step} 题）
           </small>
         ) : (
-          current >= 0 && <small>本卷还有 {history.todo.length} 道考后练习</small>
+          current >= 0 && <small>本卷还剩 {history.todo.length} 题</small>
         )}
       </header>
       <article className="study-page stack">
         {'choices' in item ? (
           <>
-            <h2>{item.prompt}</h2>
+            <h2>{activityLabel(item.prompt)}</h2>
             <p className="coach-context" lang="ja">
               {item.context}
             </p>
@@ -129,9 +128,9 @@ function Work({ id, n, step }: { id: string; n: number; step: number }) {
                 <p role="status" className={cx('feedback', state.done ? 'good' : 'warn')}>
                   {state.done
                     ? state.first === item.correct
-                      ? '第一次就用对了。'
-                      : '订正完成，首次选择已保留。'
-                    : '你选了「' + item.choices[state.picked] + '」。再看看上下文。'}
+                      ? '首次答对'
+                      : '已订正，保留首次选择'
+                    : '你选了「' + item.choices[state.picked] + '」。请再看一遍上下文。'}
                 </p>
                 <strong lang="ja">
                   {item.reading ? <Pronounced term={item.focus} reading={item.reading} /> : item.focus}
@@ -144,7 +143,7 @@ function Work({ id, n, step }: { id: string; n: number; step: number }) {
                     onClick={() => void act({ type: 'clear' })}
                   >
                     <RotateCcw />
-                    重新选
+                    重新选择
                   </button>
                 )}
               </section>
@@ -156,14 +155,14 @@ function Work({ id, n, step }: { id: string; n: number; step: number }) {
       </article>
       {(state.seen || state.picked != null) && (
         <details className="study-page old-answer">
-          <summary>回看原题和当时的选择</summary>
+          <summary>查看原题和首次作答</summary>
           {q.material && (
             <p lang="ja" className="evidence-original">
               {q.material}
             </p>
           )}
           <p lang="ja">{q.prompt}</p>
-          <p>{first < 0 ? '当时没答' : '当时选了「' + q.answers[first] + '」'}</p>
+          <p>{first < 0 ? '首次未答' : '首次选择　' + q.answers[first]}</p>
           <p>
             参考答案　<span lang="ja">{q.answers[0]}</span>
           </p>
@@ -174,24 +173,24 @@ function Work({ id, n, step }: { id: string; n: number; step: number }) {
         <div className="stack">
           {group ? (
             <button className="btn primary" onClick={() => go(group.more?.route ?? 'readiness')}>
-              {group.more ? '同类下一题 · ' + group.more.name : '这一组做完了，回备考记录'} <ArrowRight />
+              {group.more ? '下一题（' + group.more.name + '）' : '返回备考记录'} <ArrowRight />
             </button>
           ) : next ? (
             <button className="btn primary" onClick={() => go(remedialPath(id, next))}>
-              下一道 · 第 {next} 题 <ArrowRight />
+              继续练习第 {next} 题 <ArrowRight />
             </button>
           ) : (
             <button className="btn primary" onClick={() => go('readiness')}>
-              回到备考记录 <ArrowRight />
+              返回备考记录 <ArrowRight />
             </button>
           )}
           {issue && !issue.solved && (
             <button className="link" onClick={() => open('错题', issue.id)}>
-              去错题本重答这道原题
+              到错题本重做原题
               <ChevronRight />
             </button>
           )}
-          <small>考后练习单独保存，原题订正和首次成绩都不受影响。</small>
+          <small>考后练习单独保存，不影响原题订正和首次成绩。</small>
         </div>
       )}
     </main>
@@ -228,14 +227,14 @@ function Evidence({
         <>
           <AudioSequence
             lines={audio}
-            label={state.heard ? '重听整段' : '先听原题'}
+            label={state.heard ? '重听整段' : '听原题'}
             after={() => {
               if (!state.heard && !state.seen) act({ type: 'heard' })
             }}
           />
           {!show && (
             <button className="link" disabled={locked} onClick={() => act({ type: 'reveal' })}>
-              这次读文字稿
+              查看文字稿
             </button>
           )}
         </>
@@ -243,7 +242,7 @@ function Evidence({
       {show && instant && (
         <>
           {state.replay && <p lang="ja">{q.material}</p>}
-          <div className="trial-options" role="group" aria-label="这次的回答">
+          <div className="trial-options" role="group" aria-label="回答选项">
             {order.map((i, j) => (
               <button
                 key={i}
@@ -266,8 +265,8 @@ function Evidence({
             {q.prompt}
           </p>
           <small>
-            <Highlighter size={15} /> 点出支持你判断的原句，最多四处。
-            {state.seen ? '浅绿色是参考位置，黄线标出你的选择。' : ''}
+            <Highlighter size={15} /> 选出支持答案的原句，最多 4 处。
+            {state.seen ? '浅绿色标出参考依据，黄线标出你的选择。' : ''}
           </small>
           <div
             className="evidence-lines"
@@ -298,7 +297,7 @@ function Evidence({
           disabled={locked || !selected.length}
           onClick={() => act({ type: 'compare' })}
         >
-          {instant ? '对照回答' : '对照依据 · 已选 ' + selected.length + ' 处'} <ArrowRight />
+          {instant ? '核对回答' : '核对依据（已选 ' + selected.length + ' 处）'} <ArrowRight />
         </button>
       )}
       {state.seen && (
@@ -306,13 +305,13 @@ function Evidence({
           <p role="status" className="feedback">
             {instant
               ? selected[0] === 0
-                ? '选对了。'
-                : '这次选的回答和对方的意思没接上。'
+                ? '回答正确'
+                : '这个回答与对方的话不符。'
               : selected.some((i) => lines[i]?.target)
-                ? '你标到了参考依据。再对照这几处的关系。'
-                : '换个角度，再读一遍这些原话。'}
+                ? '选中了参考依据，请对照下方原句。'
+                : '所选原句与参考依据不同，请再看一遍。'}
           </p>
-          {listen && <AudioSequence lines={targetLines.map((i) => audio[i])} label="听关键原话" />}
+          {listen && <AudioSequence lines={targetLines.map((i) => audio[i])} label="听关键句" />}
           <div className="coach-quotes" lang="ja">
             {item.evidence.map((v) => (
               <p key={v}>{v}</p>
@@ -325,7 +324,7 @@ function Evidence({
           ) : (
             <button className="btn primary" disabled={locked} onClick={() => act({ type: 'finished' })}>
               <Check />
-              我核对过了
+              完成核对
             </button>
           )}
         </section>

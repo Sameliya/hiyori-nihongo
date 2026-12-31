@@ -42,11 +42,11 @@ export function CloseReading({
         <div className="row split wrap">
           <h2 className="row">
             <Paperclip size={19} />
-            夹一句原文
+            选原句
           </h2>
           <button className="link" onClick={back}>
             <BookOpen size={16} />
-            回正文
+            回到正文
           </button>
         </div>
         <p lang={d.day > 35 ? 'ja' : 'zh-CN'}>{prompt}</p>
@@ -54,7 +54,7 @@ export function CloseReading({
       <div
         className="clue-passage"
         role="group"
-        aria-label="夹住一处依据"
+        aria-label="选择原文依据"
         lang="ja"
         style={{ fontSize: size, lineHeight: spacing }}
       >
@@ -84,12 +84,10 @@ export function CloseReading({
       {marked ? (
         <div ref={report} className="clue-report stack" role="status">
           <div className={cx('feedback', right ? 'ok' : 'warn')}>
-            <strong>
-              {right ? (first === correct ? '第一次就找到了' : '这次夹对了') : '再看一眼这句'}
-            </strong>
+            <strong>{right ? (first === correct ? '首次选对' : '已订正') : '再看这句'}</strong>
             {first != null && first !== correct && (
               <p>
-                第一次夹的　<span lang="ja">{choices[first]}</span>
+                第一次选的原句　<span lang="ja">{choices[first]}</span>
               </p>
             )}
             <p>
@@ -103,13 +101,15 @@ export function CloseReading({
             disabled={locked && !right}
             onClick={() => (right ? next() : pick({ type: 'retry' }))}
           >
-            {right ? '进入写作' : '再夹一次'}
+            {right ? '进入写作' : '重新选句'}
             {right ? <ArrowRight /> : <RotateCcw />}
           </button>
         </div>
       ) : (
         <div className="clue-dock">
-          <span>{selected == null ? '点一条画线的句子' : '已夹 ' + letters[selected] + ' · 可改选'}</span>
+          <span>
+            {selected == null ? '选一句带下划线的原文' : '已选 ' + letters[selected] + '（可改选）'}
+          </span>
           <button
             disabled={locked || selected == null}
             className="btn primary"

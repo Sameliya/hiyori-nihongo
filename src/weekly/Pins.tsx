@@ -9,7 +9,7 @@ import {
   Play,
   RotateCcw,
 } from 'lucide-react'
-import { bossDays, weekPin } from '../lib/course'
+import { bossDays, dayLabel, weekPin } from '../lib/course'
 import { useApp, cx } from '../lib/app'
 import { catalog, cached } from '../lib/resources'
 import { Picture } from '../ui/Loading'
@@ -56,7 +56,7 @@ export function PinShelf({ standalone = false }: { standalone?: boolean }) {
         <nav className="post-nav">
           <button onClick={() => go('keepsakes')}>
             <ArrowLeft />
-            旅途收藏
+            旅途纪念
           </button>
           <button onClick={() => go('exam')}>
             全部试卷
@@ -66,9 +66,9 @@ export function PinShelf({ standalone = false }: { standalone?: boolean }) {
       )}
       <div className="week-heading">
         <Heading>周测纪念章</Heading>
-        <b>已收 {n} / 14</b>
+        <b>已获 {n}/14 枚</b>
       </div>
-      <p>每七课一场。答齐 14 题、听完两段录音，满 70 分收下一枚纪念章。</p>
+      <p>每 7 站一场。答齐 14 题、听完两段录音并达到 70 分，即可获得一枚纪念章。</p>
       <div className="week-tray">
         {bossDays.map((day, i) => {
           const id = 'boss' + day
@@ -85,23 +85,23 @@ export function PinShelf({ standalone = false }: { standalone?: boolean }) {
               <WeeklyPin day={day} />
               <strong>{catalog.tests[id].title}</strong>
               <span className="week-range">
-                {number(day - 6)}–{number(day)} 课
+                第 {number(day - 6)}–{number(day)} 站
               </span>
               <span className="week-state">
                 {active ? (
                   <>
                     <Play />
-                    继续
+                    继续作答
                   </>
                 ) : saved ? (
                   <>
                     <Check />
-                    已收下
+                    已获得
                   </>
                 ) : last ? (
-                  '再试一次'
+                  '重做周测'
                 ) : (
-                  '去挑战'
+                  '查看周测'
                 )}
               </span>
             </button>
@@ -116,7 +116,7 @@ export function WeekCollection() {
   return (
     <button className="pin-collection" onClick={() => go('exam/weekly')}>
       <Award />
-      周测纪念章 · {bossDays.filter((day) => received(p, day)).length} / 14 <ChevronRight />
+      周测纪念章（{bossDays.filter((day) => received(p, day)).length}/14 枚） <ChevronRight />
     </button>
   )
 }
@@ -131,7 +131,7 @@ export function WeekReminder({ day }: { day: number }) {
       <span>
         <b>{catalog.tests[id].title}</b>
         <small>
-          第 {day / 7} 周 · {p.attempts[id] ? '接着作答' : sent ? '已收下纪念章' : '去参加周测'}
+          第 {day / 7} 周（{p.attempts[id] ? '继续作答' : sent ? '已获纪念章' : '查看周测'}）
         </small>
       </span>
       <ChevronRight />
@@ -163,7 +163,7 @@ export function PinBack({ day }: { day: number }) {
       <p>{note.cue}</p>
       <button className="pin-flip" aria-expanded={flipped} onClick={() => flip(!flipped)}>
         <RotateCcw />
-        {flipped ? '再想一次' : '翻看章背'}
+        {flipped ? '再想一次' : '翻到背面'}
       </button>
       {flipped && (
         <div className="pin-line" aria-live="polite">
@@ -176,7 +176,7 @@ export function PinBack({ day }: { day: number }) {
           <p>{note.zh}</p>
           <details className="pin-help">
             <summary className="pin-grammar">
-              第 {number(note.day)} 课 · {note.grammar} <ChevronDown />
+              {dayLabel(note.day)}　{note.grammar} <ChevronDown />
             </summary>
             <p>{note.help.meaning}</p>
             <p lang="ja">{note.help.example}</p>
@@ -184,7 +184,7 @@ export function PinBack({ day }: { day: number }) {
           </details>
           <button className="pin-save" onClick={collect} disabled={locked || saved}>
             {saved ? <Check /> : <Bookmark />}
-            {saved ? (p.cards[key] ? '已加入复习' : '已收藏') : '收藏并复习'}
+            {saved ? (p.cards[key] ? '已加入复习' : '已收藏') : '收藏并加入复习'}
           </button>
         </div>
       )}

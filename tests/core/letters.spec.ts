@@ -7,10 +7,10 @@ test('沿途来信 · 手机从手帐进入 17 章，订正、回看、刷新及
   const button = (name: string) => page.getByRole('button', { name, exact: true })
   const receipt = page.locator('.post-receipt')
   await page.goto('/')
-  await expect(page.locator('.journal-start')).toBeInViewport()
+  await expect(page.locator('.start-zero')).toBeInViewport()
   await button('信箱').click()
   await expect(page.locator('.mail-row')).toHaveCount(17)
-  await button('拆下一封信').click()
+  await button('拆开下一封信').click()
   for (const ch of chapters) {
     await expect(page.locator('main h1')).toHaveText(ch.title)
     if (ch.end === 100) {
@@ -75,14 +75,16 @@ test('窄屏手帐可按邮戳和章名翻页，翻页不会改写上次学习�
     await button('目录').click()
     await page.getByLabel('查找课程').fill(term)
     await page.locator('.jump-row').first().click()
-    await expect(page.locator('.journal-day')).toHaveText('第 ' + String(day).padStart(2, '0') + ' 课')
+    await expect(page.locator('.journal-day')).toHaveText('第 ' + String(day).padStart(2, '0') + ' 站')
     await expect(page.locator('.journal-photo img[src]')).toBeVisible()
     const bottom = (await page.locator('.main-nav').boundingBox())!.y
     const action = (await page.locator('.journal-start').boundingBox())!
     expect(action.y + action.height).toBeLessThanOrEqual(bottom)
   }
   await page.getByRole('button', { name: '日和日语 首页', exact: true }).click()
-  await expect(page.locator('.journal-day')).toHaveText('第 01 课')
-  await button('送出车票').click()
+  await expect(page.locator('.journal-day')).toHaveText('第 01 站')
+  await page.locator('.start-known').tap()
+  await button('回到手帐').tap()
+  await page.locator('.journal-start').tap()
   await expect(page.locator('.platform-calls button')).toHaveCount(2)
 })

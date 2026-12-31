@@ -21,7 +21,7 @@ for (const [width, height, day] of [
       await expect(page.locator('.status-dot.ready')).toBeVisible()
       await expect(page.locator('.clue-entry')).toContainText(d.clue.prompt)
       await expect(page.locator('.main-wrap')).not.toContainText(d.quiz[0].prompt)
-      await click('夹一句原文')
+      await click('选原句')
       const fragments = page.locator('.clue-fragment')
       await expect(fragments).toHaveCount(4)
       await expect(fragments.locator('span:last-child')).toHaveText(d.clue.choices)
@@ -36,10 +36,10 @@ for (const [width, height, day] of [
       await context.setOffline(true)
       try {
         await page.reload()
-        await click('再夹一次')
+        await click('重新选句')
         await fragments.nth(d.clue.correct).tap()
         await click('核对依据')
-        await expect(page.locator('.clue-report')).toContainText('这次夹对了')
+        await expect(page.locator('.clue-report')).toContainText('已订正')
         expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBe(0)
         await click('进入写作')
         await expect(page.locator('.writing-tabs')).toBeVisible()
@@ -75,7 +75,7 @@ test('日课语法 · 小屏首答错误后刷新再订正。知识点仍待复�
   await answer(d.quiz[0].answers[0])
   await click('下一项')
   await answer(d.quiz[1].answers[1])
-  await expect(page.locator('.feedback')).toContainText('再辨一遍')
+  await expect(page.locator('.feedback')).toContainText(/^正确答案/)
   const id = '3:1'
   await expect.poll(async () => (await state()).domains?.quiz?.[id]?.first).toBe(1)
   const initial = (await state()).knowledge!.nodes
@@ -146,8 +146,8 @@ test('两个标签提交同一份日课的不同选择，只有第一次有效�
       (window as Window & typeof globalThis & { releaseQuiz: () => void }).releaseQuiz(),
     )
   }
-  await expect(page.locator('.feedback')).toContainText('再辨一遍')
-  await expect(other.locator('.feedback')).toContainText('再辨一遍')
+  await expect(page.locator('.feedback')).toContainText(/^正确答案/)
+  await expect(other.locator('.feedback')).toContainText(/^正确答案/)
   const record = await saved()
   expect(record.domains?.quiz?.['3:1']).toEqual({ first: 1, answer: 1 })
   expect(record.log.filter((e) => e.id === 'daily:d3-1')).toHaveLength(1)

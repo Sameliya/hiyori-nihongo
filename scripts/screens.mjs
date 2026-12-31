@@ -11,7 +11,12 @@ const dir = process.env.SCREEN_DIR || 'docs/rework/screens'
 // The accessibility scan uses the same routes and content sentinels. Each hash
 // gets a single entry, including the canonical chapter-one station list.
 export const phoneRoutes = [
+  ['starter/0', '.starter-ticket .starter-study', 'zero'],
+  ['starter/1', '.starter-ticket .starter-study', 'kana-trail'],
+  ['journal/61', '.station-flow[data-station="61"]', 'n2-start'],
+  ['check/1', '.checkpoint .cp-slip', 'check-start'],
   ['today', '.today-sheet', 'today'],
+  ['today/training', '.today-library[open] button', 'training'],
   ['finale/7', '.finale .final-view img[src]', 'hakata-last'],
   ['finale/11', '.finale .final-view img[src]', 'unzen-last'],
   ['finale/15', '.regional .region-photo[src]', 'naha-last'],
@@ -260,7 +265,7 @@ async function scan(browser, release, width, height) {
     assert(ticket.x > 600 && ticket.y + ticket.height <= height)
   }
   await click('下一段路线')
-  await p.locator('.ticket-ordinal').filter({ hasText: '第 08 课' }).waitFor()
+  await p.locator('.ticket-ordinal').filter({ hasText: '第 08 站' }).waitFor()
   await p.locator('.pin-shiba[src]').waitFor()
   await position('.map-paper', width === 320 ? 62 : 85)
   await snap('route-08')
@@ -322,7 +327,7 @@ async function scan(browser, release, width, height) {
     for (const point of track.slice(1)) await p.mouse.move(...point)
     await p.mouse.up()
   }
-  await p.locator('.ink-progress').filter({ hasText: '第 2 / 3 笔' }).waitFor()
+  await p.locator('.ink-progress').filter({ hasText: '第 2/3 笔' }).waitFor()
   await snap('handwriting')
   await click('盲写')
   await snap('freehand')
@@ -332,13 +337,13 @@ async function scan(browser, release, width, height) {
   await route('contrast', '.compare-card')
   if (mobile) await position('.training-top', 80)
   await snap('contrast')
-  await p.getByLabel('查找训练词').fill('大丈夫')
-  await click('专项快测')
+  await p.getByLabel('查找词语').fill('大丈夫')
+  await click('开始练习')
   await p.locator('.workshop-test').waitFor()
   await snap('contrast-quiz')
   await route('exam/N1', '.exam-block')
   await snap('n1')
-  await click('工具')
+  await click('更多')
   await p.locator('.tool-groups').waitFor()
   await snap('toolbox')
   await press(p.getByRole('button', { name: /设置与 AI/ }).last())

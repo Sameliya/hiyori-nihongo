@@ -212,7 +212,8 @@ export function perform(
   if (next.firstRun && !active.firstRun) {
     next.firstAt = at
     next.cleared = Math.min(100, passport(p).count + 1)
-    logEvent(p, 'adventure:' + station.day, '听力', true, 10, station.day, '过关', 0, at)
+    const read = next.firstRun.some((attempt) => attempt.transcript)
+    logEvent(p, 'adventure:' + station.day, read ? '阅读' : '听力', true, 10, station.day, '过关', 0, at)
   }
   writeRecord(p, key, next)
   p.drafts[currentStop] = String(station.day)

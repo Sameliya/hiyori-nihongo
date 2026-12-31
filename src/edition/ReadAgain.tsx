@@ -36,7 +36,7 @@ function Retry({
         changed = reviewKnowledge(s, item, hit ? 3 : 1, Date.now(), true)
       })
       if (!result || !changed) {
-        announce(result ? '这份复习已在另一页完成，请回到今日回想。' : '未能保存，请重试。')
+        announce(result ? '这份复习已在另一页完成，请回到今日复习。' : '未能保存，请重试。')
         return
       }
       onResult({
@@ -57,7 +57,7 @@ function Retry({
   }
   return (
     <>
-      <small>{title} · 原稿复习，保留第一次交卷的记录</small>
+      <small>{title}（保留首次交卷记录）</small>
       <Answers
         question={question}
         value={picked}
@@ -69,7 +69,7 @@ function Retry({
         <>
           <h3 lang="ja">{task}</h3>
           <small>
-            选出 {required} 处依据 · 已选 {selected.length}
+            选出 {required} 处依据（已选 {selected.length}/{required}）
           </small>
           <div className="ed-quotes" role="group" aria-label="重新选择原话">
             {lines.map((line, i) => (
@@ -95,7 +95,7 @@ function Retry({
         disabled={disabled || picked === -1 || selected.length !== required}
         onClick={() => void submit()}
       >
-        提交复习
+        提交答案
       </button>
       {error && <p role="alert">{error}</p>}
     </>
@@ -133,7 +133,7 @@ export function PairAgain({ id, index, ...props }: { id: number; index: number }
   const { p } = useApp()
   const q = d.questions[index]
   if (!q || props.item.id !== pairKey(id, index) || !p.features?.[id]?.correct)
-    return <p>未找到交过的专题稿。</p>
+    return <p>未找到已提交的专题稿。</p>
   return (
     <article className="edition read-again today-flash stack">
       <h2>{d.title}</h2>

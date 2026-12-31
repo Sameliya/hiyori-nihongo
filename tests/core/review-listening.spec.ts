@@ -102,7 +102,7 @@ test('N1 即时应答错题重开后可离线听完整选项，订正不提高�
     await expect(dialog).toContainText(q.material)
     await expect(dialog).toContainText(q.why)
     await expect(answers.locator('span')).toHaveText(order(p).map((i) => q.answers[i]))
-    await dialog.getByRole('button', { name: '重新听答' }).click()
+    await dialog.getByRole('button', { name: '重新作答' }).click()
     await expect(dialog).not.toContainText(q.answers[0])
     await page.reload()
     await page.getByRole('button', { name: /错题本/ }).tap()

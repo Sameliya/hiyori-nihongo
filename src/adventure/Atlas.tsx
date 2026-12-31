@@ -14,13 +14,16 @@ import { RegionalLink } from '../regional'
 import { FinaleLink } from '../finale'
 import { EditionLink } from '../edition'
 import { useApp, cx } from '../lib/app'
-import { dayLabel, region } from '../lib/course'
+import { region } from '../lib/course'
+import { stationProgress, stationTotals } from '../station/progress'
+import { chapterLabel, stationLabel, stationPlace, stationTitle, taskLabel } from '../station/terminology'
+import { RouteMarks } from '../station/RouteMarks'
 import { catalog, directory, bucketName } from '../lib/resources'
 import { hasBundledCourse } from '../native/runtime'
 import { chapterNumber, chapterFor, chapters, letterPath } from '../story/chapters'
 import { postState } from '../story/post'
 import { Picture } from '../ui/Loading'
-import { journalDay, stopFor, adventurePath } from './route'
+import { journalDay, stopFor } from './route'
 import { recalls, recallPath } from './memory'
 import './atlas.css'
 
@@ -79,7 +82,9 @@ export function Atlas({ source }: { source?: number }) {
   const { online, local } = useLocalLessons()
   const received = postState(p, active).sent
   const list = directory.slice(active.start - 1, active.end)
-  const cleared = list.filter((d) => all.get(d.day)?.firstRun).length
+  const totals = stationTotals(p)
+  const stations = list.map((d) => ({ ...d, state: stationProgress(p, d.day) }))
+  const cleared = stations.filter((d) => d.state.cleared).length
   useEffect(() => {
     const el = current.current
     if (!el) return
@@ -88,10 +93,9 @@ export function Atlas({ source }: { source?: number }) {
   }, [active])
   const checking = !online && local === null
   const available = (n: number) => online || local?.has(n)
-  const inside = list.some((d) => d.day === day)
   const suggested =
-    (inside && available(day) && !all.get(day)?.firstRun ? day : null) ??
-    list.find((d) => available(d.day) && !all.get(d.day)?.firstRun)?.day
+    stations.find((d) => d.day === day && available(d.day))?.day ??
+    stations.find((d) => available(d.day) && !d.state.cleared && !d.state.skipped)?.day
   return (
     <main className="atlas narrow">
       <nav className="post-nav" aria-label="沿途委托">
@@ -101,10 +105,10 @@ export function Atlas({ source }: { source?: number }) {
         </button>
         <button onClick={() => go('postmap/' + day)}>
           <MapIcon />
-          来信地图
+          旅途地图
         </button>
       </nav>
-      <small className="muted">第一季 · 沿途来信</small>
+      <small className="muted">第一季《沿途来信》</small>
       <div className="atlas-heading">
         <h1>沿途委托</h1>
         <button onClick={() => go(recallPath(day))}>
@@ -113,10 +117,13 @@ export function Atlas({ source }: { source?: number }) {
         </button>
       </div>
       <div className="atlas-meta">
-        <span>已走过 {count} / 100 站</span>
+        <span>
+          通关 {totals.cleared}/100 站<br />
+          完成 {count} 份委托
+        </span>
         <button onClick={() => go('keepsakes/' + day)}>
           <Stamp />
-          旅途收藏 <ChevronRight />
+          旅途纪念 <ChevronRight />
         </button>
       </div>
       <nav className="atlas-chapters" aria-label="选择章节">
@@ -128,69 +135,85 @@ export function Atlas({ source }: { source?: number }) {
             aria-current={ch === active ? 'step' : undefined}
           >
             <small>{chapterNumber(ch)}</small>
-            {ch.place.split('·').at(-1)}
+            {stationPlace(ch.start)}
             {postState(p, ch).sent && <Check aria-label="已回信" />}
           </button>
         ))}
       </nav>
       <section className="atlas-section">
         <div className="atlas-photo">
-          <Picture key={active.id} image={'letter-' + active.id} alt={active.place + '的明信片'} />
-          <span>{active.place}</span>
+          <Picture
+            key={active.id}
+            image={'letter-' + active.id}
+            alt={stationPlace(active.start) + '的明信片'}
+          />
+          <span>{stationPlace(active.start)}</span>
         </div>
         <div className="atlas-info">
           <small>
-            第 {chapterNumber(active)} 章　{region(active.start).level}
+            {region(active.start).level} {active.title}
           </small>
-          <h2>{active.title}</h2>
+          <h2>{chapterLabel(active.start)}</h2>
           <span>
-            完成 {cleared} / {list.length} 站
+            通关 {cleared}/{list.length} 站
           </span>
         </div>
       </section>
       {!online && (
         <p className="offline-line">
           <CloudOff size={17} />{' '}
-          {checking ? '正在查找本机的关卡…' : '当前离线。已保存的关卡可以读日文，听音需要对应录音。'}
+          {checking ? '正在查找离线课件' : '离线时可以读已下载的日文。听录音需提前下载音频。'}
         </p>
       )}
       <ol className="atlas-steps">
-        {list.map((l) => {
-          const item = stopFor(l.day)!
-          const s = all.get(l.day)
-          const touched = s && s.history.length < item.steps
-          const missing = !available(l.day)
-          const selected = l.day === suggested
+        {stations.map(({ day: n, state, grammar }) => {
+          const item = stopFor(n)!
+          const session = all.get(n)
+          const running = session && session.history.length < item.steps
+          const missing = !available(n)
+          const selected = n === suggested
+          const task = running
+            ? taskLabel(n) +
+              (session.firstRun ? '（重玩，第 ' : '（第 ') +
+              (session.history.length + 1) +
+              '/' +
+              item.steps +
+              ' 步）'
+            : taskLabel(n)
           return (
-            <li key={l.day} className={cx(s?.firstRun && 'visited', selected && 'current')}>
+            <li key={n} data-day={n} className={cx(state.cleared && 'visited', selected && 'current')}>
               <button
                 className="station-entry"
-                onClick={() => go(adventurePath(item))}
+                onClick={() => go(state.nextPath)}
+                aria-current={selected ? 'location' : undefined}
                 disabled={missing}
               >
-                <span className="entry-no" aria-label={dayLabel(l.day)}>
-                  {String(l.day).padStart(2, '0')}
+                <span className="entry-no">
+                  <span className="visually-hidden">{stationLabel(n)}</span>
+                  <span aria-hidden>{String(n).padStart(2, '0')}</span>
                 </span>
-                <span>
-                  <strong>{item.title}</strong>
-                  <small>{l.grammar.name}</small>
+                <span className="entry-topic">
+                  <strong>{stationTitle(n)}</strong>
+                  <RouteMarks state={state} />
                 </span>
                 <span className="entry-visit">
-                  {s?.firstRun && <Check aria-label="已完成" />}
-                  {checking
-                    ? ''
-                    : missing
-                      ? '未下载'
-                      : touched
-                        ? (s.firstRun ? '重玩中' : '继续') + ' ' + (s.history.length + 1) + '/4'
-                        : s?.firstRun
-                          ? '已完成'
-                          : selected
-                            ? '出发'
-                            : ''}
+                  {checking ? '' : missing ? '未下载' : state.nextLabel}
                   {!missing && <ChevronRight />}
                 </span>
               </button>
+              <div className="entry-detail">
+                <small lang="ja">{grammar.name}</small>
+                {!missing &&
+                  !state.needsKana &&
+                  (state.nextPath === state.practicePath ? (
+                    <span>{task}</span>
+                  ) : (
+                    <button className="entry-task" onClick={() => go(state.practicePath)}>
+                      {task}
+                      <ChevronRight />
+                    </button>
+                  ))}
+              </div>
             </li>
           )
         })}
@@ -211,10 +234,10 @@ export function Atlas({ source }: { source?: number }) {
         <Mail size={20} />
         <span>
           {received
-            ? '重读来信 · ' + active.item
+            ? '重读来信（' + active.item + '）'
             : active.end === 100
-              ? '最后一次迎新'
-              : '章末来信 · ' + active.sender}
+              ? '去教室门口迎新'
+              : '章末来信（' + active.sender + '）'}
         </span>
         <ChevronRight size={18} />
       </button>
@@ -236,8 +259,8 @@ export function Atlas({ source }: { source?: number }) {
       </div>
       <details className="soft season-guide">
         <summary>接下来学什么</summary>
-        <p>零基础可以从假名和博多的第一张车票开始。先走完前 60 站，练到 N3。第 61 站起试读 N2 材料。</p>
-        <p>想准备 N1，可从第 61 站转去东京编辑部。最后 40 站的故事和原有进阶课仍可随时继续。</p>
+        <p>先认假名，再去博多帮小晴送回车票。前 60 站按 N5 到 N3 编排，第 61 站起试读 N2 材料。</p>
+        <p>第 60 站后，可以去东京编辑部备考 N1，也可以随时回来接着走完最后 40 站。</p>
         <EditionLink />
       </details>
     </main>
